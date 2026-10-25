@@ -36,9 +36,9 @@ For example:
 .. versionadded:: 2.0
 
 
-### `reload_env`
+### `reload`
 
-**Usage:** `/dev reload_env`
+**Usage:** `/dev reload`
 
 > Reloads the environment variables from the .env file.
 
@@ -55,9 +55,9 @@ For example:
 
 ---
 
-### `quit`
+### `stop`
 
-**Usage:** `/dev quit`
+**Usage:** `/dev stop`
 
 > [DEV] Shuts down the bot.
 

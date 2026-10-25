@@ -21,7 +21,7 @@ are equally valid here.
 
 ### `archive_threads`
 
-**Usage:** `/general archive_threads <channel>`
+**Usage:** `/archive_threads <channel>`
 
 > Archives all threads in the specified TextChannel.
 
@@ -30,17 +30,9 @@ are equally valid here.
 
 ---
 
-### `support_invite`
-
-**Usage:** `/general support_invite`
-
-> Returns the support server's invite, or None if it isn't available.
-
----
-
 ### `privacy`
 
-**Usage:** `/general privacy`
+**Usage:** `/privacy`
 
 > Shows what data Forum Manager holds about you and how to have it removed.
 

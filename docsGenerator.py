@@ -4,6 +4,7 @@ import os
 import sys
 from glob import glob
 
+from discord import app_commands
 from discord.ext import commands
 
 from data.env.loader import load_environment
@@ -66,13 +67,14 @@ class DocGenerator():
                     print(f"- Documenting Module: {name}")
                     docfile.write(self.document_header(tclass, name, nav))
 
-                    for _, member_obj in inspect.getmembers(module, inspect.isclass):
-                        # Check if the class is defined in the module we are inspecting
-                        if member_obj.__module__ == module_name:
-                            # Correctly check for inheritance using the class objects
-                            if issubclass(member_obj, (commands.Cog, commands.GroupCog)):
-                                domain = name
-                                break
+                    # The prefix is the cog's app-command group, not the file
+                    # name: Forums.py registers its commands under /forum. Note
+                    # discord.py sets __cog_group_name__ on every Cog, so only a
+                    # GroupCog has a real group - a plain Cog's commands are top
+                    # level and take no prefix at all.
+                    domain = ""
+                    if inspect.isclass(tclass) and issubclass(tclass, commands.GroupCog):
+                        domain = getattr(tclass, "__cog_group_name__", "") or ""
 
                     for function in tclass.__dict__:
                         self.command_line(docfile, function, tclass, domain, )
@@ -101,8 +103,14 @@ nav_order: {nav}
             return
 
         func_obj = getattr(tclass, function)
-        if not (hasattr(func_obj, 'callback') or callable(func_obj)):
+        # Only real commands belong in a command reference. Helper methods on a
+        # cog cannot be invoked from Discord, so documenting them invents
+        # commands that do not exist.
+        if not isinstance(func_obj, (app_commands.Command, commands.Command)):
             return
+        # @app_commands.command(name=...) can rename a command away from its
+        # method name, and the registered name is what users actually type.
+        command_name = func_obj.name
         docstring = ""
         # Check if it's a decorated command with a callback
         if hasattr(func_obj, 'callback'):
@@ -130,10 +138,11 @@ nav_order: {nav}
             print("Could not retrieve signature for function:", function)
             # This can happen for objects that are not inspectable
             pass
-        self.add_command_to_cache(domain, function, docstring)
+        self.add_command_to_cache(domain, command_name, docstring)
 
-        docfile.write(f"### `{function}`\n\n"
-                      f"**Usage:** `/{domain.lower()} {function}{param_string}`\n\n"
+        usage = f"/{domain.lower()} {command_name}" if domain else f"/{command_name}"
+        docfile.write(f"### `{command_name}`\n\n"
+                      f"**Usage:** `{usage}{param_string}`\n\n"
                       f"> {docstring}\n\n"
                       f"---\n\n")
 

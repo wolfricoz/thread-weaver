@@ -36,9 +36,9 @@ For example:
 .. versionadded:: 2.0
 
 
-### `channel`
+### `channels`
 
-**Usage:** `/config channel <option> <channel>`
+**Usage:** `/config channels <option> <channel>`
 
 > Channel configuration for Forum Manager. This command allows you to set the channels used by the bot for various features. For example, you can set the channel where the bot will log automod actions.
 

@@ -98,30 +98,6 @@ For example:
 
 ---
 
-### `build_export_embed`
-
-**Usage:** `/export build_export_embed <export_class> <channel> <website_details>`
-
-> Builds the export summary embed. One field per stat, so it's easy to prune.
-
----
-
-### `send_file`
-
-**Usage:** `/export send_file <export_class> <channel> <delete>`
-
-> Uploads the finished archive, sends the summary embed to the user who invoked the command, then cleans up the temporary files.
-
-If the archive is too large for Discord it is uploaded to the download site and only a link is DMed. If the DM cannot be delivered, a fallback message is sent in the channel the command was used in.
-
-:param export_class: The completed ThreadArchive holding the generated .zip.
-:param interaction: The interaction that triggered the export; used for the target user and the fallback channel.
-:param channel: The thread, channel or forum that was exported; used for the embed title and for the optional deletion.
-:param delete: Whether to delete `channel` once the export has been sent. Defaults to `False`.
-:return: None
-
----
-
 ### `category`
 
 **Usage:** `/export category <category> <channel_only> <threads_only>`

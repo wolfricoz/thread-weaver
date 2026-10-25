@@ -14,7 +14,7 @@ Forum management commands
 
 ### `add`
 
-**Usage:** `/forums add`
+**Usage:** `/forum add`
 
 > Adds the chosen forum channel for the bot, enabling the features the bot provides for forum channels.
 
@@ -25,7 +25,7 @@ Permissions:
 
 ### `remove`
 
-**Usage:** `/forums remove`
+**Usage:** `/forum remove`
 
 > Removes the chosen forum channel from the bot's database, disabling the features the bot provides for forum channels.
 
@@ -34,9 +34,9 @@ Permissions:
 
 ---
 
-### `add_pattern`
+### `patterns`
 
-**Usage:** `/forums add_pattern <operation> <name> <pattern> <action>`
+**Usage:** `/forum patterns <operation> <name> <pattern> <action>`
 
 > Add / Remove / List patterns for forum threads.
 
@@ -48,7 +48,18 @@ Permissions:
 
 ### `blacklist_word`
 
-**Usage:** `/forums blacklist_word <operation>`
+**Usage:** `/forum blacklist_word <operation> <word>`
+
+> Adds/Removes a word to the forum blacklist [simple]
+
+Permissions:
+- Manage guild
+
+---
+
+### `reminder`
+
+**Usage:** `/forum reminder <operation>`
 
 > Sets a reminder for the selected forums, up to 2000 characters. Everytime a thread is opened, this reminder is posted.
 
@@ -57,9 +68,9 @@ Permissions:
 
 ---
 
-### `character_count`
+### `minimum_characters`
 
-**Usage:** `/forums character_count <operation> <character_count>`
+**Usage:** `/forum minimum_characters <operation> <character_count>`
 
 > Adds/Removes a minimum character requirement for threads in the selected forums.
 
@@ -70,7 +81,7 @@ Permissions:
 
 ### `duplicates`
 
-**Usage:** `/forums duplicates <allow>`
+**Usage:** `/forum duplicates <allow>`
 
 > Allow or disallow duplicate threads in the selected forums. Duplicate threads are threads with the same starter message content. This is determined on a user basis, so different users can create threads with the same content without being considered duplicates.
 
@@ -82,7 +93,7 @@ Permissions:
 
 ### `stats`
 
-**Usage:** `/forums stats <forum>`
+**Usage:** `/forum stats <forum>`
 
 > Get stats for a forum
 
@@ -90,7 +101,7 @@ Permissions:
 
 ### `recover`
 
-**Usage:** `/forums recover <forum>`
+**Usage:** `/forum recover <forum>`
 
 > Recover archived posts
 
@@ -98,7 +109,15 @@ Permissions:
 
 ### `copy`
 
-**Usage:** `/forums copy <original_forum> <new_forum> <name>`
+**Usage:** `/forum copy <forum> <name>`
+
+> Copy a forum with all settings!
+
+---
+
+### `copytags`
+
+**Usage:** `/forum copytags <original_forum> <new_forum> <name>`
 
 > Copy a forum with all settings!
 
@@ -106,7 +125,7 @@ Permissions:
 
 ### `add_all`
 
-**Usage:** `/forums add_all`
+**Usage:** `/forum add_all`
 
 > Missing Documentation
 
@@ -114,7 +133,7 @@ Permissions:
 
 ### `purge`
 
-**Usage:** `/forums purge <forum> <notify_user> <archive>`
+**Usage:** `/forum purge <forum> <notify_user> <archive>`
 
 > Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it.
 
