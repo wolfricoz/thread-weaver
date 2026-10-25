@@ -151,7 +151,7 @@ class CleanUp(GroupCog, name="cleanup") :
 	@app_commands.choices(operation=OPERATION_CHOICES)
 	@app_commands.checks.has_permissions(manage_channels=True)
 	@AccessControl().check_premium()
-	async def old(self, interaction: discord.Interaction, operation: Choice['str'], days: int = 0) :
+	async def inactivity(self, interaction: discord.Interaction, operation: Choice['str'], days: int = 0) :
 		"""Toggle the removal of threads after a x amount of days of inactivity per forum. Disabled by default
 
 		Permissions:

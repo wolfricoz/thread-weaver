@@ -198,7 +198,7 @@ class Forums(GroupCog, name="forum", description="Forum management commands") :
 	@app_commands.command(name="reminder", description="Sets a reminder for the selected forums")
 	@app_commands.choices(operation=OPERATION_CHOICES)
 	@app_commands.checks.has_permissions(manage_guild=True)
-	async def blacklist_word(self, interaction: discord.Interaction, operation: Choice[str]) :
+	async def reminder(self, interaction: discord.Interaction, operation: Choice[str]) :
 		"""
 		Sets a reminder for the selected forums, up to 2000 characters. Everytime a thread is opened, this reminder is posted.
 
@@ -383,7 +383,7 @@ class Forums(GroupCog, name="forum", description="Forum management commands") :
 
 	@app_commands.command(name="copytags", description="Copy the tags from a forum")
 	@app_commands.checks.has_permissions(manage_channels=True)
-	async def copy(self, interaction: discord.Interaction, original_forum: ForumOption, new_forum: ForumOption, name: str = None) :
+	async def copytags(self, interaction: discord.Interaction, original_forum: ForumOption, new_forum: ForumOption, name: str = None) :
 		"""Copy a forum with all settings!"""
 		await send_response(interaction, "Copying a forum with all settings!", ephemeral=True)
 
@@ -400,13 +400,17 @@ class Forums(GroupCog, name="forum", description="Forum management commands") :
 			ForumTransactions().add(forum.id, interaction.user.id, forum.name)
 		await send_response(interaction, f"Successfully added all forums to the config in {interaction.guild.name}!")
 
-	# TODO: upgrade this command to work with archived threads and add an option to notify the thread starter with the contents of their thread before purging, as well as a confirmation button to prevent accidental purges AND add the option to create an export of each purged thread.
+	# TODO: upgrade this command to work with archived threads.
 	@app_commands.command(name="purge")
 	async def purge(self, interaction: discord.Interaction, forum: ForumOption, notify_user: bool = True,
 	                archive: bool = False) :
 		"""Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it."""
-		await ConfirmButtons().send_confirmation(interaction,
+		buttons = ConfirmButtons()
+		result = await buttons.send_confirmation(interaction,
 		                                         f"Are you sure you want to purge all threads in `{forum.name}`? This action cannot be undone.")
+		if not result :
+			logging.info(f"{interaction.user} cancelled the purge of {forum.name}")
+			return
 		log = await ConfigData().get_channel(interaction.guild, ConfigMapping.AUTOMOD_LOG)
 		if archive and not AccessControl().is_premium(interaction.guild.id) :
 			await send_response(interaction,
