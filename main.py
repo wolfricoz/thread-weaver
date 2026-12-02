@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 import api
 from classes.kernel.AccessControl import AccessControl
+from classes.support.devroom import notify_audit, notify_dev
 from data.env.loader import env, load_environment
 from project.data import BOT_NAME, VERSION
 
@@ -130,16 +131,13 @@ async def setup_hook() :
 
 @bot.event
 async def on_guild_join(guild: discord.Guild) -> None :
-	dev_channel = bot.get_channel(int(env('DEVCHANNEL', 0)))
-	if dev_channel is None :
-		logging.warning(f"Dev channel {env('DEVCHANNEL', 0)} not found")
-		return
+	# #status is public, so it gets the count only. Server and owner details go to the staff-only AUDIT channel.
 	membercount = len([m for m in guild.members if not m.bot])
-	await send_message(dev_channel, f"Forum Manager is now in {len(bot.guilds)}! It just joined:"
-	               f"\nGuild: `{guild}({guild.id})`"
-	               f"\nOwner: `{guild.owner}({guild.owner.id})`"
-	               f"\nMember count: {membercount}"
-	               f"\n\nThank you for using Forum Manager!")
+	await notify_dev(bot, f"Forum Manager is now in {len(bot.guilds)} servers! Thank you for using Forum Manager!")
+	await notify_audit(bot, f"Forum Manager is now in {len(bot.guilds)}! It just joined:"
+	                        f"\nGuild: `{guild}({guild.id})`"
+	                        f"\nOwner: `{guild.owner}({guild.owner_id})`"
+	                        f"\nMember count: {membercount}")
 
 
 # runs the bot with the token
