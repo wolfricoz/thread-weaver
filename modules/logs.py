@@ -8,10 +8,12 @@ This module:
 - Provides a Logging Cog that centralizes error handling and logs command usage.
 
 Notes for new programmers:
-- The bot's DEV channel ID is expected in the environment.
+- The bot's DEVCHANNEL (public #status) and AUDIT (staff-only) channel IDs are expected in the environment.
+  Error reports name the server and user, so they go to AUDIT (classes/support/devroom.py).
 - The log filename uses the current date and resides in the 'logs' folder.
-- We purposely do not raise errors in the cog error handlers — they are intended to report to the dev channel and inform users.
+- We purposely do not raise errors in the cog error handlers — they are intended to report to the AUDIT channel and inform users.
 """
+import io
 import logging
 import os
 import time
@@ -28,6 +30,7 @@ from discord_py_utilities.messages import send_message, send_response
 from discord_py_utilities.permissions import check_missing_channel_permissions, find_first_accessible_text_channel
 
 from classes.support.Transformers import ChannelAccessError
+from classes.support.devroom import notify_audit
 from dotenv import load_dotenv
 
 from data.env.loader import env
@@ -152,6 +155,11 @@ logging.basicConfig(handlers=handlers, level=logging.INFO, force=True)
 # Root level loggers configuration (silence or set levels for noisy libraries).
 logging.getLogger().setLevel(logging.INFO)
 
+def error_file(text: str) -> discord.File :
+	"""An error.txt built in memory, so concurrent errors don't overwrite a shared file on disk."""
+	return discord.File(io.BytesIO(text.encode('utf-8')), "error.txt")
+
+
 logger = logging.getLogger('discord')
 logger.setLevel(logging.INFO)
 logger2 = logging.getLogger('sqlalchemy')
@@ -176,7 +184,7 @@ class Logging(commands.Cog) :
 		"""Handles errors raised during chat (text prefix) commands.
 
 		- Sends friendly messages for common user errors (missing arguments, checks).
-		- Logs and reports unexpected exceptions to the dev channel.
+		- Logs and reports unexpected exceptions to the staff-only AUDIT channel.
 		"""
 		if isinstance(error, commands.MissingRequiredArgument) :
 			await ctx.send("Please fill in the required arguments")
@@ -188,14 +196,11 @@ class Logging(commands.Cog) :
 		elif isinstance(error, commands.MemberNotFound) :
 			await ctx.send("User not found")
 		else :
-			# Unexpected error: log details, send a traceback file to DEV channel.
+			# Unexpected error: log details, send a traceback file to the staff-only AUDIT channel
+			# (the header names the server and user, so never the public #status channel).
 			logger.warning(f"\n{ctx.guild.name} {ctx.guild.id} {ctx.command.name}: {error}")
-			channel = self.bot.get_channel(env('DEVCHANNEL'))
-			with open('error.txt', 'w', encoding='utf-16') as file :
-				file.write(str(error))
-			await channel.send(
-				f"{ctx.guild.name} {ctx.guild.id}: {ctx.author}: {ctx.command.name}",
-				file=discord.File(file.name, "error.txt"))
+			await notify_audit(self.bot, f"{ctx.guild.name} {ctx.guild.id}: {ctx.author}: {ctx.command.name}",
+			                   file=error_file(str(error)))
 			print('error logged')
 			print(traceback.format_exc())
 
@@ -282,14 +287,13 @@ class Logging(commands.Cog) :
 		"""Application-command (slash command) error handler.
 
 		This tries to interpret many common error types and respond/help the user,
-		and otherwise writes a traceback and notifies the dev channel.
+		and otherwise sends a traceback to the staff-only AUDIT channel.
 		"""
 		try :
 			data = [f"{a['name']}: {a['value']}" for a in interaction.data['options']]
 			formatted_data = ", ".join(data)
 		except KeyError :
 			formatted_data = "KeyError/No data"
-		channel = self.bot.get_channel(env('DEVCHANNEL'))
 		if isinstance(error, CheckFailure) :
 			return await self.on_fail_message(interaction, "You do not have permission.")
 
@@ -319,15 +323,12 @@ class Logging(commands.Cog) :
 			return await self.on_fail_message(interaction,
 			                                  f"The bot does not have sufficient permission to run this command. Please check: \n* if the bot has permission to post in the channel \n* if the bot is above the role its trying to assign")
 
-		# Unexpected error path: write full traceback and notify devs.
-		with open('error.txt', 'w', encoding='utf-8') as file :
-			file.write(traceback.format_exc())
-		try :
-			await channel.send(
-				f"{interaction.guild.name} {interaction.guild.id}: {interaction.user}: {interaction.command.name} with arguments {formatted_data}",
-				file=discord.File(file.name, "error.txt"))
-		except Exception as e :
-			logging.error(e)
+		# Unexpected error path: send the full traceback to the staff-only AUDIT channel. The header names the
+		# server, the user and their arguments, so it never goes to the public #status channel.
+		tb = "".join(traceback.format_exception(error))
+		await notify_audit(self.bot,
+		                   f"{interaction.guild.name} {interaction.guild.id}: {interaction.user}: {interaction.command.name} with arguments {formatted_data}",
+		                   file=error_file(tb))
 		logger.warning(
 			f"\n{interaction.guild.name} {interaction.guild.id} {interaction.command.name} with arguments {formatted_data}: {traceback.format_exc()}")
 
