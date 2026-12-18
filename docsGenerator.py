@@ -9,7 +9,7 @@ from discord.ext import commands
 
 from data.env.loader import load_environment
 from project.data import CACHE, VERSION
-from resources.configs.ConfigMapping import channels, docs, toggles
+from resources.configs.ConfigMapping import channel_lists, channels, docs, toggles
 
 
 class DocGenerator():
@@ -169,6 +169,10 @@ nav_order: {nav}
             for t in toggles:
                 configfile.write(f"\n\n### {t}\n"
                                  f"{docs.get(t, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Channel lists</h2>")
+            for c in channel_lists:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
 
 
 

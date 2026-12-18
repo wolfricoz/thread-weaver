@@ -32,6 +32,8 @@ class ThreadAutoMod(Cog) :
    """
    if thread.type != discord.ChannelType.public_thread :
     return
+   if ConfigData().is_ignored(thread) :
+    return
    if not ConfigData().get_toggle(thread.guild.id, ConfigMapping.PING_ON_THREAD, "ENABLED", "DISABLED") :
     return
 
@@ -59,6 +61,8 @@ class ThreadAutoMod(Cog) :
    so that is how we detect it. This replaces the old fetch_message()
    race in on_thread_create.
    """
+   if ConfigData().is_ignored(message.channel) :
+    return
    is_thread_starter = (
     isinstance(message.channel, discord.Thread)
     and message.id == message.channel.id
@@ -81,6 +85,8 @@ class ThreadAutoMod(Cog) :
   @Cog.listener('on_message_edit')
   async def on_message_edit(self, before, after) :
    """This event is triggered when a message is updated."""
+   if ConfigData().is_ignored(after.channel) :
+    return
    await AutoMod().run(after)
 
 

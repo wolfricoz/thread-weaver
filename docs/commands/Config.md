@@ -70,3 +70,14 @@ You can turn things on or off to best suit your server's needs.
 
 ---
 
+### `ignore`
+
+**Usage:** `/config ignore <action> <channel>`
+
+> Makes Forum Manager fully ignore the threads in a forum or text channel: no automod, no reminders, no thread pings, no automatic cleanup and no archive recovery. Use `add` or `remove` with a channel, or `list` to see which channels are ignored.
+
+**Permissions:**
+- `Manage Server`
+
+---
+

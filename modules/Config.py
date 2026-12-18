@@ -7,9 +7,9 @@ from discord_py_utilities.messages import send_response
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.config.utils import ConfigUtils
 from classes.kernel.Queue import Queue
-from classes.support.Transformers import TextChannelOption
+from classes.support.Transformers import TextChannelOption, ThreadParentOption
 from database.transactions.ConfigTransactions import ConfigTransactions
-from resources.configs.ConfigMapping import channels, roles, toggles
+from resources.configs.ConfigMapping import ConfigMapping, channels, roles, toggles
 
 
 class Config(GroupCog, name="config", description="Commands for configuring the bot") :
@@ -83,7 +83,43 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 			                       ))
 		return await send_response(interaction, f"{key.value} has been set to {action.value}", ephemeral=True)
 
-	
+	@app_commands.command(name="ignore", description="Make Forum Manager fully ignore the threads in a channel.")
+	@app_commands.choices(action=[Choice(name=x, value=x) for x in ["add", "remove", "list"]])
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@app_commands.guild_only()
+	async def ignore(self, interaction: discord.Interaction, action: Choice[str], channel: ThreadParentOption | None = None) :
+		"""
+		Makes Forum Manager fully ignore the threads in a forum or text channel: no automod, no reminders, no thread pings, no automatic cleanup and no archive recovery. Use `add` or `remove` with a channel, or `list` to see which channels are ignored.
+
+		**Permissions:**
+		- `Manage Server`
+		"""
+		guild_id = interaction.guild.id
+		key = ConfigMapping.IGNORED_CHANNELS
+
+		if action.value == "list" :
+			ignored = ConfigData().get_id_list(guild_id, key)
+			if not ignored :
+				return await send_response(interaction, "No channels are ignored.", ephemeral=True)
+			return await send_response(interaction, "Threads in these channels are ignored:\n" + "\n".join(f"- <#{c}>" for c in sorted(ignored)), ephemeral=True)
+
+		if channel is None :
+			return await send_response(interaction, f"❌ Pick a channel to {action.value}.", ephemeral=True)
+
+		if action.value == "add" :
+			if not ConfigData().add_to_id_list(guild_id, key, channel.id) :
+				return await send_response(interaction, f"{channel.mention} is already ignored.", ephemeral=True)
+			message = f"Threads in {channel.mention} are now ignored."
+		else :
+			if not ConfigData().remove_from_id_list(guild_id, key, channel.id) :
+				return await send_response(interaction, f"{channel.mention} isn't ignored.", ephemeral=True)
+			message = f"Threads in {channel.mention} are no longer ignored."
+
+		remaining = ConfigData().get_id_list(guild_id, key)
+		Queue().add(
+			ConfigUtils.log_change(interaction.guild, {key : ", ".join(str(c) for c in sorted(remaining))}, user_name=interaction.user.mention))
+		return await send_response(interaction, message, ephemeral=True)
+
 
 async def setup(bot: Bot) :
 	await bot.add_cog(

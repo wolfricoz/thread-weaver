@@ -28,6 +28,10 @@ class ConfigMapping(StrEnum) :
 	PING_ON_THREAD_ROLE = "PING_ON_THREAD_ROLE"
 	PING_ON_THREAD_CHANNEL = "PING_ON_THREAD_CHANNEL"
 
+	# === Ignored channels ===
+	# Comma-separated channel IDs, read and written through ConfigData's id-list helpers.
+	IGNORED_CHANNELS = "IGNORED_CHANNELS"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -49,6 +53,11 @@ roles = [
 
 ]
 
+# Keys that hold a list of channel IDs rather than a single value.
+channel_lists = [
+	ConfigMapping.IGNORED_CHANNELS
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -68,6 +77,9 @@ docs = {
 	# === Threads ===
 	ConfigMapping.PING_ON_THREAD: "Enables or disables an automatic notification to staff members whenever a new message is posted in a thread.",
 	ConfigMapping.PING_ON_THREAD_ROLE: "Defines the specific staff role (ID or Name) that should be mentioned to ensure the team is alerted to thread activity.",
-	ConfigMapping.PING_ON_THREAD_CHANNEL: "Specifies the dedicated channel where staff receive notifications about new thread activity. Enter a Channel ID to redirect pings away from public view and into a private staff-only logs or alerts channel."
+	ConfigMapping.PING_ON_THREAD_CHANNEL: "Specifies the dedicated channel where staff receive notifications about new thread activity. Enter a Channel ID to redirect pings away from public view and into a private staff-only logs or alerts channel.",
+
+	# === Ignored channels ===
+	ConfigMapping.IGNORED_CHANNELS: "Channels whose threads Forum Manager fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`."
 
 }

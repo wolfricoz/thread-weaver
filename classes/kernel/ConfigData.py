@@ -11,6 +11,7 @@ from discord_py_utilities.permissions import find_first_accessible_text_channel
 from classes.kernel.Queue import Singleton
 from database.transactions.ConfigTransactions import ConfigTransactions
 from database.transactions.ServerTransactions import ServerTransactions
+from resources.configs.ConfigMapping import ConfigMapping
 
 
 class KeyNotFound(Exception) :
@@ -127,6 +128,53 @@ class ConfigData(metaclass=Singleton) :
 		if value in ["DISABLED", "FALSE", "0", "OFF"] :
 			return expected.upper() == "DISABLED"
 		return value == expected.upper()
+
+	# == ID lists ==
+	# A list key is one config row holding comma-separated IDs, so it rides the same cache as every
+	# other key. 1980 characters fits roughly a hundred snowflakes.
+
+	def get_id_list(self, guild_id: int, key: str) -> set[int] :
+		"""Returns the IDs stored under a list key, or an empty set if it isn't set."""
+		raw = self.get_guild(guild_id).get(key.upper())
+		if not raw :
+			return set()
+		return {int(part) for part in str(raw).split(",") if part.strip().isnumeric()}
+
+	def set_id_list(self, guild_id: int, key: str, ids: set[int]) :
+		"""Stores the IDs under a list key; an empty set removes the key."""
+		if not ids :
+			self.remove_key(guild_id, key.upper())
+			return
+		self.add_key(guild_id, key.upper(), ",".join(str(i) for i in sorted(ids)), overwrite=True)
+
+	def add_to_id_list(self, guild_id: int, key: str, item_id: int) -> bool :
+		"""Adds an ID to a list key. Returns False if it was already there."""
+		ids = self.get_id_list(guild_id, key)
+		if item_id in ids :
+			return False
+		self.set_id_list(guild_id, key, ids | {item_id})
+		return True
+
+	def remove_from_id_list(self, guild_id: int, key: str, item_id: int) -> bool :
+		"""Removes an ID from a list key. Returns False if it wasn't there."""
+		ids = self.get_id_list(guild_id, key)
+		if item_id not in ids :
+			return False
+		self.set_id_list(guild_id, key, ids - {item_id})
+		return True
+
+	def is_ignored(self, channel) -> bool :
+		"""
+		True if Forum Manager should leave this channel alone: it is listed in IGNORED_CHANNELS,
+		or it is a thread whose parent channel is.
+		"""
+		guild = getattr(channel, "guild", None)
+		if guild is None :
+			return False
+		ignored = self.get_id_list(guild.id, ConfigMapping.IGNORED_CHANNELS)
+		if not ignored :
+			return False
+		return channel.id in ignored or getattr(channel, "parent_id", None) in ignored
 
 	def get_key_or_none(self, serverid, key) :
 		"""Gets a key from the Config, returns None if not found"""

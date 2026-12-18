@@ -38,5 +38,6 @@
     "bug": "Reports a bug to the developers. Describe what happened, how to make it happen again and what you expected instead.\nBasic information about your server is added automatically.\n\n**Permissions:**\n- None required for the user.",
     "report": "Reports a user or server that is abusing the bot to the developers. Include as much evidence as you can,\nsuch as message links or screenshot links. For problems with the bot itself, use the bug command instead.\n\n**Permissions:**\n- None required for the user.",
     "suggest": "Suggests a new feature. Your suggestion is posted in our feature suggestions forum, where others can vote on it.\n\n**Permissions:**\n- None required for the user.",
-    "info": "Shows links to the support server, documentation and privacy policy, along with the bot's version, latency and uptime.\n\n**Permissions:**\n- None required for the user."
+    "info": "Shows links to the support server, documentation and privacy policy, along with the bot's version, latency and uptime.\n\n**Permissions:**\n- None required for the user.",
+    "ignore": "Makes Forum Manager fully ignore the threads in a forum or text channel: no automod, no reminders, no thread pings, no automatic cleanup and no archive recovery. Use `add` or `remove` with a channel, or `list` to see which channels are ignored.\n\n**Permissions:**\n- `Manage Server`"
 }

@@ -42,3 +42,7 @@ Toggle to enable logging whenever a configuration value is modified via commands
 
 ### PING_ON_THREAD
 Enables or disables an automatic notification to staff members whenever a new message is posted in a thread.
+<h2>Channel lists</h2>
+
+### IGNORED_CHANNELS
+Channels whose threads Forum Manager fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`.

@@ -6,6 +6,7 @@ from discord.ext.commands import Bot, Cog
 
 from classes.discordcontrollers.forum.AutoMod import AutoMod
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask as ForumManager
+from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
 
@@ -33,6 +34,8 @@ class ForumTask(Cog) :
 			for forum_config in forum_configs :
 				f = guild.get_channel(forum_config.id)
 				if f is None or not isinstance(f, discord.ForumChannel):
+					continue
+				if ConfigData().is_ignored(f) :
 					continue
 				forum_manager = ForumManager(f, forum_config, self.bot)
 				count += 1
