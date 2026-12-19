@@ -4,6 +4,7 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
+from alembic.operations import ops
 from database.database import Base, engine
 
 # this is the Alembic Config object, which provides
@@ -34,6 +35,33 @@ target_metadata = Base.metadata
 # ... etc.
 
 
+def process_revision_directives(context, revision, directives) -> None:
+    """Keep autogenerate from writing create_table / drop_table.
+
+    The bot's create_all (main.py) makes every table at startup, before migrations run, so a migration that creates
+    one fails on any database the bot has started against, production included. New tables need no migration;
+    migrations only alter tables that already exist (see database/migration_helpers.py).
+    """
+    script = directives[0]
+    if script.upgrade_ops is None:
+        return
+    new_tables = {op_.table_name for op_ in script.upgrade_ops.ops if isinstance(op_, ops.CreateTableOp)}
+    if not new_tables:
+        return
+    print(f"Left out of the migration, create_all makes these tables: {', '.join(sorted(new_tables))}")
+
+    def keep(op_) -> bool:
+        if isinstance(op_, (ops.CreateTableOp, ops.DropTableOp)) and op_.table_name in new_tables:
+            return False
+        if isinstance(op_, (ops.ModifyTableOps, ops.CreateIndexOp, ops.DropIndexOp)) and op_.table_name in new_tables:
+            return False
+        return True
+
+    script.upgrade_ops.ops = [op_ for op_ in script.upgrade_ops.ops if keep(op_)]
+    if script.downgrade_ops is not None:
+        script.downgrade_ops.ops = [op_ for op_ in script.downgrade_ops.ops if keep(op_)]
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -52,6 +80,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        process_revision_directives=process_revision_directives,
     )
 
     with context.begin_transaction():
@@ -73,7 +102,9 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            process_revision_directives=process_revision_directives,
         )
 
         with context.begin_transaction():
