@@ -172,7 +172,8 @@ class AutoMod(metaclass=Singleton) :
 			from classes.support.PermissionNotice import PermissionNotice
 			perm = "manage_threads" if message.id == thread.id else "manage_messages"
 			logging.warning("AutoMod missing %s in %s (%s)", perm, forum.guild.name, forum.guild.id)
-			await PermissionNotice().notify(forum.guild, [perm], channel=forum, source="event")
+			await PermissionNotice.notify(forum.guild, channel=forum, missing=[perm],
+			                              purpose="remove posts that break the forum's rules")
 
 	async def check_action(self, message, thread, forum, action, reason="") :
 		"""This checks the action that should be taken for the message."""

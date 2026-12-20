@@ -64,7 +64,7 @@ class ServerTasks(Cog) :
 				continue
 			# Notify the server if we're missing any core permissions. Throttled to
 			# once per hour per distinct problem, so this hourly loop won't spam.
-			await PermissionNotice().check_guild(guild, source="loop")
+			await PermissionNotice.check_guild(guild)
 		# sync all the active servers with the dashboard
 		guilds = ServerTransactions().get_all(id_only=False)
 		await Servers().update_servers(guilds)

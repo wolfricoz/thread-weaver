@@ -1,7 +1,6 @@
 """The bot's task queue: AgeVerifier's classes/support/queue.py, kept the same so fixes move between the bots.
 
-Differences: imports, KeyNotFound matched by name, and the permission notice call (this bot's notice takes the
-missing permissions). fastlane() is shared by all three bots (overhaul item 01-8).
+Differences: imports, and KeyNotFound matched by name. fastlane() is shared by all three bots (overhaul item 01-8).
 """
 import asyncio
 import inspect
@@ -11,7 +10,6 @@ import time
 
 import discord
 from discord_py_utilities.exceptions import NoPermissionException
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.support.singleton import Singleton
 
@@ -253,13 +251,9 @@ class Queue(metaclass=Singleton):
             if guild is None or isinstance(channel, (discord.Member, discord.User)):
                 # DMs and unresolved channels have no guild; nothing actionable to report.
                 return
-            # This bot's notice takes the missing permissions; work them out for the channel.
-            missing = check_missing_channel_permissions(channel, ["view_channel", "send_messages", "embed_links"])
-            if not missing:
-                return
             # Lazy import to avoid a circular import at module load.
             from classes.support.PermissionNotice import PermissionNotice
-            await PermissionNotice().notify(guild, missing, channel=channel, source="event")
+            await PermissionNotice.notify(guild, channel=channel, purpose="post an automated message")
         except Exception as e:
             logging.debug(f"Could not send queued permission notice: {e}")
 

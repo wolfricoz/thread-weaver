@@ -118,13 +118,11 @@ class TestPermissionNotice(QueueTestCase) :
 		async def send_message(channel, text) :
 			raise error
 
-		notice = SimpleNamespace(notify=AsyncMock())
 		Queue().add(send_message(channel, "hi"))
-		with patch.object(queue_module, "check_missing_channel_permissions", return_value=["send_messages"]), \
-				patch("classes.support.PermissionNotice.PermissionNotice", return_value=notice), \
+		with patch("classes.support.PermissionNotice.PermissionNotice.notify", AsyncMock()) as notify, \
 				self.assertLogs(level=logging.WARNING) :
 			run(Queue().start())
-		notice.notify.assert_awaited_once_with(guild, ["send_messages"], channel=channel, source="event")
+		notify.assert_awaited_once_with(guild, channel=channel, purpose="post an automated message")
 
 	def test_failed_dm_sends_no_notice(self) :
 		member = MagicMock(spec=discord.Member)
@@ -133,12 +131,11 @@ class TestPermissionNotice(QueueTestCase) :
 		async def send_message(channel, text) :
 			raise error
 
-		notice = SimpleNamespace(notify=AsyncMock())
 		Queue().add(send_message(member, "hi"))
-		with patch("classes.support.PermissionNotice.PermissionNotice", return_value=notice), \
+		with patch("classes.support.PermissionNotice.PermissionNotice.notify", AsyncMock()) as notify, \
 				self.assertLogs(level=logging.WARNING) :
 			run(Queue().start())
-		notice.notify.assert_not_awaited()
+		notify.assert_not_awaited()
 
 
 class TestFastlane(QueueTestCase) :
