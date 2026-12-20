@@ -29,6 +29,9 @@ class ConfigMapping(StrEnum) :
 	PING_ON_THREAD_ROLE = "PING_ON_THREAD_ROLE"
 	PING_ON_THREAD_CHANNEL = "PING_ON_THREAD_CHANNEL"
 
+	# === Forum posts (section 02) ===
+	FORUM_HELPER_ROLE = "FORUM_HELPER_ROLE"
+
 	# === Ignored channels ===
 	# Comma-separated channel IDs, read and written through ConfigData's id-list helpers.
 	IGNORED_CHANNELS = "IGNORED_CHANNELS"
@@ -53,7 +56,8 @@ toggles = [
 ]
 
 roles = [
-	ConfigMapping.PING_ON_THREAD_ROLE
+	ConfigMapping.PING_ON_THREAD_ROLE,
+	ConfigMapping.FORUM_HELPER_ROLE,
 
 ]
 
@@ -82,6 +86,9 @@ docs = {
 	ConfigMapping.PING_ON_THREAD: "Enables or disables an automatic notification to staff members whenever a new message is posted in a thread.",
 	ConfigMapping.PING_ON_THREAD_ROLE: "Defines the specific staff role (ID or Name) that should be mentioned to ensure the team is alerted to thread activity.",
 	ConfigMapping.PING_ON_THREAD_CHANNEL: "Specifies the dedicated channel where staff receive notifications about new thread activity. Enter a Channel ID to redirect pings away from public view and into a private staff-only logs or alerts channel.",
+
+	# === Forum posts ===
+	ConfigMapping.FORUM_HELPER_ROLE: "Members with this role can mark any forum post solved, as well as the post's author and staff.",
 
 	# === Ignored channels ===
 	ConfigMapping.IGNORED_CHANNELS: f"Channels whose threads {BOT_NAME} fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`."
