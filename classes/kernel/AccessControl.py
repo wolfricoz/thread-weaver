@@ -63,16 +63,6 @@ class AccessControl(metaclass=Singleton) :
 					return self.access_all(interaction.user.id)
 		return app_commands.check(pred)
 
-	def check_blacklist(self):
-		async def pred(interaction: discord.Interaction) -> bool:
-			# This bot doesn't have a blacklist currently.
-
-			# if await Configer.is_user_blacklisted(interaction.user.id):
-			# 	return False
-			return True
-
-		return app_commands.check(pred)
-
 	def check_premium(self):
 		async def pred(interaction: discord.Interaction) -> bool:
 			result = self.is_premium(interaction.guild.id)

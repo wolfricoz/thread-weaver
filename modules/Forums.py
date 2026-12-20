@@ -114,12 +114,14 @@ class Forums(GroupCog, name="forum", description="Forum management commands") :
 					await send_response(interaction,
 					                    f"The provided pattern is too long ({REGEX_MAX_LIMIT}) or too short ({REGEX_MIN_LIMIT})",
 					                    ephemeral=True)
+					return
 				pattern = f"({pattern})"
 				valid_pattern = verify_regex_pattern(pattern)
 				if not valid_pattern :
 					await send_response(interaction,
 					                    "The provided pattern is not a valid regex pattern. Please check your pattern and try again.",
 					                    ephemeral=True)
+					return
 
 				for forum in forums :
 					result = await controller.add_pattern(interaction, forum, name, pattern, action.value.upper())
