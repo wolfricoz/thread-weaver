@@ -9,18 +9,61 @@ from discord_py_utilities.messages import send_message
 from fastapi import FastAPI
 
 import discord
+import sentry_sdk
 from discord.ext import commands
+from discord_py_utilities.exceptions import NoPermissionException
 from dotenv import load_dotenv
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sqlalchemy.orm import Session
 
 import api
 from classes.kernel.AccessControl import AccessControl
+from classes.kernel.ConfigData import KeyNotFound
+from classes.sentry_privacy import DATA_COLLECTION, scrub_breadcrumb, scrub_event
+from classes.support.Transformers import ChannelAccessError
 from classes.support.devroom import notify_audit, notify_dev
 from data.env.loader import env, load_environment
 from project.data import BOT_NAME, VERSION
 
 # loads env and variables
 load_environment()
+
+# Exceptions caused by a server's own setup (missing Discord permissions, an unset or deleted config channel),
+# not by a bug in the bot. The code that raises them tells the server what to fix; reporting them to Sentry
+# only creates noise, so they are dropped before they become issues.
+SENTRY_IGNORED_EXCEPTIONS = (
+	discord.Forbidden,  # 403 Missing Permissions
+	NoPermissionException,
+	ChannelAccessError,
+	KeyNotFound,
+)
+
+
+def _sentry_before_send(event, hint) :
+	"""Drops server-setup faults so only real bugs reach Sentry, then scrubs the rest."""
+	exc_info = hint.get("exc_info")
+	if exc_info is not None and isinstance(exc_info[1], SENTRY_IGNORED_EXCEPTIONS) :
+		return None
+	return scrub_event(event, hint)
+
+
+# Sentry, set up like Banwatch's (sentry-sdk 3.x). Post content, thread titles and usernames must not reach Sentry: see
+# classes/sentry_privacy.py before loosening any of this. Without SENTRY_DSN nothing is sent.
+sentry_sdk.init(
+	dsn=env("SENTRY_DSN") or None,
+	# 3.x collects user info, IPs and unscrubbed local variables by default; DATA_COLLECTION turns that off.
+	data_collection=DATA_COLLECTION,
+	before_breadcrumb=scrub_breadcrumb,
+	integrations=[
+		# WARNING+ as breadcrumbs (the INFO stream names users and quotes command arguments), ERROR+ as issues;
+		# level=None keeps log records out of Sentry Logs.
+		LoggingIntegration(breadcrumb_level=logging.WARNING, level=None, event_level=logging.ERROR),
+	],
+	# Tags every issue with the running version and prod/dev, so the dashboard can filter and tell releases apart.
+	environment="development" if str(env("DEBUG", "FALSE")).upper() == "TRUE" else "production",
+	release=VERSION,
+	before_send=_sentry_before_send,
+)
 
 # Creates database
 from database import database
