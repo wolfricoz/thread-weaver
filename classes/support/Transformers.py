@@ -20,6 +20,7 @@ import logging
 
 import discord
 from discord import app_commands
+from project.data import BOT_NAME
 
 # Which Discord channel types Discord should offer in the picker for a given python type.
 # Extend this when a command needs an option type that isn't listed yet.
@@ -32,11 +33,9 @@ CHANNEL_TYPES: dict[type, list[discord.ChannelType]] = {
 
 
 class ChannelAccessError(app_commands.AppCommandError) :
-	"""A channel option could not be used, for a reason worth showing the user.
+	"""A channel option could not be used. The message is written for the user who ran the command."""
 
-	The message is written for the person who ran the command, so the error handler can print
-	``str(error)`` directly instead of guessing at a cause.
-	"""
+	# The error handler prints str(error) directly instead of guessing at a cause.
 
 
 class CachelessChannelTransformer(app_commands.Transformer) :
@@ -90,12 +89,12 @@ class CachelessChannelTransformer(app_commands.Transformer) :
 			fetched = await interaction.client.fetch_channel(channel_id)
 		except discord.Forbidden :
 			raise ChannelAccessError(
-				f"I can't access `{name}`. Forum Manager is missing the **View Channel** permission "
+				f"I can't access `{name}`. {BOT_NAME} is missing the **View Channel** permission "
 				f"there (or in its parent channel). Grant it access and run the command again.") from None
 		except discord.NotFound :
 			raise ChannelAccessError(f"`{name}` no longer exists — it was probably deleted.") from None
 		except discord.HTTPException as e :
-			logging.warning(f"[Forum Manager] Failed to fetch channel {channel_id} for a command option: {e}")
+			logging.warning(f"[{BOT_NAME}] Failed to fetch channel {channel_id} for a command option: {e}")
 			raise ChannelAccessError(f"Discord did not return `{name}`. Please try again in a moment.") from None
 
 		if not isinstance(fetched, self._types) :

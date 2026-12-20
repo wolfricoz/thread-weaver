@@ -24,6 +24,7 @@ from resources.configs.ConfigMapping import ConfigMapping
 from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 from views.buttons.ConfirmButtons import ConfirmButtons
 from views.inputmodal import InputModal, get_input
+from project.data import BOT_NAME
 
 OPERATION_CHOICES = [
 	Choice(name="Add", value="add"),
@@ -358,7 +359,7 @@ class Forums(GroupCog, name="forum", description="Forum management commands") :
 			if channel.type == discord.ChannelType.forum and regex.search(channel.name)
 		]
 		for channel in channels :
-			logging.debug(f"[Forum Manager] Checking {channel.name}")
+			logging.debug(f"[{BOT_NAME}] Checking {channel.name}")
 			config = ForumTransactions().get(channel.id)
 			if not config :
 				continue
@@ -373,7 +374,7 @@ class Forums(GroupCog, name="forum", description="Forum management commands") :
 		await send_response(interaction, "Copying a forum with all settings!", ephemeral=True)
 		f = await forum.clone(name=f"{name if name else forum.name}-Copy", category=forum.category)
 		[await f.create_tag(name=tag.name, moderated=tag.moderated, emoji=tag.emoji,
-		                    reason="Forum copied through forum manager") for tag in forum.available_tags if
+		                    reason=f"Forum copied through {BOT_NAME}") for tag in forum.available_tags if
 		 tag.name not in f.available_tags]
 		Queue().add(f.edit(default_thread_slowmode_delay=forum.default_thread_slowmode_delay,
 		                   default_auto_archive_duration=forum.default_auto_archive_duration,
@@ -390,7 +391,7 @@ class Forums(GroupCog, name="forum", description="Forum management commands") :
 		await send_response(interaction, "Copying a forum with all settings!", ephemeral=True)
 
 		[await new_forum.create_tag(name=tag.name, moderated=tag.moderated, emoji=tag.emoji,
-		                    reason="Forum copied through forum manager") for tag in original_forum.available_tags if
+		                    reason=f"Forum copied through {BOT_NAME}") for tag in original_forum.available_tags if
 		 tag.name not in new_forum.available_tags]
 		await send_message(interaction.channel, f"Forum tags from {original_forum.mention} copied to {new_forum.mention}")
 

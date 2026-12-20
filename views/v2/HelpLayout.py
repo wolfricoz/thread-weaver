@@ -5,29 +5,26 @@ import os
 import discord
 
 from database.transactions.ServerTransactions import ServerTransactions
-from project.data import CACHE
+from project.data import BOT_NAME, CACHE, DOCS_URL
 from view.multiselect.CommandSelect import CommandSelect
 
 
 class HelpLayout(discord.ui.LayoutView) :
 	"""This is the 2.0 embed layout for onboarding messages."""
 	content = (
-		"## Banwatch Configuration Guide\n\n"
-		"Welcome to Banwatch! This guide will walk you through setting up the bot on your server.\n\n"
+		f"## {BOT_NAME} Configuration Guide\n\n"
+		f"Welcome to {BOT_NAME}! This guide will walk you through setting up the bot on your server.\n\n"
 		"### Setup\n"
-		"To get started, you need to set a moderator channel. This is where the bot will post ban information.\n"
+		"Register your forums, then choose the channels and roles the bot uses:\n"
 		"```\n"
-		"/config change option:Mod channel channel:<#your-mod-channel>\n"
+		"/forum add\n"
+		"/config channels\n"
+		"/config roles\n"
 		"```\n\n"
 		"### Permissions\n"
-		"After setting the channel, you must ensure the bot has the correct permissions:\n"
-		"*   **Send Messages**: The bot needs to be able to send messages in the channel you just configured.\n"
-		"*   **View Audit Log**: The bot needs access to the server's audit log to detect bans.\n\n"
-		"### Debugging\n"
-		"If you are having issues, you can use the permission check command to diagnose problems.\n"
-		"```\n"
-		"/config permissioncheck\n"
-		"```\n"
+		"In your forums, the bot needs:\n"
+		"*   **View Channel** and **Send Messages**: to read and answer posts.\n"
+		"*   **Manage Threads**: to lock, archive and clean up posts.\n"
 	)
 
 	commands = []
@@ -53,7 +50,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		self.links.add_item(
 			discord.ui.Button(label="Dashboard Setup", style=discord.ButtonStyle.link, url=os.getenv("DASHBOARD_URL")))
 		self.links.add_item(discord.ui.Button(label="Documentation", style=discord.ButtonStyle.link,
-		                                      url="https://wolfricoz.github.io/ageverifier/"))
+		                                      url=DOCS_URL))
 		support_server = ServerTransactions().get(int(os.getenv("GUILD")))
 		if support_server is not None :
 			self.links.add_item(

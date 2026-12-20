@@ -176,8 +176,8 @@ async def setup_hook() :
 async def on_guild_join(guild: discord.Guild) -> None :
 	# #status is public, so it gets the count only. Server and owner details go to the staff-only AUDIT channel.
 	membercount = len([m for m in guild.members if not m.bot])
-	await notify_dev(bot, f"Forum Manager is now in {len(bot.guilds)} servers! Thank you for using Forum Manager!")
-	await notify_audit(bot, f"Forum Manager is now in {len(bot.guilds)}! It just joined:"
+	await notify_dev(bot, f"{BOT_NAME} is now in {len(bot.guilds)} servers! Thank you for using {BOT_NAME}!")
+	await notify_audit(bot, f"{BOT_NAME} is now in {len(bot.guilds)} servers! It just joined:"
 	                        f"\nGuild: `{guild}({guild.id})`"
 	                        f"\nOwner: `{guild.owner}({guild.owner_id})`"
 	                        f"\nMember count: {membercount}")

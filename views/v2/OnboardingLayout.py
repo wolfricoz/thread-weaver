@@ -5,6 +5,7 @@ from discord_py_utilities.messages import send_response
 
 from classes.ConfigSetup import ConfigSetup
 from database.transactions.ServerTransactions import ServerTransactions
+from project.data import BOT_NAME, DOCS_URL
 
 
 
@@ -23,9 +24,9 @@ class OnboardingLayout(discord.ui.LayoutView) :
 		discord.ui.TextDisplay(
 
 
-			content="""## Thank you for inviting Banwatch! Let's get you started.
-			
-To get started with Banwatch, you need to configure it. There are a few ways to do this:
+			content=f"""## Thank you for inviting {BOT_NAME}! Let's get you started.
+
+To get started with {BOT_NAME}, you need to configure it. There are a few ways to do this:
 1. **Automatic Setup**: This will create the necessary channels and roles with default settings. This is recommended for most servers to get up and running quickly.
 2. **Manual Setup**: This allows you to configure the bot manually on Discord using the `/config` command for more granular control.
 3. **Dashboard Setup**: Configure the bot through our web dashboard for an easy-to-use interface.
@@ -58,7 +59,7 @@ Please select one of the setup methods below to begin.
 
 	links = discord.ui.ActionRow()
 	links.add_item(discord.ui.Button(label="Dashboard Setup", style=discord.ButtonStyle.link, url=os.getenv("DASHBOARD_URL")))
-	links.add_item(discord.ui.Button(label="Documentation", style=discord.ButtonStyle.link, url="https://wolfricoz.github.io/banwatch/"))
+	links.add_item(discord.ui.Button(label="Documentation", style=discord.ButtonStyle.link, url=DOCS_URL))
 	if support_server is not None:
 		links.add_item(discord.ui.Button(label="Support Server", style=discord.ButtonStyle.link, url=support_server.invite))
 

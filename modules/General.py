@@ -7,6 +7,7 @@ from discord.ext.commands import Cog, Bot
 
 from classes.support.Transformers import TextChannelOption
 from database.transactions.ServerTransactions import ServerTransactions
+from project.data import BOT_NAME
 
 # Published in docs/privacypolicy.md; keep the two in step.
 PRIVACY_EMAIL = "rico@strykerdevelopment.com"
@@ -52,7 +53,7 @@ class General(Cog) :
 		return support_server.invite
 
 	@app_commands.command(name="privacy",
-	                      description="What data Forum Manager holds, and how to request its deletion")
+	                      description=f"What data {BOT_NAME} holds, and how to request its deletion")
 	async def privacy(self, interaction: discord.Interaction) :
 		"""
 		Shows what data Forum Manager holds about you and how to have it removed.
@@ -61,9 +62,9 @@ class General(Cog) :
 		- None, available to everyone.
 		"""
 		embed = discord.Embed(
-			title="Your data and Forum Manager",
+			title=f"Your data and {BOT_NAME}",
 			description=(
-				"Forum Manager checks posts against the rules this server's staff configured, in the forum "
+				f"{BOT_NAME} checks posts against the rules this server's staff configured, in the forum "
 				"channels they registered. **The text of your messages is not stored** — it is checked and "
 				"discarded. Your data is never used to train AI models, and is never sold or shared."
 			),
@@ -81,7 +82,7 @@ class General(Cog) :
 			name="Requesting deletion of your data",
 			value=(
 				f"Open a ticket in our support server, or email `{PRIVACY_EMAIL}`. We respond within 30 days.\n\n"
-				"If you run a server: removing Forum Manager deletes its configuration immediately, and the "
+				f"If you run a server: removing {BOT_NAME} deletes its configuration immediately, and the "
 				"record is permanently erased 30 days later."
 			),
 			inline=False,
