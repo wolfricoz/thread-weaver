@@ -211,7 +211,7 @@ class TestStaffAndEnabled(AutoModTestCase) :
 
 
 class TestRunOrder(AutoModTestCase) :
-	"""run() picks the first check that fires, in a fixed order; premium-only checks are skipped without premium."""
+	"""run() takes the first check that fires, in a fixed order; premium checks need premium."""
 
 	def run_automod(self, message, premium) :
 		access = SimpleNamespace(is_premium=lambda guild_id : premium)
