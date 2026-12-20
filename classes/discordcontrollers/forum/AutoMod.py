@@ -29,6 +29,16 @@ async def send_layout(destination, view: discord.ui.LayoutView) :
 		return None
 
 
+# How alike two posts must be for the duplicate check to block the new one. Similar-post suggestions
+# (Similar.py) use the same similarity() with a lower bar.
+DUPLICATE_THRESHOLD = 0.7
+
+
+def similarity(a: str, b: str) -> float :
+	"""Levenshtein ratio between two texts, 0 (nothing alike) to 1 (the same)."""
+	return ratio(a, b)
+
+
 class AutoModActions(StrEnum) :
 	BLOCK = "BLOCK"
 	WARN = "WARN"
@@ -294,8 +304,8 @@ class AutoMod(metaclass=Singleton) :
 			if a.owner == thread.owner :
 				try :
 					msg: discord.Message = await a.fetch_message(a.id)
-					r = ratio(originalmsg.content, msg.content)
-					if r >= 0.7 :
+					r = similarity(originalmsg.content, msg.content)
+					if r >= DUPLICATE_THRESHOLD :
 						found = msg
 						break
 				except discord.NotFound :
@@ -308,8 +318,8 @@ class AutoMod(metaclass=Singleton) :
 			if x.owner == thread.owner :
 				try :
 					msg: discord.Message = await x.fetch_message(x.id)
-					r = ratio(originalmsg.content, msg.content)
-					if r >= 0.7 :
+					r = similarity(originalmsg.content, msg.content)
+					if r >= DUPLICATE_THRESHOLD :
 						found = msg
 
 						break
