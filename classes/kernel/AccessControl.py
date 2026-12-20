@@ -4,7 +4,7 @@ import os
 import discord
 from discord import app_commands
 
-from classes.kernel.Queue import Singleton
+from classes.support.singleton import Singleton
 from database.transactions.ServerTransactions import ServerTransactions
 from database.transactions.StaffTransactions import StaffTransactions
 
