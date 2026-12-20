@@ -14,6 +14,12 @@ from database.transactions.ServerTransactions import ServerTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
 
+# Every spelling a stored value may use for on/off, as in Banwatch's configdata.py. The table holds strings, and
+# over time values were written as ENABLED/DISABLED, TRUE/FALSE, 1/0 and on/off; all of them read the same.
+TRUE_VALUES = frozenset({"true", "1", "on", "enabled", "yes"})
+FALSE_VALUES = frozenset({"false", "0", "off", "disabled", "no"})
+
+
 class KeyNotFound(Exception) :
 	def __init__(self, key) :
 		self.key = key
@@ -92,42 +98,43 @@ class ConfigData(metaclass=Singleton) :
 		self.load_guild(serverid)
 
 	def get_key(self, serverid, key, default=None) :
-		"""Gets a key from the Config, throws KeyNotFound if not found"""
+		"""Gets a key from the Config: on/off spellings become booleans, numbers become ints, other text is
+		returned as it is. Returns the default when the key is unset or empty."""
 		guild = self.get_guild(serverid)
 		value = guild.get(key.upper(), default)
-		if not value:
+		if not value :
 			return default
 
 		if isinstance(value, bool) :
 			return value
-		if value.isnumeric() and value not in ["0", "1"] :
-			return int(value)
-		if isinstance(value, str) :
-			if value.lower() in  ["true", "1", "ENABLED"] :
-				return True
-			if value.lower() in  ["false", "0", "DISABLED"] :
-				return False
-
+		if not isinstance(value, str) :
+			# The column is a string, but a bool/int written straight through the ORM comes back as-is.
 			return value
 
-		return default
+		normalised = value.strip().lower()
+		# Booleans first: "1"/"0" are boolean spellings here, so they never reach the numeric branch.
+		if normalised in TRUE_VALUES :
+			return True
+		if normalised in FALSE_VALUES :
+			return False
+		if value.strip().isnumeric() :
+			return int(value.strip())
+
+		return value
 
 	def get_toggle(self, guildid: int, key: str, expected: str = "ENABLED", default: str = "DISABLED") -> bool :
-		"""
-		:param guildid:
-		:param key:
-		:param expected:
-		:param default:
-		:return:
-		"""
-		value = str(self.get_key(guildid, key, default)).upper()
+		"""Reads a key as an on/off toggle, tolerating every spelling in TRUE_VALUES/FALSE_VALUES.
 
-		# Due the database field being a string, it allows for multiple ways to represent enabled/disabled. In legacy we used ENABLED/DISABLED but we're slowly moving to TRUE/FALSE; to ensure backwards compatibility we check for all options we check for all options here.
-		if value in ["ENABLED", "TRUE", "1", "ON"] :
+		:param expected: the state being asked about: ``get_toggle(g, k)`` answers "is this on?"
+		:param default: what an unset key counts as.
+		"""
+		value = str(self.get_key(guildid, key, default)).strip().lower()
+
+		if value in TRUE_VALUES :
 			return expected.upper() == "ENABLED"
-		if value in ["DISABLED", "FALSE", "0", "OFF"] :
+		if value in FALSE_VALUES :
 			return expected.upper() == "DISABLED"
-		return value == expected.upper()
+		return value == expected.lower()
 
 	# == ID lists ==
 	# A list key is one config row holding comma-separated IDs, so it rides the same cache as every

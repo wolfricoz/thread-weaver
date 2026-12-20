@@ -68,16 +68,7 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
         **Permissions:**
         - You'll need the `Manage Server` permission to use this command.
         """
-		match action.value.upper() :
-			case "ENABLED" :
-				ConfigTransactions().toggle_add(interaction.guild.id, key.value, action.value.upper())
-
-			case "DISABLED" :
-				ConfigTransactions().toggle_add(interaction.guild.id, key.value, action.value.upper())
-				if key.value == "send_join_message" :
-					return send_response(interaction,
-					                     f"The lobby welcome message has been disabled. Users will no longer receive a welcome message or the verification button in the lobby channel. To allow users to verify, please use the /lobby command in the channel.",
-					                     ephemeral=True)
+		ConfigTransactions().toggle_add(interaction.guild.id, key.value, action.value.upper())
 		Queue().add(
 			ConfigUtils.log_change(interaction.guild, {key.value : action.value.upper()}, user_name=interaction.user.mention,
 			                       ))
