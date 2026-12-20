@@ -10,6 +10,7 @@ from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
+from views.forum import PostCompanion
 from classes.kernel import Modules
 
 logger = logging.getLogger(__name__)
@@ -82,9 +83,12 @@ class ThreadAutoMod(Cog) :
     return
 
    result = await AutoMod().run(message)
-   if not result :
+   # False: automod removed the post. None: the forum isn't set up, or a warning had no log channel to go to.
+   if result is False or not AutoMod().is_enabled(thread) :
     return
-   Queue().add(self.send_reminder(thread.parent, thread))
+   Queue().add(PostCompanion.start(thread, message.author.id))
+   if result :
+    Queue().add(self.send_reminder(thread.parent, thread))
 
 
   @Cog.listener('on_message_edit')

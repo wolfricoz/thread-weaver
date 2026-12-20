@@ -1,0 +1,44 @@
+from sqlalchemy import delete, update
+
+from database.database import ForumThreads
+from database.transactions.DatabaseTransactions import DatabaseTransactions
+
+# Columns a caller may change with update(); the keys (thread, server, forum) never change.
+UPDATABLE = {"owner_id", "companion_message_id", "solved_at", "solved_by", "nudge_stage", "last_activity_at",
+             "form_filled", "staff_locked", "first_staff_reply_at", "sla_alerted"}
+
+
+class ForumThreadTransactions(DatabaseTransactions) :
+	"""Rows of forum_threads: the forum posts the bot tracks."""
+
+	def add(self, thread_id: int, server_id: int, forum_id: int, owner_id: int) -> ForumThreads :
+		"""Creates the post's row, or returns the existing one (a post is only tracked once)."""
+		with self.createsession() as session :
+			existing = session.get(ForumThreads, thread_id)
+			if existing :
+				return existing
+			post = ForumThreads(thread_id=thread_id, server_id=server_id, forum_id=forum_id, owner_id=owner_id)
+			session.add(post)
+			self.commit(session)  # also closes the session
+		return self.get(thread_id)
+
+	def get(self, thread_id: int) -> ForumThreads | None :
+		with self.createsession() as session :
+			return session.get(ForumThreads, thread_id)
+
+	def update(self, thread_id: int, **changes) -> bool :
+		unknown = set(changes) - UPDATABLE
+		if unknown :
+			raise ValueError(f"Not updatable on forum_threads: {', '.join(sorted(unknown))}")
+		if not changes :
+			return False
+		with self.createsession() as session :
+			result = session.execute(update(ForumThreads).where(ForumThreads.thread_id == thread_id).values(**changes))
+			self.commit(session)
+			return result.rowcount > 0
+
+	def delete(self, thread_id: int) -> bool :
+		with self.createsession() as session :
+			result = session.execute(delete(ForumThreads).where(ForumThreads.thread_id == thread_id))
+			self.commit(session)
+			return result.rowcount > 0
