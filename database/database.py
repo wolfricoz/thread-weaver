@@ -123,8 +123,10 @@ def create_bot_database() :
 
 
 def drop_bot_database() :
-	if os.getenv('DISCORD_TOKEN') is not None :
-		raise Exception("You cannot drop the database while the bot is in production")
+	"""Drops every table. Only for tests: refuses unless tests/run_tests.py set TESTING and DB_NAME names a test
+	database, so a stray call can never wipe the real one."""
+	if not os.getenv('TESTING') or 'test' not in os.getenv('DB_NAME', '').lower() :
+		raise Exception("Refusing to drop the database: only allowed in a test run against a test database")
 	Session = sessionmaker(bind=engine)
 	session = Session()
 	session.close_all()
