@@ -1,20 +1,95 @@
+"""Retention runner: every feature that stores personal data registers one purge, with its own period.
+
+ServerTasks runs all of them once a day (`run_all`). A purge gets its period in days and returns how many items
+it removed. One purge failing is logged and doesn't stop the others. Each period is the one stated in the privacy
+policy and the compliance pack's retention schedule; change them together.
+
+    RetentionPolicy.register("tickets", 90, purge_closed_tickets)
+"""
 import logging
+import os
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from database.transactions.ServerTransactions import ServerTransactions
 
-# How long a soft-deleted server is kept before its row is removed for good.
-# Stated as 30 days in the privacy policy; change both together.
+# How long a soft-deleted server is kept before its row is removed for good (privacy policy: 30 days).
 RETENTION_DAYS = 30
+# How long log files are kept (privacy policy: 7 days). modules/logs.py rotates daily; this purge is the backstop.
+LOG_RETENTION_DAYS = 7
+LOG_DIR = "logs"
+# Today's file is log.txt; rotated ones are log.txt.MM-DD-YYYY. Files from before 01-12 are log-MM-DD-YYYY.txt.
+_DATED_LOG = re.compile(r"^log(?:-(\d{2}-\d{2}-\d{4})\.txt|\.txt\.(\d{2}-\d{2}-\d{4}))$")
 
 
-def enforce_data_retention_policy() :
-	"""Removes data we no longer have a reason to hold.
+@dataclass(frozen=True)
+class Purge :
+	"""One feature's purge: its name, how many days it keeps data, and the function that removes older data."""
+	name: str
+	days: int
+	run: Callable[[int], int]
 
-	The only Discord-provided personal data we store is the guild owner's id and
-	name on the servers table. While the bot is in a guild that is operational
-	data; once it has been removed there is no longer a reason to keep it, so the
-	row and everything cascading from it is deleted after the retention window.
+
+_purges: dict[str, Purge] = {}
+
+
+def register(name: str, days: int, run: Callable[[int], int]) -> None :
+	"""Registers a feature's purge. Registering the same name again replaces it, so reloading a cog is safe."""
+	if days < 1 :
+		raise ValueError(f"Retention for {name} must be at least 1 day")
+	_purges[name] = Purge(name, days, run)
+
+
+def registered() -> list[Purge] :
+	return list(_purges.values())
+
+
+def run_all() -> dict[str, int | None] :
+	"""Runs every registered purge. Returns the number removed per purge, or None for one that failed."""
+	results = {}
+	for purge in list(_purges.values()) :
+		try :
+			removed = purge.run(purge.days)
+			results[purge.name] = removed
+			logging.info(f"Retention: {purge.name}: removed {removed} older than {purge.days} days")
+		except Exception as e :
+			results[purge.name] = None
+			logging.error(f"Retention: {purge.name} failed: {e}", exc_info=True)
+	return results
+
+
+def purge_servers(days: int) -> int :
+	"""Removes servers soft-deleted over `days` ago, with everything that cascades from them.
+
+	The only Discord-provided personal data on the servers table is the owner's id and name. While the bot is in
+	a server that's operational data; once it has been removed there is no reason to keep it.
 	"""
-	removed = ServerTransactions().purge_expired(RETENTION_DAYS)
-	logging.info(f"Retention: permanently removed {removed} servers soft-deleted over {RETENTION_DAYS} days ago")
+	return ServerTransactions().purge_expired(days)
+
+
+def purge_log_files(days: int, log_dir: str = LOG_DIR, now: float | None = None) -> int :
+	"""Deletes dated log files whose day ended more than `days` days ago. Undated files (today's) are kept."""
+	if not os.path.isdir(log_dir) :
+		return 0
+	cutoff = (now if now is not None else time.time()) - days * 86400
+	removed = 0
+	for name in os.listdir(log_dir) :
+		match = _DATED_LOG.match(name)
+		if not match :
+			continue
+		day = time.mktime(time.strptime(match.group(1) or match.group(2), "%m-%d-%Y"))
+		if day + 86400 < cutoff :
+			os.remove(os.path.join(log_dir, name))
+			removed += 1
 	return removed
+
+
+register("servers", RETENTION_DAYS, purge_servers)
+register("log files", LOG_RETENTION_DAYS, purge_log_files)
+
+
+def enforce_data_retention_policy() -> dict[str, int | None] :
+	"""Runs every registered purge. Kept under its old name for the daily task."""
+	return run_all()
