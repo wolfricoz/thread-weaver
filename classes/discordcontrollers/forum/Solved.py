@@ -118,6 +118,9 @@ async def reopen(thread: discord.Thread, post: ForumThreads, by: discord.Member)
 		if tag and any(t.id == tag.id for t in thread.applied_tags) :
 			await thread.remove_tags(tag, reason=f"Reopened by {by}")
 		if thread.archived or (thread.locked and not post.staff_locked) :
+			if thread.locked and not post.staff_locked :
+				from classes.discordcontrollers.forum.PostControls import bot_locks  # PostControls imports this module
+				bot_locks.add(thread.id)
 			await thread.edit(archived=False, locked=bool(post.staff_locked), reason=f"Reopened by {by}")
 	except discord.Forbidden :
 		await _missing_permission(thread)
@@ -140,6 +143,9 @@ async def close_after_grace(bot: discord.Client, action: Scheduler.Action) -> No
 			return
 	settings = ForumTransactions().get(post.forum_id)
 	lock = bool(settings and settings.lock_on_solve) or bool(post.staff_locked)
+	if lock and not thread.locked :
+		from classes.discordcontrollers.forum.PostControls import bot_locks  # PostControls imports this module
+		bot_locks.add(thread.id)
 	try :
 		await thread.edit(archived=True, locked=lock, reason="Solved: grace period over")
 	except discord.Forbidden :
