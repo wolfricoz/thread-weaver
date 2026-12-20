@@ -6,7 +6,7 @@ nav_order: 10
 
 <h1 style="text-align: center">Privacy Policy</h1>
 
-_Last Updated: 30/08/2026_
+_Last Updated: 20/12/2026_
 
 # Introduction
 
@@ -16,7 +16,7 @@ References in this document may refer to servers as guilds, as that is the termi
 
 ## Short Version
 
-Forum Manager moderates Discord forum channels according to rules that server administrators configure. It reads the text of posts in forum channels an administrator has explicitly registered with the bot, checks them against that server's own rules, and acts on the result. **We do not store the content of your messages.** The only personal data held in our database is the Discord ID of a server's owner, kept for as long as the bot is in that server. We do not sell, lease, or distribute data to third parties, and we never use your data to train machine learning or AI models.
+Forum Manager moderates Discord forum channels according to rules that server administrators configure. It reads the text of posts in forum channels an administrator has explicitly registered with the bot, checks them against that server's own rules, and acts on the result. **We do not store the content of your messages.** The only personal data held in our database is the Discord ID of a server's owner, kept for as long as the bot is in that server. When a command fails, a technical error report goes to our error-monitoring service, Sentry, in the EU; it carries your Discord ID but no message content, and is deleted after 30 days. We do not sell, lease, or distribute data to third parties, and we never use your data to train machine learning or AI models.
 
 ## What Data Do We Collect?
 
@@ -55,6 +55,21 @@ Forum Manager uses Discord's Message Content intent. This section explains exact
 
 **Can users opt out?** Forum Manager does not currently offer a per-user opt-out of message content processing. Content is processed only in forum channels a server administrator has registered, and is not retained by us. If you do not wish your posts to be processed, do not post in the forum channels a server has placed under Forum Manager's moderation; server staff can tell you which those are.
 
+## Error Monitoring
+
+When something goes wrong in Forum Manager, for example a command fails, a technical error report is sent to **Sentry**, an error-monitoring service run by Functional Software, Inc. We use Sentry's **EU region** (data stored in Germany), under Sentry's data processing agreement, so the data stays in the EU.
+
+**What an error report contains:**
+
+- the Discord ID of the member who ran the failing command (not their username);
+- the server's ID and name;
+- the command name and its options, with free-text options (such as words, names or messages you typed) removed;
+- the technical details of the error: the error message and where in the code it happened.
+
+**What it does not contain:** message content, your username, IP address, email, or any other account details. Text the bot quotes from posts, such as thread titles or matched words, is filtered out before a report is sent.
+
+**Why:** to find and fix faults in the bot (legitimate interest in keeping the service working). Error reports are **deleted after 30 days**.
+
 ## AI and Machine Learning
 
 Message content, and any other data collected by Forum Manager, is **never** used to train machine learning or AI models, and is never supplied to third-party model providers.
@@ -71,6 +86,7 @@ We collect only the minimum data required to operate the features a server has e
 
 - **Server records:** retained while Forum Manager is a member of the guild. When the bot is removed, the record is marked deleted and then **permanently erased after 30 days**, together with all configuration, forum settings, patterns, and cleanup rules belonging to it. The 30-day window exists so that a server which re-invites the bot does not lose its configuration. This is enforced automatically by a scheduled routine, not manually.
 - **Operational logs:** log files may contain Discord IDs recorded during normal operation. They are rotated and **permanently deleted after 7 days**.
+- **Error reports:** kept in Sentry (EU) for **30 days**, then deleted automatically.
 - **Message content:** not retained. Processed in memory and discarded.
 - **Export archives:** delivered to the requesting staff member and not retained by us, beyond the temporary storage needed to deliver oversized archives via a one-time link.
 
@@ -80,7 +96,7 @@ Data is transmitted between Discord and Forum Manager over TLS and stored in a d
 
 ## Data Sharing
 
-We do not share user data with third parties unless required by law or to comply with legal obligations. We will never sell, lease, or otherwise distribute user data to unauthorized third parties.
+We do not share user data with third parties unless required by law or to comply with legal obligations. The exception is service providers that process data on our behalf, under a data processing agreement: currently **Sentry** for error reports (see *Error Monitoring*). We will never sell, lease, or otherwise distribute user data to unauthorized third parties.
 
 ## User Rights
 
