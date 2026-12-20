@@ -101,6 +101,20 @@ class ForumCleanup(Base) :
 		UniqueConstraint("forum_id", "key", name="forum_cleanup_forum_id_key_unique"),
 	)
 
+class ScheduledActions(Base) :
+	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
+	__tablename__ = "scheduled_actions"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	# Cascades with the server, so the 30-day server purge also removes its pending actions.
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	kind: Mapped[str] = mapped_column(String(100))
+	target_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+	# JSON, written and read by the Scheduler.
+	details: Mapped[str | None] = mapped_column(Text, nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
