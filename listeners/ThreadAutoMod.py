@@ -10,6 +10,7 @@ from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
+from classes.kernel import Modules
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,8 @@ class ThreadAutoMod(Cog) :
    from on_message instead, where the message is handed to us directly.
    """
    if thread.type != discord.ChannelType.public_thread :
+    return
+   if not Modules.is_enabled(thread.guild.id, Modules.FORUMS) :
     return
    if ConfigData().is_ignored(thread) :
     return
@@ -61,6 +64,8 @@ class ThreadAutoMod(Cog) :
    so that is how we detect it. This replaces the old fetch_message()
    race in on_thread_create.
    """
+   if not Modules.is_enabled(message.guild.id if message.guild else None, Modules.FORUMS) :
+    return
    if ConfigData().is_ignored(message.channel) :
     return
    is_thread_starter = (
@@ -85,6 +90,8 @@ class ThreadAutoMod(Cog) :
   @Cog.listener('on_message_edit')
   async def on_message_edit(self, before, after) :
    """This event is triggered when a message is updated."""
+   if not Modules.is_enabled(after.guild.id if after.guild else None, Modules.FORUMS) :
+    return
    if ConfigData().is_ignored(after.channel) :
     return
    await AutoMod().run(after)

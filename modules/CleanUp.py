@@ -14,6 +14,7 @@ from database.transactions.ForumCleanupTransactions import ForumCleanupTransacti
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
+from classes.kernel.Modules import FORUMS, ModuleCog
 
 OPERATION_CHOICES = [
 	Choice(name="Add", value="add"),
@@ -21,7 +22,9 @@ OPERATION_CHOICES = [
 	Choice(name="List", value="list"),
 ]
 
-class CleanUp(GroupCog, name="cleanup") :
+class CleanUp(ModuleCog, GroupCog, name="cleanup") :
+	module = FORUMS
+
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot

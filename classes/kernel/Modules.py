@@ -1,0 +1,92 @@
+"""Per-server module switches.
+
+Every feature belongs to a module. A module is on or off per server, stored as the config key MODULE_<NAME>
+(through ConfigData, like every other setting). No key means off, so a new server starts with only the core on.
+Core (setup, help, health check, the module switch) is always on and has no key.
+
+- Commands: a cog that belongs to a module inherits ModuleCog and sets `module`. discord.py runs
+  ModuleCog.interaction_check before every app command in the cog; while the module is off the command answers
+  "this module is off on this server" (ModuleDisabled, handled in modules/logs.py) instead of running.
+- Listeners and tasks call `is_enabled(guild_id, NAME)` before acting for a server.
+- `set_enabled()` is the one write path: /modules uses it, and so will /setup (section 11).
+"""
+from dataclasses import dataclass
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from classes.kernel.ConfigData import ConfigData
+from database.transactions.ConfigTransactions import ConfigTransactions
+
+KEY_PREFIX = "MODULE_"
+
+
+@dataclass(frozen=True)
+class Module :
+	"""A feature module: what it's called, what it covers, and whether servers can switch it off."""
+	name: str
+	label: str
+	description: str
+	covers: tuple[str, ...] = ()
+	core: bool = False
+
+	@property
+	def key(self) -> str :
+		return f"{KEY_PREFIX}{self.name}"
+
+
+FORUMS = "FORUMS"
+
+# Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
+REGISTRY: dict[str, Module] = {module.name : module for module in (
+	Module("CORE", "Core", "Setup, help, the health check and this switch. Always on.",
+	       covers=("Config", "General", "ModuleSwitch", "Support"), core=True),
+	Module(FORUMS, "Forums",
+	       "Forum automod, patterns, reminders, thread pings, clean-up and archive recovery.",
+	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask")),
+)}
+
+
+class ModuleDisabled(app_commands.CheckFailure) :
+	"""A command was used while its module is off on this server."""
+
+	def __init__(self, module: Module) :
+		self.module = module
+		super().__init__(f"The **{module.label}** module is off on this server. "
+		                 f"Someone with Manage Server can switch it on with `/modules switch`.")
+
+
+def get(name: str) -> Module :
+	return REGISTRY[name.upper()]
+
+
+def is_enabled(guild_id: int | None, name: str) -> bool :
+	"""True if the module is on for the server. Core is always on; outside a server nothing is gated."""
+	module = get(name)
+	if module.core or guild_id is None :
+		return True
+	return ConfigData().get_toggle(guild_id, module.key, "ENABLED", "DISABLED")
+
+
+def set_enabled(guild_id: int, name: str, enabled: bool) -> None :
+	"""Switches a module on or off for a server. Core can't be switched."""
+	module = get(name)
+	if module.core :
+		raise ValueError(f"{module.label} is core and always on")
+	ConfigTransactions().toggle_add(guild_id, module.key, "ENABLED" if enabled else "DISABLED")
+
+
+def switchable() -> list[Module] :
+	return [module for module in REGISTRY.values() if not module.core]
+
+
+class ModuleCog(commands.Cog) :
+	"""Base for a cog that belongs to a module. Set `module` to the module's name."""
+	module: str = ""
+
+	async def interaction_check(self, interaction: discord.Interaction) -> bool :
+		guild_id = interaction.guild.id if interaction.guild else None
+		if not is_enabled(guild_id, self.module) :
+			raise ModuleDisabled(get(self.module))
+		return True

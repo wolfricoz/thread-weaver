@@ -25,6 +25,7 @@ from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 from views.buttons.ConfirmButtons import ConfirmButtons
 from views.inputmodal import InputModal, get_input
 from project.data import BOT_NAME
+from classes.kernel.Modules import FORUMS, ModuleCog
 
 OPERATION_CHOICES = [
 	Choice(name="Add", value="add"),
@@ -34,7 +35,9 @@ OPERATION_CHOICES = [
 
 
 
-class Forums(GroupCog, name="forum", description="Forum management commands") :
+class Forums(ModuleCog, GroupCog, name="forum", description="Forum management commands") :
+	module = FORUMS
+
 	"""
 	Forum management commands
 

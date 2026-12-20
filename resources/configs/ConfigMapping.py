@@ -33,6 +33,9 @@ class ConfigMapping(StrEnum) :
 	# Comma-separated channel IDs, read and written through ConfigData's id-list helpers.
 	IGNORED_CHANNELS = "IGNORED_CHANNELS"
 
+	# === Module switches (classes/kernel/Modules.py; written by /modules, not /config) ===
+	MODULE_FORUMS = "MODULE_FORUMS"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,

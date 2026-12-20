@@ -9,6 +9,7 @@ from classes.discordcontrollers.forum.ForumTaskActions import ForumTask as Forum
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
+from classes.kernel import Modules
 
 
 class ForumTask(Cog) :
@@ -30,6 +31,8 @@ class ForumTask(Cog) :
 		logging.info("Checking forums...")
 		count = 0
 		for guild in  self.bot.guilds:
+			if not Modules.is_enabled(guild.id, Modules.FORUMS) :
+				continue
 			forum_configs = ForumTransactions().get_all(guild.id)
 			for forum_config in forum_configs :
 				f = guild.get_channel(forum_config.id)
