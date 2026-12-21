@@ -69,11 +69,13 @@ class Scope :
 
 
 FORUM_STAFF = "forum.staff"
+ROLE_PANELS = "roles.panels"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(FORUM_STAFF, "act as staff in forums", MODERATORS_UP,
 	      ("manage_messages", "manage_guild", "manage_channels"), serverwide=True),
+	Scope(ROLE_PANELS, "build role panels", ADMINS, ("manage_roles",), serverwide=True),
 )}
 
 
