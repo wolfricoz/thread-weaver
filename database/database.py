@@ -255,6 +255,18 @@ class Staff(Base) :
 		return self.id
 
 
+class GdprRemovals(Base) :
+	"""A member's request to have their data erased (/gdpr removal, section 04)."""
+	__tablename__ = "gdpr_removals"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	# The day the member was promised; the daily task erases on or shortly after it.
+	purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+	cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class database :
 	@staticmethod
 	def create() :

@@ -1,0 +1,225 @@
+"""What this bot stores about members, for /gdpr data and /gdpr removal. How to add something: classes/gdpr/Registry.py.
+
+Rows that others still need (a post's state, a kept-alive thread) stay without the member: their ID becomes 0.
+"""
+import json
+import re
+import zlib
+from datetime import datetime, timezone
+
+from sqlalchemy import delete, func, or_, select, update
+
+from classes.gdpr.Registry import Record, register
+from classes.kernel.ConfigData import ConfigData
+from database.database import ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
+	PermissionChanges, ScheduledActions, Servers, Staff
+from database.transactions.DatabaseTransactions import DatabaseTransactions
+from database.transactions.GdprTransactions import GdprTransactions
+from resources.configs.ConfigMapping import ConfigMapping
+
+NOBODY = 0
+# Config keys that hold a list of member IDs.
+MEMBER_LISTS = {ConfigMapping.LOG_IGNORED_USERS : "members left out of the logs"}
+
+
+def day(moment: datetime | None) -> str :
+	if moment is None :
+		return "-"
+	return f"{moment.astimezone(timezone.utc):%Y-%m-%d %H:%M}"
+
+
+def _whole(user_id: int) -> re.Pattern :
+	"""The ID on its own, not as part of a longer one."""
+	return re.compile(rf"(?<!\d){int(user_id)}(?!\d)")
+
+
+# == Forum posts (02) ==
+
+def _posts(user_id: int) -> list[Record] :
+	records = []
+	for post in GdprTransactions().rows(select(ForumThreads).where(
+			or_(ForumThreads.owner_id == user_id, ForumThreads.solved_by == user_id)).order_by(ForumThreads.created_at)) :
+		name = f"Post {post.thread_id} in forum {post.forum_id}"
+		if post.owner_id == user_id :
+			records.append(Record(
+				f"{name}: yours, followed since {day(post.created_at)}, last activity {day(post.last_activity_at)}, "
+				f"solved {day(post.solved_at)}, closed {day(post.closed_at)}", post.server_id))
+		if post.solved_by == user_id :
+			records.append(Record(f"{name}: you marked it solved on {day(post.solved_at)}", post.server_id))
+	return records
+
+
+def _erase_posts(user_id: int) -> int :
+	# The row stays: without it, a post that was closed on purpose would be opened again.
+	return GdprTransactions().apply(
+		update(ForumThreads).where(ForumThreads.owner_id == user_id).values(owner_id=NOBODY),
+		update(ForumThreads).where(ForumThreads.solved_by == user_id).values(solved_by=None))
+
+
+register("Forum posts", _posts, _erase_posts, tables=("forum_threads",),
+         on_removal="I no longer know which posts are yours, so you can't use the buttons on them. "
+                    "The posts themselves stay on Discord.")
+
+
+def _credits(user_id: int) -> list[Record] :
+	records = []
+	for row in GdprTransactions().rows(select(ForumSolveCredits).where(
+			or_(ForumSolveCredits.helper_id == user_id, ForumSolveCredits.credited_by == user_id)).order_by(
+		ForumSolveCredits.created_at)) :
+		if row.helper_id == user_id :
+			records.append(Record(f"Post {row.thread_id}: you helped solve it, {day(row.created_at)}", row.server_id))
+		if row.credited_by == user_id :
+			records.append(Record(f"Post {row.thread_id}: you credited a helper, {day(row.created_at)}", row.server_id))
+	return records
+
+
+def _erase_credits(user_id: int) -> int :
+	return GdprTransactions().apply(
+		delete(ForumSolveCredits).where(ForumSolveCredits.helper_id == user_id),
+		update(ForumSolveCredits).where(ForumSolveCredits.credited_by == user_id).values(credited_by=NOBODY))
+
+
+register("Solve credits", _credits, _erase_credits, tables=("forum_solve_credits",),
+         on_removal="Your credits for helping are deleted.")
+
+
+def _kept_alive(user_id: int) -> list[Record] :
+	return [Record(f"You had {'channel' if row.is_channel else 'thread'} {row.target_id} kept open, {day(row.created_at)}",
+	               row.server_id)
+	        for row in GdprTransactions().rows(select(KeepAlive).where(KeepAlive.added_by == user_id))]
+
+
+register("Threads you had kept open", _kept_alive, lambda user_id : GdprTransactions().apply(
+	update(KeepAlive).where(KeepAlive.added_by == user_id).values(added_by=NOBODY)), tables=("keep_alive",),
+         on_removal="The threads stay open, without your name on it.")
+
+
+# == Timed actions (01) ==
+
+def _actions(user_id: int) -> list[ScheduledActions] :
+	whole = _whole(user_id)
+	rows = GdprTransactions().rows(select(ScheduledActions).where(
+		or_(ScheduledActions.target_id == user_id, ScheduledActions.details.contains(str(user_id)))))
+	return [row for row in rows if row.target_id == user_id or whole.search(row.details or "")]
+
+
+def _erase_actions(user_id: int) -> int :
+	"""An action about the member runs now instead of later, and its row goes with it. Deleting it would make what it
+	was going to end, such as a temporary role, permanent."""
+	whole, changes = _whole(user_id), []
+	for row in _actions(user_id) :
+		values = {"details" : whole.sub(str(NOBODY), row.details) if row.details else None}
+		if row.target_id == user_id :
+			values["run_at"] = func.now()
+		changes.append(update(ScheduledActions).where(ScheduledActions.id == row.id).values(**values))
+	return GdprTransactions().apply(*changes)
+
+
+register("Timed actions", lambda user_id : [
+	Record(f"{row.kind}, due {day(row.run_at)}", row.server_id) for row in _actions(user_id)],
+         _erase_actions, tables=("scheduled_actions",),
+         on_removal="Anything temporary about you, such as a temporary role, ends then.")
+
+
+# == Settings (04) ==
+
+def _lists(user_id: int) -> list[Config] :
+	whole = _whole(user_id)
+	rows = GdprTransactions().rows(select(Config).where(
+		func.upper(Config.key).in_([str(key) for key in MEMBER_LISTS]), Config.value.contains(str(user_id))))
+	return [row for row in rows if whole.search(row.value)]
+
+
+def _erase_lists(user_id: int) -> int :
+	changes, servers = [], set()
+	for row in _lists(user_id) :
+		left = [part for part in row.value.split(",") if part.strip() and part.strip() != str(user_id)]
+		matching = Config.id == row.id
+		changes.append(update(Config).where(matching).values(value=",".join(left)) if left
+		               else delete(Config).where(matching))
+		servers.add(row.guild)
+	count = GdprTransactions().apply(*changes)
+	for server_id in servers :
+		ConfigData().load_guild(server_id)
+	return count
+
+
+register("Server settings that name you", lambda user_id : [
+	Record(f"You are on the list of {MEMBER_LISTS[ConfigMapping(row.key.upper())]}", row.guild)
+	for row in _lists(user_id)], _erase_lists, tables=("config",),
+         on_removal="You are taken off these lists. A server that left you out of its logs then logs you like anyone else.")
+
+
+# == Permission changes and channel snapshots (14, 11) ==
+
+def _permission_changes(user_id: int) -> list[PermissionChanges] :
+	whole = _whole(user_id)
+	rows = GdprTransactions().rows(select(PermissionChanges).where(
+		or_(PermissionChanges.run_by == user_id, PermissionChanges.summary.contains(str(user_id)))).order_by(
+		PermissionChanges.created_at))
+	return [row for row in rows if row.run_by == user_id or whole.search(row.summary)]
+
+
+def _erase_permission_changes(user_id: int) -> int :
+	whole = _whole(user_id)
+	return GdprTransactions().apply(*(
+		update(PermissionChanges).where(PermissionChanges.id == row.id).values(
+			run_by=None if row.run_by == user_id else row.run_by, summary=whole.sub(str(NOBODY), row.summary))
+		for row in _permission_changes(user_id)))
+
+
+register("Permission changes", lambda user_id : [
+	Record(f"{day(row.created_at)}, " + (f"run by you: {row.summary}" if row.run_by == user_id
+	                                     else "run by staff: a change that names you"), row.server_id)
+	for row in _permission_changes(user_id)], _erase_permission_changes, tables=("permission_changes",),
+         on_removal="Your name is taken off them. They are deleted after 7 days anyway.")
+
+
+def _snapshots(user_id: int) -> list[Record] :
+	records, needle = [], str(user_id)
+	with DatabaseTransactions().createsession() as session :
+		# In small batches: a snapshot of a big server is large.
+		for row in session.scalars(select(ChannelSnapshots).order_by(ChannelSnapshots.id).execution_options(yield_per=20)) :
+			raw = zlib.decompress(row.data).decode("utf-8")
+			if needle not in raw :
+				continue
+			channels = sum(any(o["type"] == 1 and str(o["id"]) == needle for o in channel["overrides"])
+			               for channel in json.loads(raw)["channels"])
+			if channels :
+				records.append(Record(f"Copy of {day(row.taken_at)}: {channels} channel(s) with permissions set for you",
+				                      row.server_id))
+	return records
+
+
+register("Channel backups", _snapshots, None, tables=("channel_snapshots",),
+         on_removal="They are deleted after 7 days by themselves. New ones only name you while a channel on Discord has "
+                    "permissions set for you.")
+
+
+# == The bot itself ==
+
+# A server the bot is in needs its owner, and the hourly update would write it back.
+_LEFT = or_(Servers.active.is_(False), Servers.deleted_at.is_not(None))
+
+
+def _owned(user_id: int) -> list[Record] :
+	return [Record(f"You own this server, by the name {row.owner or '-'}", row.id,
+	               kept=row.active and row.deleted_at is None)
+	        for row in GdprTransactions().rows(select(Servers).where(Servers.owner_id == user_id).order_by(Servers.id))]
+
+
+register("Servers you own", _owned, lambda user_id : GdprTransactions().apply(
+	update(Servers).where(Servers.owner_id == user_id, _LEFT).values(owner_id=None, owner="")), tables=("servers",),
+         on_removal="Your name and ID are removed from servers I have left. While I'm in a server, I need to know its owner.")
+
+register("The bot's own team", lambda user_id : [
+	Record(f"You are on the team, as {row.role}") for row in
+	GdprTransactions().rows(select(Staff).where(Staff.uid == user_id))], None, tables=("staff",),
+         on_removal="This stays for as long as you are on the team.")
+
+register("Your removal requests", lambda user_id : [
+	Record(f"Asked {day(row.requested_at)}, planned for {day(row.purge_at)}, cancelled {day(row.cancelled_at)}, "
+	       f"carried out {day(row.done_at)}")
+	for row in GdprTransactions().rows(select(GdprRemovals).where(GdprRemovals.user_id == user_id).order_by(
+		GdprRemovals.id))], None, tables=("gdpr_removals",),
+         on_removal="This stays, to show that your request was carried out.")

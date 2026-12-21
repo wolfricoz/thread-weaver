@@ -174,3 +174,16 @@ def voice_left(member: discord.Member, channel) -> LogEntry :
 
 def voice_moved(member: discord.Member, before, after) -> LogEntry :
 	return LogEntry(f"🔀 {who(member)} **moved** from <#{before.id}> to <#{after.id}>", channel=after, member=member)
+
+
+# == Data requests (/gdpr removal) ==
+
+def data_removal(user, what: list[str], when: str) -> LogEntry :
+	"""A member asked for erasure, and this server has data about them. No member is given: an ignore list must
+	not keep this from the server."""
+	return LogEntry(f"🧹 {who(user)} asked for their data to be deleted. On or shortly after {when}, this server's "
+	                f"records of them go: {', '.join(what)}. They can still cancel.")
+
+
+def data_removal_cancelled(user) -> LogEntry :
+	return LogEntry(f"🧹 {who(user)} cancelled their request to have their data deleted.")

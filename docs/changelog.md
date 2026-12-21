@@ -35,6 +35,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
   bot **View Audit Log** to also see who did it.
 - **Voice log.** Who joins, leaves and moves between voice channels.
+- **Your data.** `/gdpr data` sends you a copy of what the bot stores about you, and `/gdpr removal` has it deleted after
+  30 days, unless you cancel.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
 - **Help.** `/help` shows how to set up the bot and what every command does.
