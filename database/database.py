@@ -265,6 +265,35 @@ class SavedEmbeds(Base) :
 		return json.loads(self.embed)
 
 
+class Autoresponders(Base) :
+	"""A message the bot answers by itself: what to look for, where, and the answer (section 06)."""
+	__tablename__ = "autoresponders"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	name: Mapped[str] = mapped_column(String(50))
+	match_type: Mapped[str] = mapped_column(String(20))
+	pattern: Mapped[str] = mapped_column(String(1000))
+	# Comma-separated ids it's limited to. Empty: everywhere, everyone.
+	channels: Mapped[str] = mapped_column(Text, default="")
+	roles: Mapped[str] = mapped_column(Text, default="")
+	reply: Mapped[str | None] = mapped_column(Text, nullable=True)
+	embed_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("saved_embeds.id", ondelete="SET NULL"),
+	                                             nullable=True)
+	# Seconds between two answers.
+	cooldown: Mapped[int] = mapped_column(BigInteger, default=30)
+	enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+	__table_args__ = (UniqueConstraint("server_id", "name", name="autoresponders_server_id_name_unique"),)
+
+	@property
+	def channel_ids(self) -> list[int] :
+		return [int(i) for i in self.channels.split(",") if i]
+
+	@property
+	def role_ids(self) -> list[int] :
+		return [int(i) for i in self.roles.split(",") if i]
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

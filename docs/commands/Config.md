@@ -2,7 +2,7 @@
 layout: default
 title: Config
 parent: Commands
-nav_order: 2
+nav_order: 3
 ---
 
 <h1>Config</h1>

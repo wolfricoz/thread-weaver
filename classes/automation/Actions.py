@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 import discord
 from discord_py_utilities.permissions import check_missing_channel_permissions
 
-from classes.automation.Embeds import saved_embed
+from classes.automation.Embeds import by_name, saved_embed
 from classes.automation.common import Refused
 from classes.automation.context import member_context, member_mentions
 from classes.kernel.Queue import Queue
@@ -92,6 +92,16 @@ def check(guild: discord.Guild, action: Action) -> None :
 			role = guild.get_role(role_id)
 			if problem := "That role doesn't exist." if role is None else role_problem(role) :
 				raise Refused(problem)
+
+
+def typed_reply(guild: discord.Guild, text: str, embed_name: str) -> Reply :
+	"""A checked Reply from what someone typed in the answer form (views/automation/AnswerModal.py)."""
+	embed = by_name(guild.id, embed_name) if embed_name.strip() else None
+	if embed_name.strip() and embed is None :
+		raise Refused("There's no saved embed with that name. See `/embed list`.")
+	action = Reply(text.strip() or None, embed.id if embed else None)
+	check(guild, action)
+	return action
 
 
 def _is_emoji(guild: discord.Guild, text: str) -> bool :

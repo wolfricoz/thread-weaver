@@ -134,3 +134,8 @@ PostChannelOption = app_commands.Transform[
 	discord.TextChannel | discord.VoiceChannel | discord.StageChannel | discord.Thread,
 	CachelessChannelTransformer(discord.TextChannel, discord.VoiceChannel, discord.StageChannel, discord.Thread),
 ]
+# Every channel members write in; a forum stands for its posts.
+WatchChannelOption = app_commands.Transform[
+	discord.TextChannel | discord.ForumChannel | discord.VoiceChannel | discord.StageChannel,
+	CachelessChannelTransformer(discord.TextChannel, discord.ForumChannel, discord.VoiceChannel, discord.StageChannel),
+]

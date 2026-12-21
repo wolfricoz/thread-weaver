@@ -2,7 +2,7 @@
 layout: default
 title: Embeds
 parent: Commands
-nav_order: 4
+nav_order: 5
 ---
 
 <h1>Embeds</h1>

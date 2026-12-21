@@ -70,12 +70,14 @@ class Scope :
 
 FORUM_STAFF = "forum.staff"
 MANAGE_EMBEDS = "embeds.manage"
+MANAGE_AUTORESPONDERS = "autoresponders.manage"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(FORUM_STAFF, "act as staff in forums", MODERATORS_UP,
 	      ("manage_messages", "manage_guild", "manage_channels"), serverwide=True),
 	Scope(MANAGE_EMBEDS, "make and post embeds", SENIORS_UP, ("manage_guild",)),
+	Scope(MANAGE_AUTORESPONDERS, "manage autoresponders", SENIORS_UP, ("manage_guild",)),
 )}
 
 
