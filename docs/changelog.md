@@ -32,6 +32,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
+- **Role panels.** `/rolepanel` makes a message with buttons or a dropdown where members pick their own roles, up to 25 per
+  panel. A panel can allow one role, a number of roles, only adding or only removing, and can ask for a role first. Roles
+  with staff permissions can't be on a panel. This is the new **Roles** module; switch it on with `/modules switch`.
 - **Help.** `/help` shows how to set up the bot and what every command does.
 
 **New for premium servers**

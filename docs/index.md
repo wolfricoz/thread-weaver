@@ -35,6 +35,11 @@ Tools that keep a support or feedback forum tidy, each optional per forum:
 * **Reply times (Premium):** Tell staff about posts without a staff reply, with a daily list.
 * **Promotion (Premium):** Show a good post in another channel or forum.
 
+### Role panels
+Let members pick their own roles with buttons or a dropdown:
+* **Modes:** One role, a limited number, only adding or only removing, and a role members need first.
+* **Checks:** Roles with staff permissions can't be on a panel, and every role is checked again when it's given.
+
 ### Utility Commands
 Streamlined tools to help staff manage and manipulate forum structures on the fly:
 * **Mass Recovery:** Quickly restore archived posts back into active rotation.
