@@ -6,7 +6,7 @@ tracks (forum_threads.owner_id), which every forum feature uses.
 
 Locking stays staff-only. A staff lock (from /post lock, or a lock set by hand in Discord) is stored as
 forum_threads.staff_locked, and the owner can't reopen a staff-locked post. Locks the bot sets itself (a solved
-post closing in a forum set to lock) are not staff locks: the bot notes them in bot_locks first, so the
+post closing in a forum set to lock) are not staff locks: PostThreads.expect_lock_change() marks them first, so the
 thread-update listener can tell them apart.
 """
 from dataclasses import dataclass
@@ -15,14 +15,12 @@ import discord
 from discord_py_utilities.messages import send_message
 
 from classes.discordcontrollers.forum import Solved
+from classes.discordcontrollers.forum.PostThreads import bot_locks, expect_lock_change
 from database.database import ForumThreads
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from views.forum import PostCompanion
 
 MAX_TITLE = 100  # Discord's limit for a thread name
-
-# Threads the bot is about to lock or unlock itself, so the update listener doesn't take it for staff.
-bot_locks: set[int] = set()
 
 
 @dataclass(frozen=True)
@@ -84,12 +82,14 @@ async def reopen(thread: discord.Thread, post: ForumThreads, by: discord.Member)
 		return Result(False, "This post is already open.")
 	changes = {"archived" : False}
 	if staff and thread.locked :
-		bot_locks.add(thread.id)
+		expect_lock_change(thread)
 		changes["locked"] = False
-		ForumThreadTransactions().update(thread.id, staff_locked=False)
 	failed = await _edit(thread, reason=f"Reopened by {by}", **changes)
 	if failed :
+		bot_locks.discard(thread.id)
 		return failed
+	if "locked" in changes :
+		ForumThreadTransactions().update(thread.id, staff_locked=False)
 	await send_message(thread, f"🔓 Reopened by {by.mention}.")
 	return Result(True, "Reopened.")
 
@@ -112,7 +112,7 @@ async def lock(thread: discord.Thread, post: ForumThreads, by: discord.Member, l
 		return Result(False, "Only staff can lock or unlock posts.")
 	if thread.locked == locked :
 		return Result(False, f"This post is already {'locked' if locked else 'unlocked'}.")
-	bot_locks.add(thread.id)
+	expect_lock_change(thread)
 	failed = await _edit(thread, locked=locked, reason=f"{'Locked' if locked else 'Unlocked'} by {by}")
 	if failed :
 		bot_locks.discard(thread.id)

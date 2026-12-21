@@ -40,7 +40,8 @@ def make_thread(archived=False, locked=False) :
 	thread = MagicMock(spec=discord.Thread)
 	thread.id = THREAD
 	thread.name = "Old title"
-	thread.guild = SimpleNamespace(id=GUILD)
+	# As in discord.py, an archived thread isn't in the guild's cache.
+	thread.guild = SimpleNamespace(id=GUILD, get_thread=lambda i : None if thread.archived else thread)
 	thread.parent = MagicMock(spec=discord.ForumChannel, id=FORUM, available_tags=[], get_tag=lambda i : None)
 	thread.applied_tags = []
 	thread.archived = archived
@@ -181,6 +182,23 @@ class TestLocks(ControlsTestCase) :
 		run(ForumThreads(MagicMock()).on_thread_update(SimpleNamespace(locked=False), SimpleNamespace(id=THREAD, locked=True)))
 		self.assertFalse(self.post().staff_locked)
 		self.assertEqual(PostControls.bot_locks, set())
+
+
+	def test_uncached_post_leaves_no_mark(self) :
+		"""discord.py reports no update for an uncached thread; a leftover mark would hide the next staff lock."""
+		from listeners.ForumThreads import ForumThreads
+		ForumThreadTransactions().update(THREAD, staff_locked=True)
+		run(PostControls.reopen(make_thread(archived=True, locked=True), self.post(), member(STAFF, staff=True)))
+		self.assertEqual(PostControls.bot_locks, set())
+		run(ForumThreads(MagicMock()).on_thread_update(SimpleNamespace(locked=False), SimpleNamespace(id=THREAD, locked=True)))
+		self.assertTrue(self.post().staff_locked)
+
+	def test_refused_lock_leaves_no_mark(self) :
+		thread = make_thread()
+		thread.edit.side_effect = discord.Forbidden(MagicMock(status=403), "Missing Permissions")
+		self.assertFalse(run(PostControls.lock(thread, self.post(), member(STAFF, staff=True), True)).ok)
+		self.assertEqual(PostControls.bot_locks, set())
+		self.assertFalse(self.post().staff_locked)
 
 
 class TestCommandsAndButtons(ControlsTestCase) :

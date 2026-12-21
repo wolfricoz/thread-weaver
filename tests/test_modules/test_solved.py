@@ -56,7 +56,7 @@ def make_forum(tags=("Solved",)) :
 def make_thread(forum=None, applied=()) :
 	thread = MagicMock(spec=discord.Thread)
 	thread.id = THREAD
-	thread.guild = SimpleNamespace(id=GUILD)
+	thread.guild = SimpleNamespace(id=GUILD, get_thread=lambda i : None if thread.archived else thread)
 	thread.parent = forum if forum is not None else make_forum()
 	thread.applied_tags = list(applied)
 	thread.archived = False
