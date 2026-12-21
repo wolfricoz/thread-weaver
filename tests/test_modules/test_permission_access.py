@@ -172,6 +172,15 @@ class TestWhoMayUseIt(CommandTestCase) :
 	async def test_no_group_has_it_by_default(self) :
 		self.assertEqual(StaffScopes.get(CHANGE_PERMISSIONS).presets, StaffScopes.NOBODY)
 
+	async def test_a_group_works_only_in_its_channels(self) :
+		self.staff_group(channels=f"{GENERAL}")
+		self.assertTrue(await self.allowed(MOD))
+		interaction = await self.run_command("template apply", "read-only", VOICE, user_id=MOD)
+		self.assertIn(f"can't change permissions in <#{VOICE}>", interaction.replies[0])
+		self.assertIsNone(interaction.confirm)
+		interaction = await self.run_command("copy", VOICE, GENERAL, user_id=MOD)
+		self.assertIn(f"<#{VOICE}>", interaction.replies[0], "the source counts too")
+
 	async def test_channels_that_follow_a_category_count(self) :
 		self.staff_group(channels=f"{GENERAL},{CATEGORY}")
 		writer = self.writer(CATEGORY)
@@ -232,6 +241,21 @@ class TestHandingOut(CommandTestCase) :
 		self.assertIsNone(self.refusal(silenced, Override(allow=SEND), target=bot))
 		self.assertIn("Send Messages", self.refusal({EVERYONE : READ_ONLY}, Override(allow=SEND), target=bot))
 
+	async def test_every_command_checks_it(self) :
+		"""Copy, templates and undo; /permissions set is in test_permission_massset.py."""
+		self.server.set(GENERAL, {Target(ROLE, MEMBERS) : Override(allow=bits("manage_webhooks"))})
+		interaction = await self.run_command("copy", GENERAL, FORUM, user_id=MOD)
+		self.assertIn("can't hand out", interaction.replies[0])
+		self.assertIsNone(interaction.confirm)
+		await self.confirmed(await self.run_command("copy", FORUM, GENERAL, replace=True))
+		self.assertEqual(self.server.get(GENERAL), {})
+		interaction = await self.run_command("undo", user_id=MOD)
+		self.assertIn("can't hand out", interaction.replies[0])
+		self.server.set(GENERAL, {EVERYONE : Override(deny=VIEW)})
+		interaction = await self.run_command("template apply", "staff-only", GENERAL, user_id=MOD)
+		self.assertIn("View Channel", interaction.replies[0])
+		self.assertIsNone(interaction.confirm)
+
 	async def test_long_refusals_fit(self) :
 		channels = self.server.many(30)
 		every = Override(allow=discord.Permissions.all_channel().value)
@@ -289,6 +313,20 @@ class TestConfirm(CommandTestCase) :
 		interaction = await self.ask()
 		self.config[Modules.get(Modules.SAFETY).key] = "DISABLED"
 		await self.press(interaction.confirm, "Confirm")
+		self.assertEqual(self.server.order, [])
+
+	async def test_someone_who_lost_the_permission_they_hand_out(self) :
+		self.staff_group()
+		mods = Target(ROLE, MOD_ROLE)
+		webhooks = Override(allow=bits("manage_webhooks"))
+		self.server.set(GENERAL, {mods : webhooks})
+		self.server.set(FORUM, {mods : webhooks})
+		interaction = await self.run_command("copy", GENERAL, FORUM, VOICE, user_id=MOD)
+		self.assertIn("can't hand out", interaction.replies[0], "not in the voice channel")
+		self.server.set(GENERAL, {mods : webhooks, Target(ROLE, MEMBERS) : webhooks})
+		interaction = await self.run_command("copy", GENERAL, FORUM, user_id=MOD)
+		self.server.set(FORUM, {})
+		self.assertIn("can't hand out", await self.confirmed(interaction, MOD))
 		self.assertEqual(self.server.order, [])
 
 	async def test_changed_since_the_preview(self) :
