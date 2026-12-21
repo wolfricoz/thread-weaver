@@ -66,9 +66,11 @@ class ControlsTestCase(unittest.TestCase) :
 		self.notice = patch.object(Solved.PermissionNotice, "notify", new=AsyncMock())
 		self.notice.start()
 		PostControls.bot_locks.clear()
+		PostControls._renames.clear()
 
 	def tearDown(self) :
 		PostControls.bot_locks.clear()
+		PostControls._renames.clear()
 		self.notice.stop()
 		self.refresh.stop()
 		self.cache.stop()
@@ -117,6 +119,13 @@ class TestActions(ControlsTestCase) :
 		result = run(PostControls.rename(thread, self.post(), member(OWNER), "New"))
 		self.assertFalse(result.ok)
 		self.assertIn("Discord refused", result.message)
+
+	def test_third_rename_in_ten_minutes_is_refused(self) :
+		thread = make_thread()
+		with patch.object(PostControls, "time", SimpleNamespace(monotonic=MagicMock(side_effect=[1000, 1100, 1200, 1601]))) :
+			results = [run(PostControls.rename(thread, self.post(), member(OWNER), f"Title {n}")).ok for n in range(4)]
+		self.assertEqual(results, [True, True, False, True])
+		self.assertEqual(thread.edit.await_count, 3)
 
 	def test_close_and_reopen(self) :
 		thread = make_thread()
@@ -221,7 +230,41 @@ class TestCommandsAndButtons(ControlsTestCase) :
 		inter.channel_id = channel_id
 		inter.response.send_message = AsyncMock()
 		inter.response.send_modal = AsyncMock()
+		inter.response.defer = AsyncMock()
+		inter.followup.send = AsyncMock()
+		inter.edit_original_response = AsyncMock()
 		return inter
+
+	def test_commands_defer_then_reply_privately(self) :
+		inter = self.interaction(member(OWNER))
+		run(self.cog.rename.callback(self.cog, inter, "New"))
+		inter.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+		self.assertIn("Renamed to **New**", inter.followup.send.call_args.args[0])
+		self.assertTrue(inter.followup.send.call_args.kwargs["ephemeral"])
+
+	def test_forms_defer_too(self) :
+		from views.forum.PostControlViews import HandoverSelect, RenameModal
+
+		async def rename_form() :
+			modal = RenameModal(make_thread())
+			modal.new_title._value = "From the form"
+			inter = self.interaction(member(OWNER))
+			await modal.on_submit(inter)
+			return inter
+
+		async def handover_form() :
+			view = HandoverSelect(make_thread(), member(OWNER))
+			inter = self.interaction(member(OWNER))
+			view.pick._values = [member(NEW_OWNER)]
+			with patch.object(type(view.pick), "values", new=[member(NEW_OWNER)]) :
+				await view.pick.callback(inter)
+			return inter
+
+		self.assertIn("From the form", run(rename_form()).followup.send.call_args.args[0])
+		inter = run(handover_form())
+		inter.response.defer.assert_awaited_once()
+		self.assertIn("Handed over", inter.edit_original_response.call_args.kwargs["content"])
+		self.assertEqual(self.post().owner_id, NEW_OWNER)
 
 	def test_buttons(self) :
 		context = PostCompanion.CompanionContext(make_thread(), self.post())
