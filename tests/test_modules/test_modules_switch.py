@@ -64,7 +64,7 @@ class TestRegistry(unittest.TestCase) :
 				self.assertIn(name, classes, f"{module.name} covers {name}")
 
 	def test_forums_is_the_first_module(self) :
-		self.assertEqual([m.name for m in Modules.switchable()], [FORUMS])
+		self.assertEqual(Modules.switchable()[0].name, FORUMS)
 
 
 class TestState(ModuleTestCase) :
@@ -211,7 +211,8 @@ class TestModulesCommand(ModuleTestCase) :
 
 	def test_core_is_not_offered(self) :
 		choices = self.cog.switch._params["module"].choices
-		self.assertEqual([c.value for c in choices], [FORUMS])
+		self.assertEqual([c.value for c in choices], [m.name for m in Modules.switchable()])
+		self.assertNotIn("CORE", [c.value for c in choices])
 
 
 if __name__ == "__main__" :

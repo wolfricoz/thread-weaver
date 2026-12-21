@@ -56,3 +56,31 @@ Enables or disables an automatic notification to staff members whenever a new me
 
 ### IGNORED_CHANNELS
 Channels whose threads Forum Manager fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`.
+<h2>Logging</h2>
+
+### LOG_CHANNEL
+The default log channel: every kind of log without a channel of its own goes here. Set it with `/logging channel`.
+
+### LOG_MESSAGES_CHANNEL
+Where message logs go instead of the default log channel.
+
+### LOG_MEMBERS_CHANNEL
+Where member logs go instead of the default log channel.
+
+### LOG_SERVER_CHANNEL
+Where logs about the server itself (channels, roles, settings) go instead of the default log channel.
+
+### LOG_VOICE_CHANNEL
+Where voice logs go instead of the default log channel.
+
+### LOG_IGNORED_CHANNELS
+Channels, forums and categories that are left out of the logs. Manage it with `/logging ignore`.
+
+### LOG_IGNORED_ROLES
+Members with one of these roles are left out of the logs. Manage it with `/logging ignore`.
+
+### LOG_IGNORED_USERS
+Members who are left out of the logs. Manage it with `/logging ignore`.
+
+### LOG_IGNORED_BOTS
+Bots that are left out of the logs. Manage it with `/logging ignore`.

@@ -29,6 +29,9 @@ CHANNEL_TYPES: dict[type, list[discord.ChannelType]] = {
 	                       discord.ChannelType.news_thread],
 	discord.ForumChannel: [discord.ChannelType.forum, discord.ChannelType.media],
 	discord.TextChannel : [discord.ChannelType.text, discord.ChannelType.news],
+	discord.VoiceChannel: [discord.ChannelType.voice],
+	discord.StageChannel: [discord.ChannelType.stage_voice],
+	discord.CategoryChannel: [discord.ChannelType.category],
 }
 
 
@@ -114,4 +117,10 @@ KeepAliveOption = app_commands.Transform[
 ThreadParentOption = app_commands.Transform[
 	discord.ForumChannel | discord.TextChannel,
 	CachelessChannelTransformer(discord.ForumChannel, discord.TextChannel),
+]
+# Every channel something can happen in, and categories for all their channels.
+AnyChannelOption = app_commands.Transform[
+	discord.abc.GuildChannel,
+	CachelessChannelTransformer(discord.TextChannel, discord.ForumChannel, discord.VoiceChannel, discord.StageChannel,
+	                            discord.CategoryChannel),
 ]

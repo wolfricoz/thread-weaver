@@ -25,6 +25,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Quiet posts.** `/forum nudge` asks the author whether they still need help, then tags and closes the post.
 - **Keep-alive.** `/keepalive` keeps threads, or every thread in a channel, from being archived. Free servers can keep
   25 threads open.
+- **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
+  Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Help.** `/help` shows how to set up the bot and what every command does.
 
 **New for premium servers**

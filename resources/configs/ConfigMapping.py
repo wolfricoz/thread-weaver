@@ -39,6 +39,20 @@ class ConfigMapping(StrEnum) :
 
 	# === Module switches (classes/kernel/Modules.py; written by /modules, not /config) ===
 	MODULE_FORUMS = "MODULE_FORUMS"
+	MODULE_LOGGING = "MODULE_LOGGING"
+
+	# === Logging (section 04; written by /logging) ===
+	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
+	LOG_CHANNEL = "LOG_CHANNEL"
+	LOG_MESSAGES_CHANNEL = "LOG_MESSAGES_CHANNEL"
+	LOG_MEMBERS_CHANNEL = "LOG_MEMBERS_CHANNEL"
+	LOG_SERVER_CHANNEL = "LOG_SERVER_CHANNEL"
+	LOG_VOICE_CHANNEL = "LOG_VOICE_CHANNEL"
+	# Comma-separated IDs, like IGNORED_CHANNELS.
+	LOG_IGNORED_CHANNELS = "LOG_IGNORED_CHANNELS"
+	LOG_IGNORED_ROLES = "LOG_IGNORED_ROLES"
+	LOG_IGNORED_USERS = "LOG_IGNORED_USERS"
+	LOG_IGNORED_BOTS = "LOG_IGNORED_BOTS"
 
 
 channels = [
@@ -68,6 +82,21 @@ channel_lists = [
 	ConfigMapping.IGNORED_CHANNELS
 ]
 
+# Set with /logging, not /config (whose menus hold 25 options for the whole bot).
+log_channels = [
+	ConfigMapping.LOG_CHANNEL,
+	ConfigMapping.LOG_MESSAGES_CHANNEL,
+	ConfigMapping.LOG_MEMBERS_CHANNEL,
+	ConfigMapping.LOG_SERVER_CHANNEL,
+	ConfigMapping.LOG_VOICE_CHANNEL
+]
+log_ignore_lists = [
+	ConfigMapping.LOG_IGNORED_CHANNELS,
+	ConfigMapping.LOG_IGNORED_ROLES,
+	ConfigMapping.LOG_IGNORED_USERS,
+	ConfigMapping.LOG_IGNORED_BOTS
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -94,6 +123,17 @@ docs = {
 	ConfigMapping.FORUM_SLA_CHANNEL: "Premium: where staff are told about forum posts that wait too long for a staff reply. Set the hours per forum with `/forum sla`.",
 
 	# === Ignored channels ===
-	ConfigMapping.IGNORED_CHANNELS: f"Channels whose threads {BOT_NAME} fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`."
+	ConfigMapping.IGNORED_CHANNELS: f"Channels whose threads {BOT_NAME} fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`.",
+
+	# === Logging ===
+	ConfigMapping.LOG_CHANNEL: "The default log channel: every kind of log without a channel of its own goes here. Set it with `/logging channel`.",
+	ConfigMapping.LOG_MESSAGES_CHANNEL: "Where message logs go instead of the default log channel.",
+	ConfigMapping.LOG_MEMBERS_CHANNEL: "Where member logs go instead of the default log channel.",
+	ConfigMapping.LOG_SERVER_CHANNEL: "Where logs about the server itself (channels, roles, settings) go instead of the default log channel.",
+	ConfigMapping.LOG_VOICE_CHANNEL: "Where voice logs go instead of the default log channel.",
+	ConfigMapping.LOG_IGNORED_CHANNELS: "Channels, forums and categories that are left out of the logs. Manage it with `/logging ignore`.",
+	ConfigMapping.LOG_IGNORED_ROLES: "Members with one of these roles are left out of the logs. Manage it with `/logging ignore`.",
+	ConfigMapping.LOG_IGNORED_USERS: "Members who are left out of the logs. Manage it with `/logging ignore`.",
+	ConfigMapping.LOG_IGNORED_BOTS: "Bots that are left out of the logs. Manage it with `/logging ignore`."
 
 }
