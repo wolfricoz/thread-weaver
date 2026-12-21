@@ -38,6 +38,7 @@ class Module :
 
 FORUMS = "FORUMS"
 MODERATION = "MODERATION"
+LOGGING = "LOGGING"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
@@ -49,6 +50,7 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	               "KeepAliveCommands", "PostPromotion")),
 	Module(MODERATION, "Moderation", "Staff groups: which roles may use which of the bot's staff permissions.",
 	       covers=("StaffCommands",)),
+	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.", covers=("ServerLogs",)),
 )}
 
 

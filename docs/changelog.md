@@ -28,6 +28,10 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Staff groups.** With `/staff group`, the server owner decides which roles are staff, what they may do with the bot
   and in which channels. Without staff groups nothing changes: Discord permissions such as Manage Messages decide. This
   is part of the new **Moderation** module; switch it on with `/modules switch`.
+- **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
+  Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
+- **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
+  channels and roles by name.
 - **Help.** `/help` shows how to set up the bot and what every command does.
 
 **New for premium servers**
@@ -39,3 +43,4 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
+- The forum automod log no longer pings the people and roles it mentions.

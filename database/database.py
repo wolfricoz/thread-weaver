@@ -4,7 +4,8 @@ from datetime import datetime
 from typing import List
 
 import pymysql
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, VARCHAR, create_engine
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
+	create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql import false as sa_false, func
@@ -215,6 +216,33 @@ class ScheduledActions(Base) :
 	# JSON, written and read by the Scheduler.
 	details: Mapped[str | None] = mapped_column(Text, nullable=True)
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChannelSnapshots(Base) :
+	"""Channels as they were at a moment, with overrides and forum tags (classes/safety/Snapshots.py)."""
+	__tablename__ = "channel_snapshots"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+	reason: Mapped[str] = mapped_column(String(32))
+	# Compressed JSON, written and read by Snapshots.py. Overrides can name single members.
+	data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class PermissionChanges(Base) :
+	"""A permission change the bot made, saved before it starts (classes/permissions/Writer.py)."""
+	__tablename__ = "permission_changes"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# The staff member who ran it; None when the bot did it by itself (panic mode after a raid).
+	run_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	kind: Mapped[str] = mapped_column(String(20))
+	summary: Mapped[str] = mapped_column(Text)
+	# The channels as they were before the change.
+	snapshot_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("channel_snapshots.id", ondelete="SET NULL"),
+	                                                nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+	undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Staff(Base) :
