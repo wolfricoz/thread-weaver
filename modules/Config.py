@@ -1,9 +1,12 @@
+from datetime import datetime
+
 import discord
 from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext.commands import GroupCog, Bot
 from discord_py_utilities.messages import send_response
 
+from classes.kernel import ServerTime
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.config.utils import ConfigUtils
 from classes.kernel.Queue import Queue
@@ -113,6 +116,30 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 
 		Queue().add(ConfigUtils.log_change(interaction.guild, {key : change}, user_name=interaction.user.mention))
 		return await send_response(interaction, message, ephemeral=True)
+
+	@app_commands.command(name="timezone", description="Set the server's time zone, or see what it is")
+	@app_commands.describe(zone="Type a city, such as Amsterdam (leave empty to see the time zone now)")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@app_commands.guild_only()
+	async def timezone(self, interaction: discord.Interaction, zone: str | None = None) :
+		"""
+		Sets the server's time zone, for everything the bot does at a set time. Summer time is handled for you. Without a time zone, the bot uses UTC. Leave `zone` empty to see the time zone and the bot's clock.
+
+		**Permissions:**
+		- `Manage Server`
+		"""
+		guild = interaction.guild
+		if zone is not None :
+			name = ServerTime.set_zone(guild.id, zone)
+			if name is None :
+				return await send_response(interaction, "❌ I don't know that time zone. Type a city near you and pick one from the list, such as `Europe/Amsterdam`.", ephemeral=True)
+			Queue().add(ConfigUtils.log_change(guild, {ConfigMapping.TIMEZONE : name}, user_name=interaction.user.mention))
+		now = datetime.now(ServerTime.zone(guild.id))
+		return await send_response(interaction, f"The server's time zone is {'now ' if zone else ''}**{ServerTime.zone_name(guild.id)}**. It's {now:%H:%M} there.", ephemeral=True)
+
+	@timezone.autocomplete("zone")
+	async def zone_menu(self, interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+		return [Choice(name=name, value=name) for name in ServerTime.search(current)]
 
 
 async def setup(bot: Bot) :

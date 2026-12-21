@@ -8,6 +8,7 @@
     "/config roles": "This command allows you to set the roles used by the bot for various features. For example, you can set the staff role that the bot will ping for thread updates or the role authorized to manage forum automod actions.\n\n**Permissions:**\n- `Manage Server`",
     "/config toggles": "This command allows you to enable or disable various features of the bot.\nYou can turn things on or off to best suit your server's needs.\n\n**Permissions:**\n- You'll need the `Manage Server` permission to use this command.",
     "/config ignore": "Makes Forum Manager fully ignore the threads in a forum or text channel: no automod, no reminders, no thread pings, no automatic cleanup and no archive recovery. Use `add` or `remove` with a channel, or `list` to see which channels are ignored.\n\n**Permissions:**\n- `Manage Server`",
+    "/config timezone": "Sets the server's time zone, for everything the bot does at a set time. Summer time is handled for you. Without a time zone, the bot uses UTC. Leave `zone` empty to see the time zone and the bot's clock.\n\n**Permissions:**\n- `Manage Server`",
     "/dev reload": "Reloads the environment variables from the .env file.\n\n**Permissions:**\n- `Bot Owner`",
     "/dev add_staff": "[DEV] Adds a user to the bot's staff team with a specified role.\n\n**Permissions:**\n- `Bot Owner`",
     "/dev stop": "[DEV] Shuts down the bot.\n\n**Permissions:**\n- `Bot Owner`",

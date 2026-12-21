@@ -55,6 +55,9 @@ class ConfigMapping(StrEnum) :
 	LOG_IGNORED_USERS = "LOG_IGNORED_USERS"
 	LOG_IGNORED_BOTS = "LOG_IGNORED_BOTS"
 
+	# === Server time zone (section 13; read and written through classes/kernel/ServerTime.py) ===
+	TIMEZONE = "TIMEZONE"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -98,6 +101,11 @@ log_ignore_lists = [
 	ConfigMapping.LOG_IGNORED_BOTS
 ]
 
+# One value for the whole server, each with its own /config command.
+server_settings = [
+	ConfigMapping.TIMEZONE,
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -135,6 +143,9 @@ docs = {
 	ConfigMapping.LOG_IGNORED_CHANNELS: "Channels, forums and categories that are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_ROLES: "Members with one of these roles are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_USERS: "Members who are left out of the logs. Manage it with `/logging ignore`.",
-	ConfigMapping.LOG_IGNORED_BOTS: "Bots that are left out of the logs. Manage it with `/logging ignore`."
+	ConfigMapping.LOG_IGNORED_BOTS: "Bots that are left out of the logs. Manage it with `/logging ignore`.",
+
+	# === Server time zone ===
+	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
 
 }

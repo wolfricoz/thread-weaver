@@ -57,3 +57,14 @@ You can turn things on or off to best suit your server's needs.
 
 ---
 
+### `timezone`
+
+**Usage:** `/config timezone <zone>`
+
+> Sets the server's time zone, for everything the bot does at a set time. Summer time is handled for you. Without a time zone, the bot uses UTC. Leave `zone` empty to see the time zone and the bot's clock.
+
+**Permissions:**
+- `Manage Server`
+
+---
+

@@ -56,6 +56,10 @@ Enables or disables an automatic notification to staff members whenever a new me
 
 ### IGNORED_CHANNELS
 Channels whose threads Forum Manager fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`.
+<h2>Server</h2>
+
+### TIMEZONE
+The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.
 <h2>Logging</h2>
 
 ### LOG_CHANNEL
