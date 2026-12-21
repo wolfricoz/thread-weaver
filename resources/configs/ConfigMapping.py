@@ -64,6 +64,11 @@ class ConfigMapping(StrEnum) :
 	CASE_DM_TIMEOUT_TEXT = "CASE_DM_TIMEOUT_TEXT"
 	CASE_DM_KICK_TEXT = "CASE_DM_KICK_TEXT"
 
+	# === Infraction points (section 03; written by /escalation) ===
+	POINTS_WARN = "POINTS_WARN"
+	POINTS_TIMEOUT = "POINTS_TIMEOUT"
+	POINTS_KICK = "POINTS_KICK"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -107,7 +112,7 @@ log_ignore_lists = [
 	ConfigMapping.LOG_IGNORED_BOTS
 ]
 
-# Set with /case, not /config.
+# Set with /case and /escalation, not /config.
 case_settings = [
 	ConfigMapping.CASE_REASON_REQUIRED,
 	ConfigMapping.CASE_DM_WARN,
@@ -115,7 +120,10 @@ case_settings = [
 	ConfigMapping.CASE_DM_KICK,
 	ConfigMapping.CASE_DM_WARN_TEXT,
 	ConfigMapping.CASE_DM_TIMEOUT_TEXT,
-	ConfigMapping.CASE_DM_KICK_TEXT
+	ConfigMapping.CASE_DM_KICK_TEXT,
+	ConfigMapping.POINTS_WARN,
+	ConfigMapping.POINTS_TIMEOUT,
+	ConfigMapping.POINTS_KICK
 ]
 
 docs = {
@@ -165,5 +173,10 @@ docs = {
 	ConfigMapping.CASE_DM_WARN_TEXT: "The text of the DM for a warning. Change it with `/case message`.",
 	ConfigMapping.CASE_DM_TIMEOUT_TEXT: "The text of the DM for a timeout. Change it with `/case message`.",
 	ConfigMapping.CASE_DM_KICK_TEXT: "The text of the DM for a kick. Change it with `/case message`.",
+
+	# === Infraction points ===
+	ConfigMapping.POINTS_WARN: "How many points a warning is worth: 0 to 100, 1 by default. Points count for 30 days. Set it with `/escalation points`.",
+	ConfigMapping.POINTS_TIMEOUT: "How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escalation points`.",
+	ConfigMapping.POINTS_KICK: "How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.",
 
 }

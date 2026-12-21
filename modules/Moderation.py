@@ -1,4 +1,5 @@
-"""/warn, /timeout, /kick, /note, /history and /case. The work is done in classes/moderation/Cases.py."""
+"""/warn, /timeout, /kick, /note, /history, /case and /escalation. The work is done in classes/moderation/Cases.py and
+Escalation.py."""
 import functools
 import logging
 from datetime import timedelta
@@ -15,11 +16,13 @@ from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import require_scope
 from classes.kernel.config.utils import ConfigUtils
 from classes.logging.LogRouter import MAX_FILE_BYTES
-from classes.moderation import Cases, PunishmentDMs
+from classes.moderation import Cases, Escalation, PunishmentDMs
 from classes.moderation.Cases import CaseError, CaseRefused, CaseResult, MAX_EVIDENCE, MAX_REASON
 from classes.moderation.PunishmentDMs import DmStatus
 from classes.support import Durations
+from classes.support.PermissionNotice import humanize_permission
 from data.enums.Cases import CaseType
+from database.transactions.EscalationTransactions import EscalationTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from views.buttons.ConfirmButtons import ConfirmButtons
 from views.moderation.CaseLayout import CaseLayout
@@ -31,6 +34,7 @@ CaseNumber = app_commands.Range[int, 1]
 ON_OFF = [Choice(name="on", value="ENABLED"), Choice(name="off", value="DISABLED")]
 DONE = {CaseType.WARN : "Warned", CaseType.TIMEOUT : "Timed out", CaseType.KICK : "Kicked",
         CaseType.NOTE : "Saved a note about"}
+MAX_TOTAL = 1000  # the most points a step can be at
 NO_PINGS = discord.AllowedMentions.none()
 
 
@@ -72,6 +76,16 @@ async def _read(file: discord.Attachment | None) -> tuple[str, bytes] | None :
 		raise CaseRefused("I couldn't read the file. Try again.") from None
 
 
+def _step_text(step) -> str :
+	return f"timeout of {Durations.describe(step.duration)}" if step.duration else "kick"
+
+
+async def _steps(interaction: discord.Interaction, current: str) -> list[Choice[int]] :
+	"""Autocomplete: the server's escalation steps."""
+	return [Choice(name=f"{step.points} points: {_step_text(step)}", value=step.points)
+	        for step in EscalationTransactions().for_server(interaction.guild.id) if str(step.points).startswith(str(current))]
+
+
 def summary(result: CaseResult, file_given: bool = False) -> str :
 	"""What happened, for the moderator."""
 	case = result.case
@@ -79,9 +93,13 @@ def summary(result: CaseResult, file_given: bool = False) -> str :
 	lines = [f"{DONE[case.type]} <@{case.member_id}>{length}. This is case #{case.number}."]
 	if result.dm == DmStatus.FAILED :
 		lines.append("⚠️ I couldn't send them a DM: their DMs are closed or they blocked me. They don't know the reason.")
+	if result.escalation :
+		lines.append(f"They reached a step in `/escalation`. {summary(result.escalation)}")
+	if result.escalation_problem :
+		lines.append(f"⚠️ {result.escalation_problem}")
 	if file_given and not result.file_kept :
 		lines.append("⚠️ The file wasn't kept: it goes to the moderation log, and I can't post there.")
-	if not result.logged :
+	if not result.logged and not result.escalation :  # the escalation's own text says it already
 		lines.append("-# This isn't logged. Switch on the Logging module and pick a channel with `/logging channel`.")
 	return "\n".join(lines)
 
@@ -91,6 +109,8 @@ class ModerationCommands(ModuleCog) :
 	module = MODERATION
 
 	case = app_commands.Group(name="case", description="Look up and change cases", guild_only=True)
+	escalation = app_commands.Group(name="escalation", description="Punish automatically at a number of points",
+	                                guild_only=True)
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
@@ -304,6 +324,100 @@ class ModerationCommands(ModuleCog) :
 		off = "" if PunishmentDMs.is_on(interaction.guild.id, kind) else \
 			f"\n⚠️ This DM is off. Switch it on with `/case message action:{kind} send:on`."
 		await _say(interaction, f"Saved. Members will get:{off}\n\n{example[:1700]}")
+
+	@escalation.command(name="add", description="Time out or kick a member who reaches a number of points")
+	@app_commands.describe(points="How many points", action="What happens then",
+	                       duration="For a timeout: how long, such as 1h or 1d (at most 28 days)")
+	@app_commands.choices(action=[Choice(name=kind.value, value=kind.value) for kind in Cases.BOT_PERMISSIONS])
+	@require_scope("cases.settings")
+	@_explained
+	async def add(self, interaction: discord.Interaction, points: app_commands.Range[int, 1, MAX_TOTAL],
+	              action: Choice[str], duration: str | None = None) :
+		"""
+		Warnings, timeouts and kicks give a member points for 30 days (see `/escalation points`). When a new case takes them
+		to this many points, I time them out or kick them, as a case of its own. For example: a timeout of `1h` at 3 points,
+		`1d` at 6, and a kick at 9. A step at the same number of points is replaced.
+
+		Each step happens once when it's reached, and again if the points drop below it and come back. A case that passes
+		several steps only does the highest. Members who already have the points are left alone. The automatic case itself
+		gives no points.
+
+		Permissions:
+		- The staff permission `cases.settings`; without staff groups: Manage Server
+		"""
+		length = Durations.parse(duration) if duration else None
+		if (action.value == CaseType.TIMEOUT) != (duration is not None) :
+			raise CaseRefused("A timeout needs a `duration`, and a kick can't have one.")
+		if duration and (length is None or not Cases.MIN_TIMEOUT <= length <= Cases.MAX_TIMEOUT) :
+			raise CaseRefused("Pick a duration between 1 minute and 28 days, such as `30m`, `12h` or `7d`.")
+		steps = EscalationTransactions()
+		others = [step for step in steps.for_server(interaction.guild.id) if step.points != points]
+		if len(others) >= Escalation.MAX_STEPS :
+			raise CaseRefused(f"A server can have {Escalation.MAX_STEPS} steps. Remove one first.")
+		steps.set(interaction.guild.id, points, action.value, int(length.total_seconds()) if length else None)
+		text = f"timeout of {Durations.describe(length)}" if length else "kick"
+		self._log_step(interaction, points, text)
+		needed = Cases.BOT_PERMISSIONS[CaseType(action.value)]
+		missing = "" if getattr(interaction.guild.me.guild_permissions, needed) else \
+			f"\n⚠️ I need the **{humanize_permission(needed)}** permission for that."
+		await _say(interaction, f"At {points} points, a member now gets a {text}.{missing}")
+
+	@escalation.command(name="remove", description="Remove an escalation step")
+	@app_commands.describe(points="The step's number of points")
+	@app_commands.autocomplete(points=_steps)
+	@require_scope("cases.settings")
+	@_explained
+	async def remove(self, interaction: discord.Interaction, points: app_commands.Range[int, 1, MAX_TOTAL]) :
+		"""
+		Nothing happens at that number of points anymore. Punishments that were already given stay.
+
+		Permissions:
+		- The staff permission `cases.settings`; without staff groups: Manage Server
+		"""
+		if not EscalationTransactions().remove(interaction.guild.id, points) :
+			raise CaseRefused(f"There is no step at {points} points.")
+		self._log_step(interaction, points, None)
+		await _say(interaction, f"Nothing happens at {points} points anymore.")
+
+	@escalation.command(name="points", description="Set how many points a warning, timeout or kick is worth")
+	@app_commands.describe(case_type="Which case", points="How many points; 0 doesn't count")
+	@app_commands.rename(case_type="type")
+	@app_commands.choices(case_type=[Choice(name=kind.value, value=kind.value) for kind in Escalation.POINT_KEYS])
+	@require_scope("cases.settings")
+	@_explained
+	async def points(self, interaction: discord.Interaction, case_type: Choice[str],
+	                 points: app_commands.Range[int, 0, Escalation.MAX_POINTS]) :
+		"""
+		By default a warning is 1 point, a timeout 2 and a kick 3. Set all three to 1 to simply count cases. It also changes
+		what the cases of the last 30 days are worth, but nobody is punished until they get a new case.
+
+		Permissions:
+		- The staff permission `cases.settings`; without staff groups: Manage Server
+		"""
+		self._set(interaction, Escalation.POINT_KEYS[CaseType(case_type.value)], str(points))
+		await _say(interaction, f"A {case_type.value} is now worth {points} point{'' if points == 1 else 's'}.")
+
+	@escalation.command(name="list", description="Show the escalation steps and what each case is worth")
+	@require_scope("cases.view")
+	@_explained
+	async def list_steps(self, interaction: discord.Interaction) :
+		"""
+		Shows what happens at how many points, and how many points each kind of case gives.
+
+		Permissions:
+		- The staff permission `cases.view`; without staff groups: Manage Messages or Timeout Members
+		"""
+		worth = ", ".join(f"{kind} {points}" for kind, points in Escalation.points_per_type(interaction.guild.id).items())
+		steps = [f"- **{step.points} points:** {_step_text(step)}"
+		         for step in EscalationTransactions().for_server(interaction.guild.id)]
+		await _say(interaction, "\n".join([
+			f"Points per case: {worth}. They count for {Escalation.EXPIRES.days} days.",
+			*(steps or ["There are no steps yet, so points don't do anything. Add one with `/escalation add`."])]))
+
+	@staticmethod
+	def _log_step(interaction: discord.Interaction, points: int, text: str | None) -> None :
+		Queue().add(ConfigUtils.log_change(interaction.guild, {f"Escalation at {points} points" : text},
+		                                   user_name=interaction.user.mention))
 
 	@staticmethod
 	def _set(interaction: discord.Interaction, key: str, value: str | None) -> None :

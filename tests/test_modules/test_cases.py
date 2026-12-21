@@ -392,9 +392,9 @@ class TestReading(CaseTestCase) :
 		self.open(reason="first")
 		self.open(CaseType.TIMEOUT, reason="second")
 		lines = Cases.history_lines(self.guild, self.member)
-		self.assertIn("#2", lines[1])
-		self.assertIn("1 hour", lines[1])
-		self.assertIn("first", lines[2])
+		self.assertIn("#2", lines[2])
+		self.assertIn("1 hour", lines[2])
+		self.assertIn("first", lines[3])
 		self.assertEqual(self.cases(OWNER), [])
 
 	def test_since(self) :
@@ -593,6 +593,8 @@ class TestCommands(CaseTestCase) :
 		for command in self.cog.walk_app_commands() :
 			if isinstance(command, discord.app_commands.Command) :
 				self.assertTrue(command.checks, command.name)
+				self.assertTrue(all(len(text) <= 100 for text in
+				                    (command.description, *(str(p.description) for p in command.parameters))), command.name)
 				names.add(command.qualified_name)
 		self.assertGreaterEqual(names, {"warn", "timeout", "kick", "note", "history", "case view", "case edit", "case delete"})
 		self.assertFalse(any("ban" in name for name in names))

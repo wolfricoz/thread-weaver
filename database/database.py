@@ -250,6 +250,19 @@ class ModCaseEdits(Base) :
 	edited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class EscalationSteps(Base) :
+	"""What happens to a member at a number of points (classes/moderation/Escalation.py, section 03)."""
+	__tablename__ = "escalation_steps"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	points: Mapped[int] = mapped_column(BigInteger)
+	# timeout or kick (CaseType), and the timeout's length in seconds.
+	action: Mapped[str] = mapped_column(String(20))
+	duration: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+	__table_args__ = (UniqueConstraint("server_id", "points", name="escalation_steps_server_id_points_unique"),)
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"

@@ -71,6 +71,57 @@ Permissions:
 
 ---
 
+### `add`
+
+**Usage:** `/escalation add <points> <action> <duration>`
+
+> Warnings, timeouts and kicks give a member points for 30 days (see `/escalation points`). When a new case takes them
+to this many points, I time them out or kick them, as a case of its own. For example: a timeout of `1h` at 3 points,
+`1d` at 6, and a kick at 9. A step at the same number of points is replaced.
+
+Each step happens once when it's reached, and again if the points drop below it and come back. A case that passes
+several steps only does the highest. Members who already have the points are left alone. The automatic case itself
+gives no points.
+
+Permissions:
+- The staff permission `cases.settings`; without staff groups: Manage Server
+
+---
+
+### `remove`
+
+**Usage:** `/escalation remove <points>`
+
+> Nothing happens at that number of points anymore. Punishments that were already given stay.
+
+Permissions:
+- The staff permission `cases.settings`; without staff groups: Manage Server
+
+---
+
+### `points`
+
+**Usage:** `/escalation points <case_type> <points>`
+
+> By default a warning is 1 point, a timeout 2 and a kick 3. Set all three to 1 to simply count cases. It also changes
+what the cases of the last 30 days are worth, but nobody is punished until they get a new case.
+
+Permissions:
+- The staff permission `cases.settings`; without staff groups: Manage Server
+
+---
+
+### `list`
+
+**Usage:** `/escalation list`
+
+> Shows what happens at how many points, and how many points each kind of case gives.
+
+Permissions:
+- The staff permission `cases.view`; without staff groups: Manage Messages or Timeout Members
+
+---
+
 ### `warn`
 
 **Usage:** `/warn <member> <reason> <evidence> <file>`

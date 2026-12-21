@@ -10,14 +10,16 @@ and logs it:
   punished but the case couldn't be saved. Both are CaseErrors. Nothing else that goes wrong stops the punishment: a DM
   that fails, or a server without a log, is in the result.
 - An automatic timeout never shortens a longer one: that is a CaseRefused too.
+- A new case can reach an escalation step (Escalation.py). open_case() carries that out itself, as a second case; the
+  result has it as `escalation`. If the step fails, the first case stands and the log says why.
 
 It talks to Discord, so it belongs in the queue. Which one to call:
 - commands, buttons and listeners: `await queue_case(...)`. It waits in the high lane and returns the same result.
 - code that already runs in the queue or the fastlane: `await open_case(...)`. Waiting for queue_case() there would block
   the queue: it runs one task at a time.
 
-Reading: member_cases(), find_case() and history_lines(). A feature with more to show in /history (automod infractions,
-member standing) adds a section with add_history_section().
+Reading: member_cases(), find_case(), history_lines() and Escalation.active_points(). A feature with more to show in
+/history (automod infractions, member standing) adds a section with add_history_section().
 
 There is no ban, here or anywhere in this bot. Reasons are never written to the bot's own log files.
 """
@@ -34,7 +36,7 @@ from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
-from classes.moderation import PunishmentDMs
+from classes.moderation import Escalation, PunishmentDMs
 from classes.moderation.PunishmentDMs import DISCORD_ERRORS, DmStatus
 from classes.support import Durations
 from classes.support.PermissionNotice import humanize_permission
@@ -76,6 +78,9 @@ class CaseResult :
 	dm: DmStatus
 	logged: bool
 	file_kept: bool = False
+	# The case of the escalation step this one reached, or why that step didn't happen.
+	escalation: "CaseResult | None" = None
+	escalation_problem: str | None = None
 
 
 # == Opening a case ==
@@ -157,13 +162,36 @@ async def open_case(guild: discord.Guild, kind: CaseType, user: discord.Member |
 			raise
 	elif kind == CaseType.TIMEOUT :
 		user = await _punish(kind, user, until, audit_reason)
-		dm, _ = await PunishmentDMs.send(guild, kind, user, reason, duration, until)
 	case = _save(guild.id, kind, columns)
-	if kind == CaseType.WARN :
-		dm, _ = await PunishmentDMs.send(guild, kind, user, reason)
+	if kind != CaseType.KICK :
+		dm, _ = await PunishmentDMs.send(guild, kind, user, reason, duration, until)
 
 	logged = LogRouter.post(guild, LogCategory.MODERATION, entries.case_opened(case, file))
-	return CaseResult(case, dm, logged, file_kept=_keep_file(case, file, logged))
+	result = CaseResult(case, dm, logged, file_kept=_keep_file(case, file, logged))
+	await _escalate(guild, user, result)
+	return result
+
+
+async def _escalate(guild: discord.Guild, member: discord.Member, result: CaseResult) -> None :
+	"""Carries out the step the new case reached, if any. Never raises: the case itself stands."""
+	case = result.case
+	if case.type in (CaseType.NOTE, CaseType.KICK) or case.source == CaseSource.ESCALATION :
+		return  # after a kick there is nobody left to punish
+	try :
+		step = Escalation.step_reached(case)
+	except SQLAlchemyError as e :
+		logging.error(f"The escalation steps of {guild.id} can't be read: {type(e).__name__}")
+		result.escalation_problem = "I couldn't check the escalation steps."
+		return
+	if step is None :
+		return
+	try :
+		result.escalation = await open_case(
+			guild, CaseType(step.action), member, f"Reached {step.points} points", source=CaseSource.ESCALATION,
+			duration=timedelta(seconds=step.duration) if step.duration else None)
+	except CaseError as e :
+		result.escalation_problem = f"They reached {step.points} points, but the {step.action} for that didn't happen: {e}"
+		LogRouter.post(guild, LogCategory.MODERATION, entries.escalation_failed(member.id, step.points, step.action, str(e)))
 
 
 async def _punish(kind: CaseType, member: discord.Member, until: datetime | None, audit_reason: str) -> discord.Member :
@@ -294,7 +322,9 @@ def case_lines(case: ModCases) -> list[str] :
 def history_lines(guild: discord.Guild, user: discord.abc.User) -> list[str] :
 	"""A member's cases and the other features' sections, for /history."""
 	cases = member_cases(guild.id, user.id)
-	lines = [f"## History of {user.mention} (`{user.id}`)", *([case_line(case) for case in cases] or ["No cases."])]
+	lines = [f"## History of {user.mention} (`{user.id}`)",
+	         f"**Points:** {Escalation.active_points(guild.id, user.id)} (from the last {Escalation.EXPIRES.days} days)",
+	         *([case_line(case) for case in cases] or ["No cases."])]
 	for title, section in _history_sections.items() :
 		try :
 			found = section(guild, user)

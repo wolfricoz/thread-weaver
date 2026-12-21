@@ -87,5 +87,9 @@ def case_edited(case, by: discord.Member, old_reason: str | None, reason: str, e
 	return LogEntry("\n".join(lines), file=file)
 
 
+def escalation_failed(member_id: int, points: int, action: str, problem: str) -> LogEntry :
+	return LogEntry(f"⚠️ <@{member_id}> reached {points} points, but the {action} for that didn't happen: {problem}")
+
+
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
