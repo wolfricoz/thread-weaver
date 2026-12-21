@@ -11,8 +11,9 @@ from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from views.forum import PostCompanion
+from classes.discordcontrollers.forum import TagRules
 from classes.discordcontrollers.forum import Similar  # noqa: F401  (adds its section to the companion message)
-from classes.kernel import Modules
+from classes.kernel import Modules, Scheduler
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ class ThreadAutoMod(Cog) :
 
   def __init__(self, bot: Bot) :
    self.bot = bot
+   Scheduler.register(TagRules.FIX_KIND, lambda action : TagRules.close_unfixed(bot, action))
 
   @Cog.listener('on_thread_create')
   async def on_thread_create(self, thread: discord.Thread) :
@@ -88,6 +90,7 @@ class ThreadAutoMod(Cog) :
    if result is False or not AutoMod().is_enabled(thread) :
     return
    Queue().add(PostCompanion.start(thread, message.author.id))
+   Queue().add(TagRules.on_new_post(thread, message))
    if result :
     Queue().add(self.send_reminder(thread.parent, thread))
 
@@ -99,7 +102,12 @@ class ThreadAutoMod(Cog) :
     return
    if ConfigData().is_ignored(after.channel) :
     return
-   await AutoMod().run(after)
+   result = await AutoMod().run(after)
+   thread = after.channel
+   if result is False or not isinstance(thread, discord.Thread) or after.id != thread.id :
+    return
+   if AutoMod().is_enabled(thread) :
+    Queue().add(TagRules.on_first_message_edit(thread, after))
 
 
   async def fetch_message(self, thread: discord.Thread) -> discord.Message | bool | None :

@@ -136,6 +136,24 @@ class ForumSolveCredits(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ForumTagRules(Base) :
+	"""A forum's tag rule: require, forbid, autotag or alert (section 02)."""
+	__tablename__ = "forum_tag_rules"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	forum_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("forums.id", ondelete="CASCADE"), index=True)
+	rule_type: Mapped[str] = mapped_column(String(20))
+	# Comma-separated tag ids: the combination (forbid), or the one tag (autotag, alert). Empty for require.
+	tags: Mapped[str] = mapped_column(String(200), default="")
+	minimum: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	pattern: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+	alert_role: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	alert_channel: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# Minutes between two alerts of this rule.
+	cooldown: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	last_alert_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"

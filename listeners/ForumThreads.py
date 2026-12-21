@@ -1,9 +1,13 @@
-"""Keeps forum_threads in step with Discord: a deleted post's row is removed; staff lock changes are noted."""
+"""Keeps forum_threads in step with Discord: a deleted post's row is removed; staff lock changes are noted;
+tag changes go to the tag rules."""
 import discord
 from discord import RawThreadDeleteEvent
 from discord.ext.commands import Bot, Cog
 
-from classes.discordcontrollers.forum import PostControls
+from classes.discordcontrollers.forum import PostControls, TagRules
+from classes.kernel import Modules
+from classes.kernel.ConfigData import ConfigData
+from classes.kernel.Queue import Queue
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 
 
@@ -18,9 +22,16 @@ class ForumThreads(Cog) :
 
 	@Cog.listener("on_thread_update")
 	async def on_thread_update(self, before: discord.Thread, after: discord.Thread) :
-		if before.locked == after.locked or ForumThreadTransactions().get(after.id) is None :
+		added = {tag.id for tag in after.applied_tags} - {tag.id for tag in before.applied_tags}
+		tags_changed = added or len(after.applied_tags) != len(before.applied_tags)
+		if before.locked == after.locked and not tags_changed :
 			return
-		PostControls.note_lock_change(after.id, after.locked)
+		if ForumThreadTransactions().get(after.id) is None :
+			return
+		if before.locked != after.locked :
+			PostControls.note_lock_change(after.id, after.locked)
+		if tags_changed and Modules.is_enabled(after.guild.id, Modules.FORUMS) and not ConfigData().is_ignored(after) :
+			Queue().add(TagRules.on_tags_changed(after, added))
 
 
 async def setup(bot: Bot) :
