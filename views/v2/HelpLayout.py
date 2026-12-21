@@ -23,7 +23,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"```\n"
 		"The server owner can pick who is staff with `/staff group`.\n"
 		"For server logs, switch on the Logging module with `/modules switch`, then use `/logging channel`.\n"
-		"The Utility module has `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo`.\n\n"
+		"The Utility module has `/afk`, `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo`.\n\n"
 		"### Forum posts\n"
 		"Every new post gets a message with buttons for its author: mark it solved, close it, rename it or hand it over. "
 		"Optional, per forum:\n"

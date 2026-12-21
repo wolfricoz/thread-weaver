@@ -59,6 +59,9 @@ class ConfigMapping(StrEnum) :
 	# === Server time zone (section 13; read and written through classes/kernel/ServerTime.py) ===
 	TIMEZONE = "TIMEZONE"
 
+	# === AFK (section 13) ===
+	AFK_NICKNAME = "AFK_NICKNAME"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -73,7 +76,8 @@ toggles = [
 	ConfigMapping.CLEANUP_ENABLED,
 	ConfigMapping.RESTORE_ARCHIVED,
 	ConfigMapping.LOG_CHANGES,
-	ConfigMapping.PING_ON_THREAD
+	ConfigMapping.PING_ON_THREAD,
+	ConfigMapping.AFK_NICKNAME,
 ]
 
 roles = [
@@ -148,5 +152,8 @@ docs = {
 
 	# === Server time zone ===
 	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
+
+	# === AFK ===
+	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
 
 }

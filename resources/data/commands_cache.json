@@ -1,4 +1,5 @@
 {
+    "/afk": "Marks you as away in this server. Whoever mentions you gets a reply with your message, at most once every few minutes per channel. Your next message in the server ends it, and shows you up to 20 messages that mentioned you. Use it again while you're away to change your message.\n\nServers can also show `[AFK]` in front of your nickname: staff switch that on with `/config toggles`, key `AFK_NICKNAME`.\n\n**Permissions:**\n- None, available to everyone.",
     "/cleanup abandoned": "Toggle the removal of threads from users that left. Disabled by default\n\nPermissions:\n- Manage guild\n- Premium access",
     "/cleanup old": "Toggle the removal of threads after a x amount of days per forum. Disabled by default\n\nPermissions:\n- Manage guild\n- Premium access",
     "/cleanup inactivity": "Toggle the removal of threads after a x amount of days of inactivity per forum. Disabled by default\n\nPermissions:\n- Manage guild\n- Premium access",

@@ -52,6 +52,9 @@ Toggle for the log of changes to the bot's settings. If you never set it, the lo
 
 ### PING_ON_THREAD
 Enables or disables an automatic notification to staff members whenever a new message is posted in a thread.
+
+### AFK_NICKNAME
+Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.
 <h2>Channel lists</h2>
 
 ### IGNORED_CHANNELS
