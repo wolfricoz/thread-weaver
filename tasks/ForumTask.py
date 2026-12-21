@@ -4,7 +4,7 @@ import discord
 from discord.ext import tasks
 from discord.ext.commands import Bot, Cog
 
-from classes.discordcontrollers.forum import Nudge
+from classes.discordcontrollers.forum import KeepAlive, Nudge
 from classes.discordcontrollers.forum.AutoMod import AutoMod
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask as ForumManager
 from classes.kernel.ConfigData import ConfigData
@@ -34,6 +34,7 @@ class ForumTask(Cog) :
 		for guild in  self.bot.guilds:
 			if not Modules.is_enabled(guild.id, Modules.FORUMS) :
 				continue
+			KeepAlive.queue_sweep(self.bot, guild)
 			forum_configs = ForumTransactions().get_all(guild.id)
 			for forum_config in forum_configs :
 				f = guild.get_channel(forum_config.id)

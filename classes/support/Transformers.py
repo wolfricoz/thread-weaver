@@ -105,6 +105,11 @@ class CachelessChannelTransformer(app_commands.Transformer) :
 ThreadOption = app_commands.Transform[discord.Thread, CachelessChannelTransformer(discord.Thread)]
 ForumOption = app_commands.Transform[discord.ForumChannel, CachelessChannelTransformer(discord.ForumChannel)]
 TextChannelOption = app_commands.Transform[discord.TextChannel, CachelessChannelTransformer(discord.TextChannel)]
+# A thread, or a channel that can hold threads.
+KeepAliveOption = app_commands.Transform[
+	discord.Thread | discord.ForumChannel | discord.TextChannel,
+	CachelessChannelTransformer(discord.Thread, discord.ForumChannel, discord.TextChannel),
+]
 # Any channel that can hold threads: forums (and media channels) and text (and announcement) channels.
 ThreadParentOption = app_commands.Transform[
 	discord.ForumChannel | discord.TextChannel,
