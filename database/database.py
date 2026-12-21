@@ -154,6 +154,16 @@ class ForumTagRules(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ForumTemplates(Base) :
+	"""One question of a forum's form (section 02, post templates)."""
+	__tablename__ = "forum_templates"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	forum_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("forums.id", ondelete="CASCADE"), index=True)
+	position: Mapped[int] = mapped_column(BigInteger)
+	question: Mapped[str] = mapped_column(String(100))
+	required: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"

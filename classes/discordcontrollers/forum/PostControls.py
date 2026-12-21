@@ -88,6 +88,8 @@ async def reopen(thread: discord.Thread, post: ForumThreads, by: discord.Member)
 	staff = Solved.is_staff(by)
 	if post.staff_locked and not staff :
 		return Result(False, "Staff locked this post, so only staff can reopen it.")
+	if thread.archived and post.form_filled is False and not staff :
+		return Result(False, "Press **Fill in the form** on my first message in this post; that opens it again.")
 	if post.solved_at is not None :
 		outcome = await Solved.reopen(thread, post, by)
 		return Result(outcome.done, "\n".join(["Reopened." if outcome.done else "", *outcome.notes]).strip())
