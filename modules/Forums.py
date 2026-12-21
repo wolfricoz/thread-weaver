@@ -39,12 +39,8 @@ OPERATION_CHOICES = [
 
 
 class Forums(ModuleCog, GroupCog, name="forum", description="Forum management commands") :
+	"""Forum management commands"""
 	module = FORUMS
-
-	"""
-	Forum management commands
-
-	"""
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
