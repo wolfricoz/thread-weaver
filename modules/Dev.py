@@ -26,10 +26,14 @@ class Dev(GroupCog) :
 		self.bot = bot
 
 	@app_commands.command(name="reload", description="reloads the current environment")
+	@AccessControl().check_access("owner")
 	async def reload_env(self, interaction: discord.Interaction):
-		"""Reloads the environment variables from the .env file."""
-		# A little challenge for you! Make it so this command can only be used by you.
+		"""
+		Reloads the environment variables from the .env file.
 
+		**Permissions:**
+		- `Bot Owner`
+		"""
 		# reloads the env file.
 		load_environment(override=True)
 		await interaction.response.send_message(f"Your environment file has been reloaded! Your test variable is now: {env('TEST')}", ephemeral=True)

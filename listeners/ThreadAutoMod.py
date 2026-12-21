@@ -47,7 +47,7 @@ class ThreadAutoMod(Cog) :
 
    payload = f"`{thread.name}` created by {owner} in {parent}"
    if ping != 0 :
-    payload = f"<@{ping}>\n{payload}"
+    payload = f"<@&{ping}>\n{payload}"
 
    await send_message(channel, payload)
 
