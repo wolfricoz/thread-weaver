@@ -72,3 +72,32 @@ Permissions:
 
 ---
 
+### `copy`
+
+**Usage:** `/permissions copy <source> <target> <target_2> <target_3> <target_4> <target_5> <replace> <inside> <only>`
+
+> You see what would change first, and confirm it. By default the source's permissions are added: what a role or
+member may do in the target is never taken away. With `replace` the target gets exactly the same permissions as the
+source. Channels that are synced to a category in the change follow it, also without `inside`.
+
+You can only hand out permissions you have in the channel yourself.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+
+---
+
+### `sync`
+
+**Usage:** `/permissions sync <target>`
+
+> The same as Discord's *Sync Now* button, but for a whole category at once and with undo. The channels' own
+permissions are replaced; you see what would change first, and confirm it.
+
+You can only hand out permissions you have in the channel yourself.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+
+---
+

@@ -13,11 +13,11 @@ from classes.kernel.Modules import ModuleCog, SAFETY
 from classes.kernel.StaffScopes import CHANGE_PERMISSIONS, require_scope
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import permission_template
-from classes.permissions import Access, Templates
-from classes.permissions.Overrides import with_inside
+from classes.permissions import Access, Copy, Templates
+from classes.permissions.Overrides import Target, with_inside
 from classes.permissions.Roles import safe_name
 from classes.permissions.Templates import BUILT_IN, NAME_LIMIT, TemplateError
-from classes.permissions.Writer import PermissionWriter, TEMPLATE
+from classes.permissions.Writer import COPY, PermissionWriter, TEMPLATE
 from classes.support.Transformers import AnyChannelOption
 from views.permissions.ConfirmChange import SILENT, propose
 from views.permissions.TemplateLayout import TemplateLayout, describe
@@ -40,6 +40,10 @@ async def _own_template(interaction: discord.Interaction, current: str) -> list[
 	return _names(interaction, current, built_in=False)
 
 
+def _label(channel: discord.abc.GuildChannel) -> str :
+	return f"#{safe_name(channel.name)}"
+
+
 @app_commands.guild_only()
 class PermissionCommands(ModuleCog, GroupCog, name="permissions", description="Change channel permissions in bulk") :
 	"""Copy, set and undo channel permissions, with a preview before anything changes."""
@@ -49,6 +53,61 @@ class PermissionCommands(ModuleCog, GroupCog, name="permissions", description="C
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
+
+	@app_commands.command(name="copy", description="Copy a channel's or category's permissions onto others")
+	@app_commands.describe(source="Copy from this channel or category", target="Copy onto this channel or category",
+	                       target_2="Another target", target_3="Another target", target_4="Another target",
+	                       target_5="Another target", replace="Make the targets exactly the same (default: only add)",
+	                       inside="For a target category: also every channel inside it (default: no)",
+	                       only="Copy the permissions of this role or member only")
+	@require_scope(CHANGE_PERMISSIONS)
+	async def copy(self, interaction: discord.Interaction, source: AnyChannelOption, target: AnyChannelOption,
+	               target_2: AnyChannelOption | None = None, target_3: AnyChannelOption | None = None,
+	               target_4: AnyChannelOption | None = None, target_5: AnyChannelOption | None = None,
+	               replace: bool = False, inside: bool = False, only: discord.Role | discord.Member | None = None) :
+		"""
+		You see what would change first, and confirm it. By default the source's permissions are added: what a role or
+		member may do in the target is never taken away. With `replace` the target gets exactly the same permissions as the
+		source. Channels that are synced to a category in the change follow it, also without `inside`.
+
+		You can only hand out permissions you have in the channel yourself.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		if why := Access.outside(interaction.user, [source]) :
+			await interaction.followup.send(why, ephemeral=True)
+			return
+		picked = [channel for channel in (target, target_2, target_3, target_4, target_5) if channel]
+		copied = Copy.copy(source, with_inside(picked, inside), replace, Target.of(only) if only else None)
+		summary = f"Copied the permissions of {_label(source)}" + (f" for {safe_name(only.name)}" if only else "")
+		notes = [f"ℹ️ {copied.kept} allowed permissions stay allowed, although {source.mention} denies them. Use `replace` "
+		         f"to change those too."] if copied.kept else []
+		await propose(interaction, PermissionWriter(interaction.guild, copied.changes, COPY, interaction.user.id, summary),
+		              notes)
+
+	@app_commands.command(name="sync", description="Give a channel, or all channels in a category, the category's permissions")
+	@app_commands.describe(target="The channel, or a category for every channel in it")
+	@require_scope(CHANGE_PERMISSIONS)
+	async def sync(self, interaction: discord.Interaction, target: AnyChannelOption) :
+		"""
+		The same as Discord's *Sync Now* button, but for a whole category at once and with undo. The channels' own
+		permissions are replaced; you see what would change first, and confirm it.
+
+		You can only hand out permissions you have in the channel yourself.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		category = target if isinstance(target, discord.CategoryChannel) else target.category
+		if category is None :
+			await interaction.followup.send(f"{target.mention} isn't in a category.", ephemeral=True)
+			return
+		changes = Copy.sync(category.channels if target is category else [target])
+		await propose(interaction, PermissionWriter(interaction.guild, changes, COPY, interaction.user.id,
+		                                            f"Synced channels to the category {_label(category)}"))
 
 	@template.command(name="create", description="Make a permission template of your own")
 	@app_commands.describe(name="Its name", channel="Start with this channel's permissions (default: empty)")
