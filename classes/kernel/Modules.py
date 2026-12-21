@@ -41,7 +41,7 @@ FORUMS = "FORUMS"
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module("CORE", "Core", "Setup, help, the health check and this switch. Always on.",
-	       covers=("Config", "General", "ModuleSwitch", "Support"), core=True),
+	       covers=("Config", "General", "ModuleSwitch"), core=True),
 	Module(FORUMS, "Forums",
 	       "Forum automod, patterns, reminders, thread pings, clean-up and archive recovery.",
 	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts")),
