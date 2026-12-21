@@ -13,13 +13,14 @@ from classes.kernel.Modules import ModuleCog, SAFETY
 from classes.kernel.StaffScopes import CHANGE_PERMISSIONS, require_scope
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import permission_template
-from classes.permissions import Access, Copy, Templates
+from classes.permissions import Access, Copy, MassSet, Templates
 from classes.permissions.Overrides import Target, with_inside
 from classes.permissions.Roles import safe_name
 from classes.permissions.Templates import BUILT_IN, NAME_LIMIT, TemplateError
 from classes.permissions.Writer import COPY, PermissionWriter, TEMPLATE
 from classes.support.Transformers import AnyChannelOption
 from views.permissions.ConfirmChange import SILENT, propose
+from views.permissions.MassSetLayout import MassSetLayout
 from views.permissions.TemplateLayout import TemplateLayout, describe
 
 PAGE = 1900
@@ -108,6 +109,23 @@ class PermissionCommands(ModuleCog, GroupCog, name="permissions", description="C
 		changes = Copy.sync(category.channels if target is category else [target])
 		await propose(interaction, PermissionWriter(interaction.guild, changes, COPY, interaction.user.id,
 		                                            f"Synced channels to the category {_label(category)}"))
+
+	@app_commands.command(name="set", description="Premium: set permissions on many channels in one go")
+	@require_scope(CHANGE_PERMISSIONS)
+	async def set_permissions(self, interaction: discord.Interaction) :
+		"""
+		Opens a panel. Pick channels by category, type, name or one by one, pick roles and members, and set permissions to
+		allow, deny or neutral. *Preview* shows what would change, and you confirm it there. This is a premium feature.
+
+		You can only hand out permissions you have in the channel yourself.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		"""
+		if why := MassSet.premium_problem(interaction.guild.id) :
+			await send_response(interaction, why, ephemeral=True)
+			return
+		await interaction.response.send_message(view=MassSetLayout(interaction.user), ephemeral=True, allowed_mentions=SILENT)
 
 	@template.command(name="create", description="Make a permission template of your own")
 	@app_commands.describe(name="Its name", channel="Start with this channel's permissions (default: empty)")

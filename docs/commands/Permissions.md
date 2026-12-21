@@ -101,3 +101,17 @@ Permissions:
 
 ---
 
+### `set`
+
+**Usage:** `/permissions set`
+
+> Opens a panel. Pick channels by category, type, name or one by one, pick roles and members, and set permissions to
+allow, deny or neutral. *Preview* shows what would change, and you confirm it there. This is a premium feature.
+
+You can only hand out permissions you have in the channel yourself.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+
+---
+
