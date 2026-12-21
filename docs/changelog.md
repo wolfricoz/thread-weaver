@@ -32,6 +32,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
+- **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
+  part of the new **Utility** module; switch it on with `/modules switch`.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
