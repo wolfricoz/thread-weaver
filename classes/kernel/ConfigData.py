@@ -210,14 +210,12 @@ class ConfigData(metaclass=Singleton) :
 			return None
 		channel = guild.get_channel(channel_id)
 		if channel is None:
-			attempts = 0
-			while attempts < 3 and channel is None:
-				try:
-					channel = await guild.fetch_channel(channel_id)
-				except discord.NotFound:
-					continue
-				except discord.HTTPException:
-					return None
+			try:
+				channel = await guild.fetch_channel(channel_id)
+			except discord.NotFound:
+				pass  # deleted: asking again gives the same answer
+			except discord.HTTPException:
+				return None
 		if channel is None :
 			channel = find_first_accessible_text_channel(guild)
 			if channel is None:
