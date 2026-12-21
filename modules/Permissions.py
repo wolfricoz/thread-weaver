@@ -13,7 +13,7 @@ from classes.kernel.Modules import ModuleCog, SAFETY
 from classes.kernel.StaffScopes import CHANGE_PERMISSIONS, require_scope
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import permission_template
-from classes.permissions import Access, Copy, MassSet, Templates
+from classes.permissions import Access, Copy, MassSet, Templates, Undo
 from classes.permissions.Overrides import Target, with_inside
 from classes.permissions.Roles import safe_name
 from classes.permissions.Templates import BUILT_IN, NAME_LIMIT, TemplateError
@@ -126,6 +126,30 @@ class PermissionCommands(ModuleCog, GroupCog, name="permissions", description="C
 			await send_response(interaction, why, ephemeral=True)
 			return
 		await interaction.response.send_message(view=MassSetLayout(interaction.user), ephemeral=True, allowed_mentions=SILENT)
+
+	@app_commands.command(name="undo", description="Put the last permission change back, up to 7 days later")
+	@require_scope(CHANGE_PERMISSIONS)
+	async def undo(self, interaction: discord.Interaction) :
+		"""
+		Restores the channels of the last change made with `/permissions` to how they were before it. You see what would
+		change first, and confirm it. Changes made in those channels since then are undone too. Run it again to go one
+		change further back.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		try :
+			found = Undo.last(interaction.guild, interaction.user.id)
+		except Undo.StillRunning :
+			await interaction.followup.send("The last change is still being made. Try again when it's done.", ephemeral=True)
+			return
+		if found is None :
+			await interaction.followup.send("There is no permission change from the last 7 days to undo.", ephemeral=True)
+			return
+		made = f"Made by <@{found.change.run_by}> {discord.utils.format_dt(found.change.created_at, 'R')}."
+		await propose(interaction, found.writer, [
+			made, "Anything changed in these channels since then is undone too."], done=found.finished)
 
 	@template.command(name="create", description="Make a permission template of your own")
 	@app_commands.describe(name="Its name", channel="Start with this channel's permissions (default: empty)")

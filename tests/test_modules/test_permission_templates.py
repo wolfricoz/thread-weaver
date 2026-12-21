@@ -82,6 +82,16 @@ class TestBuiltIn(base.CommandTestCase) :
 		interaction = await self.run_command("template apply", "staff-only", GENERAL)
 		self.assertIsNone(interaction.confirm)
 
+	async def test_undo_puts_every_template_back(self) :
+		self.staff_group()
+		before = {SOME : Override(allow=SEND | VIEW), MODS : Override(deny=VIEW), ALL : Override(allow=VIEW)}
+		for name in Templates.BUILT_IN :
+			self.server.set(GENERAL, before)
+			await self.apply(name, GENERAL)
+			self.assertNotEqual(self.server.get(GENERAL), before)
+			await self.confirmed(await self.run_command("undo"))
+			self.assertEqual(self.server.get(GENERAL), before, name)
+
 	async def test_a_category_with_and_without_its_channels(self) :
 		self.server.set(SYNCED, {SOME : Override(allow=SEND)})  # not synced
 		await self.apply("read-only", CATEGORY)

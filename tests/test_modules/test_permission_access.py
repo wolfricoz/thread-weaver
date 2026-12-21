@@ -81,6 +81,7 @@ class CommandTestCase(writer_tests.WriterTestCase) :
 		self.use(BASE | bits("speak", "stream", "add_reactions", "create_public_threads", "create_private_threads",
 		                     "send_messages_in_threads", "manage_webhooks"))
 		StaffScopes.clear_cache()
+		Writer._running.clear()
 		self.config = {Modules.get(Modules.SAFETY).key : "ENABLED"}
 		for p in (patch.dict(ConfigData().data, {str(GUILD) : self.config}),
 		          patch.object(AccessControl(), "premium", [])) :

@@ -32,6 +32,21 @@ class PermissionChangeTransactions(DatabaseTransactions) :
 			session.execute(update(PermissionChanges).where(PermissionChanges.id == change_id).values(summary=summary))
 			self.commit(session)
 
+	def undoable(self, server_id: int, days: int, kinds: tuple[str, ...]) -> list[PermissionChanges] :
+		"""Changes of these kinds that aren't undone and still have their saved state, newest first."""
+		cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+		with self.createsession() as session :
+			return list(session.scalars(select(PermissionChanges).where(
+				PermissionChanges.server_id == server_id, PermissionChanges.kind.in_(kinds),
+				PermissionChanges.undone_at.is_(None), PermissionChanges.snapshot_id.is_not(None),
+				PermissionChanges.created_at > cutoff).order_by(PermissionChanges.id.desc())))
+
+	def mark_undone(self, change_id: int) -> None :
+		with self.createsession() as session :
+			session.execute(update(PermissionChanges).where(PermissionChanges.id == change_id)
+			                .values(undone_at=datetime.now(timezone.utc)))
+			self.commit(session)
+
 	def purge_older_than(self, days: int) -> int :
 		cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 		with self.createsession() as session :

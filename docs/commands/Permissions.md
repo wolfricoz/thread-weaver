@@ -115,3 +115,16 @@ Permissions:
 
 ---
 
+### `undo`
+
+**Usage:** `/permissions undo`
+
+> Restores the channels of the last change made with `/permissions` to how they were before it. You see what would
+change first, and confirm it. Changes made in those channels since then are undone too. Run it again to go one
+change further back.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+
+---
+

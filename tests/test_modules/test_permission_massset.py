@@ -109,6 +109,8 @@ class TestPanel(base.CommandTestCase) :
 		for channel in (GENERAL, VOICE) :
 			self.assertEqual(self.server.get(channel), {ALL : Override(deny=SEND), ONE : Override(deny=SEND)})
 		self.assertEqual(self.server.get(FORUM), {})
+		await self.confirmed(await self.run_command("undo"))
+		self.assertEqual((self.server.get(GENERAL), self.server.get(VOICE)), ({}, {}))
 
 	async def test_free_servers(self) :
 		AccessControl().premium.clear()
