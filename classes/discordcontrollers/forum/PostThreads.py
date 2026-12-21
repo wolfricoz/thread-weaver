@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import discord
 
+from database.database import ForumThreads
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 
 # Threads the bot is about to lock or unlock itself, so the update listener doesn't take it for a staff action.
@@ -32,6 +33,17 @@ async def close_post(thread: discord.Thread, reason: str, **changes) -> None :
 		posts.update(thread.id, closed_at=None)
 		raise
 	posts.update(thread.id, closed_at=datetime.now(timezone.utc))
+
+
+def track_existing(thread: discord.Thread) -> ForumThreads | None :
+	"""Starts tracking a post the bot didn't see being made. Its quiet time counts from when it was made; the nudge
+	ladder corrects that from its history."""
+	if not thread.owner_id :
+		return None
+	ForumThreadTransactions().add(thread.id, thread.guild.id, thread.parent_id, thread.owner_id)
+	if thread.created_at :
+		ForumThreadTransactions().update(thread.id, last_activity_at=thread.created_at)
+	return ForumThreadTransactions().get(thread.id)
 
 
 async def fetch_thread(client: discord.Client, thread_id: int) -> discord.Thread | None :

@@ -21,7 +21,7 @@ from discord_py_utilities.messages import send_message, send_response
 
 from classes.discordcontrollers.forum import Solved
 from classes.discordcontrollers.forum.KeepAlive import Kept
-from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread
+from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread, track_existing
 from classes.kernel.Queue import Queue
 from database.database import Forums, ForumThreads
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
@@ -74,22 +74,11 @@ def check_forum(forum: discord.ForumChannel, settings: Forums) -> int :
 			break
 		if _skipped(thread) or thread.id in kept.threads :
 			continue
-		post = posts.get(thread.id) or _track(thread)
+		post = posts.get(thread.id) or track_existing(thread)
 		if post is not None and is_due(post, settings, now) :
 			Queue().add(step(thread), priority=0)
 			queued += 1
 	return queued
-
-
-def _track(thread: discord.Thread) -> ForumThreads | None :
-	"""Starts tracking a post from before the bot tracked posts. Its quiet time counts from when it was made;
-	step() corrects that from its history."""
-	if not thread.owner_id :
-		return None
-	ForumThreadTransactions().add(thread.id, thread.guild.id, thread.parent_id, thread.owner_id)
-	if thread.created_at :
-		ForumThreadTransactions().update(thread.id, last_activity_at=thread.created_at)
-	return ForumThreadTransactions().get(thread.id)
 
 
 async def _last_reply(thread: discord.Thread) -> datetime | None :
@@ -170,13 +159,6 @@ async def remove_stale_tag(thread: discord.Thread) -> None :
 		await thread.remove_tags(tag, reason="Nudge ladder: active again")
 	except discord.Forbidden :
 		await _missing_permission(thread)
-
-
-async def on_reply(message: discord.Message) -> None :
-	"""A member wrote in a post."""
-	post = ForumThreadTransactions().get(message.channel.id)
-	if post is not None :
-		await reset(message.channel, post, at=message.created_at)
 
 
 async def on_reopened(bot: discord.Client, thread_id: int) -> None :

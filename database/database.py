@@ -77,6 +77,10 @@ class Forums(Base) :
 	nudge_ask_days: Mapped[int] = mapped_column(BigInteger, default=3, server_default="3")
 	nudge_stale_days: Mapped[int] = mapped_column(BigInteger, default=4, server_default="4")
 	nudge_close_days: Mapped[int] = mapped_column(BigInteger, default=7, server_default="7")
+	# Reply-time alerts (section 02, premium): hours until a post without a staff reply is late (None: off), and
+	# since when; older posts don't count.
+	sla_hours: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	sla_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	patterns: Mapped[List["ForumPatterns"]] = relationship("ForumPatterns", back_populates="forum",
 	                                                       cascade="all, delete-orphan")
 	cleanup: Mapped[List["ForumCleanup"]] = relationship("ForumCleanup", back_populates="forum",

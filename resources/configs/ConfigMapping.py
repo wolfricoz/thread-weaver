@@ -31,6 +31,7 @@ class ConfigMapping(StrEnum) :
 
 	# === Forum posts (section 02) ===
 	FORUM_HELPER_ROLE = "FORUM_HELPER_ROLE"
+	FORUM_SLA_CHANNEL = "FORUM_SLA_CHANNEL"
 
 	# === Ignored channels ===
 	# Comma-separated channel IDs, read and written through ConfigData's id-list helpers.
@@ -45,7 +46,8 @@ channels = [
 	ConfigMapping.AUTOMOD_WARN_LOG,
 	ConfigMapping.CLEANUP_LOG,
 	ConfigMapping.CHANGE_LOG_CHANNEL,
-	ConfigMapping.PING_ON_THREAD_CHANNEL
+	ConfigMapping.PING_ON_THREAD_CHANNEL,
+	ConfigMapping.FORUM_SLA_CHANNEL
 ]
 
 toggles = [
@@ -89,6 +91,7 @@ docs = {
 
 	# === Forum posts ===
 	ConfigMapping.FORUM_HELPER_ROLE: "Members with this role can mark any forum post solved, as well as the post's author and staff.",
+	ConfigMapping.FORUM_SLA_CHANNEL: "Premium: where staff are told about forum posts that wait too long for a staff reply. Set the hours per forum with `/forum sla`.",
 
 	# === Ignored channels ===
 	ConfigMapping.IGNORED_CHANNELS: f"Channels whose threads {BOT_NAME} fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`."
