@@ -102,7 +102,12 @@ class CompanionButton(discord.ui.DynamicItem[discord.ui.Button], template=TEMPLA
 			await spec.callback(interaction, post)
 		except Exception as e :
 			logging.error(f"Companion button {self.action} failed on post {self.thread_id}: {e}", exc_info=True)
-			await send_response(interaction, "Something went wrong; the error has been logged.", ephemeral=True)
+			text = "Something went wrong; the error has been logged."
+			# Once the click is answered, send_response() would post this in the channel for everyone.
+			if interaction.response.is_done() :
+				await interaction.followup.send(text, ephemeral=True)
+			else :
+				await send_response(interaction, text, ephemeral=True)
 
 
 async def build(thread: discord.Thread, post: ForumThreads) -> tuple[str | None, discord.ui.View | None] :

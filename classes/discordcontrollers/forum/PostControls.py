@@ -9,6 +9,7 @@ forum_threads.staff_locked, and the owner can't reopen a staff-locked post. Lock
 post closing in a forum set to lock) are not staff locks: PostThreads.expect_lock_change() marks them first, so the
 thread-update listener can tell them apart.
 """
+import time
 from dataclasses import dataclass
 
 import discord
@@ -21,6 +22,11 @@ from database.transactions.ForumThreadTransactions import ForumThreadTransaction
 from views.forum import PostCompanion
 
 MAX_TITLE = 100  # Discord's limit for a thread name
+# Discord allows two renames per thread per 10 minutes. discord.py would silently wait out that limit, holding up
+# every other edit of the post (closing it, for one), so a third rename is refused instead.
+RENAME_LIMIT = 2
+RENAME_WINDOW = 600
+_renames: dict[int, list[float]] = {}
 
 
 @dataclass(frozen=True)
@@ -55,6 +61,13 @@ async def rename(thread: discord.Thread, post: ForumThreads, by: discord.Member,
 	title = " ".join(title.split())
 	if not title or len(title) > MAX_TITLE :
 		return Result(False, f"A title needs 1 to {MAX_TITLE} characters.")
+	now = time.monotonic()
+	recent = [at for at in _renames.get(thread.id, []) if now - at < RENAME_WINDOW]
+	if len(recent) >= RENAME_LIMIT :
+		return Result(False, "Discord allows two renames per 10 minutes for a post. Please try again later.")
+	for old in [key for key, times in _renames.items() if now - times[-1] >= RENAME_WINDOW] :
+		del _renames[old]
+	_renames[thread.id] = [*recent, now]
 	failed = await _edit(thread, name=title, reason=f"Renamed by {by}")
 	return failed or Result(True, f"Renamed to **{discord.utils.escape_markdown(title)}**.")
 
