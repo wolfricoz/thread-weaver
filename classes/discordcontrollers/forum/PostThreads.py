@@ -1,5 +1,10 @@
-"""Small helpers every forum-post feature shares: finding a post's thread, and marking the bot's own lock changes."""
+"""Small helpers every forum-post feature shares: finding a post's thread, closing it for good, and marking the
+bot's own lock changes."""
+from datetime import datetime, timezone
+
 import discord
+
+from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 
 # Threads the bot is about to lock or unlock itself, so the update listener doesn't take it for a staff action.
 bot_locks: set[int] = set()
@@ -12,6 +17,14 @@ def expect_lock_change(thread: discord.Thread) -> None :
 	thread is not marked: its mark would never be used up and would hide the next real staff lock."""
 	if thread.guild.get_thread(thread.id) is not None :
 		bot_locks.add(thread.id)
+
+
+async def close_post(thread: discord.Thread, reason: str, **changes) -> None :
+	"""Closes a post on purpose. Always close posts through this: Discord archives quiet posts by itself, and the
+	hourly task opens those again (RESTORE_ARCHIVED); it only leaves posts closed here alone. The mark is cleared
+	when the post is opened again, by anyone (listeners/ForumThreads.py). Raises what Discord raises."""
+	await thread.edit(archived=True, reason=reason, **changes)
+	ForumThreadTransactions().update(thread.id, closed_at=datetime.now(timezone.utc))
 
 
 async def fetch_thread(client: discord.Client, thread_id: int) -> discord.Thread | None :

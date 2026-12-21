@@ -14,6 +14,7 @@ from classes.kernel.Queue import Queue
 from classes.support.ThreadArchive import ThreadArchive
 from data.enums.CleanUpTypes import CleanUpTypes
 from database.database import ForumCleanup, Forums
+from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
 
@@ -58,9 +59,11 @@ class ForumTask :
 			return
 		logging.info("recovering archived posts")
 		active_threads: int = len(self.forum.guild.threads)
+		# Posts closed on purpose (solved, by their owner, by a rule) stay closed; only quiet ones are opened again.
+		closed = ForumThreadTransactions().closed_ids(self.forum.id)
 
 		async for archived_thread in self.archived :
-			if not archived_thread.archived :
+			if not archived_thread.archived or archived_thread.id in closed :
 				continue
 			if active_threads >= 950:
 				logging.info(f"Too many threads in {self.forum.guild.name}, skipping")

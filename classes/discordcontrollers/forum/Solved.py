@@ -18,7 +18,7 @@ import discord
 from discord_py_utilities.messages import send_message
 
 from classes.discordcontrollers.forum.AutoMod import AutoMod
-from classes.discordcontrollers.forum.PostThreads import bot_locks, expect_lock_change, fetch_thread
+from classes.discordcontrollers.forum.PostThreads import bot_locks, close_post, expect_lock_change, fetch_thread
 from classes.kernel import Scheduler
 from classes.kernel.ConfigData import ConfigData
 from classes.support.PermissionNotice import PermissionNotice
@@ -144,7 +144,7 @@ async def close_after_grace(bot: discord.Client, action: Scheduler.Action) -> No
 	if lock and not thread.locked :
 		expect_lock_change(thread)
 	try :
-		await thread.edit(archived=True, locked=lock, reason="Solved: grace period over")
+		await close_post(thread, "Solved: grace period over", locked=lock)
 	except discord.Forbidden :
 		bot_locks.discard(thread.id)
 		await _missing_permission(thread)

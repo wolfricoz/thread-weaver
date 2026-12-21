@@ -1,7 +1,7 @@
 """Keeps forum_threads in step with Discord: a deleted post's row is removed; staff lock changes are noted;
 tag changes go to the tag rules."""
 import discord
-from discord import RawThreadDeleteEvent
+from discord import RawThreadDeleteEvent, RawThreadUpdateEvent
 from discord.ext.commands import Bot, Cog
 
 from classes.discordcontrollers.forum import PostControls, TagRules
@@ -19,6 +19,13 @@ class ForumThreads(Cog) :
 	@Cog.listener("on_raw_thread_delete")
 	async def on_raw_thread_delete(self, payload: RawThreadDeleteEvent) :
 		ForumThreadTransactions().delete(payload.thread_id)
+
+	@Cog.listener("on_raw_thread_update")
+	async def on_raw_thread_update(self, payload: RawThreadUpdateEvent) :
+		"""A post that was closed on purpose is open again. The raw event, because discord.py has archived threads
+		out of its cache and sends no on_thread_update for them."""
+		if payload.data.get("thread_metadata", {}).get("archived") is False :
+			ForumThreadTransactions().clear_closed(payload.thread_id)
 
 	@Cog.listener("on_thread_update")
 	async def on_thread_update(self, before: discord.Thread, after: discord.Thread) :

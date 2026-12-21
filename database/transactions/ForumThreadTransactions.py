@@ -5,7 +5,7 @@ from database.transactions.DatabaseTransactions import DatabaseTransactions
 
 # Columns a caller may change with update(); the keys (thread, server, forum) never change.
 UPDATABLE = {"owner_id", "companion_message_id", "solved_at", "solved_by", "nudge_stage", "last_activity_at",
-             "form_filled", "staff_locked", "first_staff_reply_at", "sla_alerted"}
+             "form_filled", "staff_locked", "first_staff_reply_at", "sla_alerted", "closed_at"}
 
 
 class ForumThreadTransactions(DatabaseTransactions) :
@@ -34,6 +34,21 @@ class ForumThreadTransactions(DatabaseTransactions) :
 			query = select(ForumThreads.thread_id).where(ForumThreads.thread_id.in_(thread_ids),
 			                                             ForumThreads.solved_at.is_not(None))
 			return set(session.scalars(query))
+
+	def closed_ids(self, forum_id: int) -> set[int] :
+		"""The forum's posts that were closed on purpose."""
+		with self.createsession() as session :
+			query = select(ForumThreads.thread_id).where(ForumThreads.forum_id == forum_id,
+			                                             ForumThreads.closed_at.is_not(None))
+			return set(session.scalars(query))
+
+	def clear_closed(self, thread_id: int) -> bool :
+		"""The post was opened again. True if it had been closed on purpose."""
+		with self.createsession() as session :
+			result = session.execute(update(ForumThreads).where(
+				ForumThreads.thread_id == thread_id, ForumThreads.closed_at.is_not(None)).values(closed_at=None))
+			self.commit(session)
+			return result.rowcount > 0
 
 	def update(self, thread_id: int, **changes) -> bool :
 		unknown = set(changes) - UPDATABLE

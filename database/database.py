@@ -120,6 +120,8 @@ class ForumThreads(Base) :
 	last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 	form_filled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 	staff_locked: Mapped[bool] = mapped_column(Boolean, default=False)
+	# Closed on purpose (solved, by its owner, by a rule), so the hourly restore of archived posts leaves it alone.
+	closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	first_staff_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	sla_alerted: Mapped[bool] = mapped_column(Boolean, default=False)
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
