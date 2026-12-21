@@ -411,7 +411,9 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		- Manage guild
 		"""
 		forums, new_interaction = await ForumController.select_forums(interaction, "Select the forum channel(s) to set up")
-		forums = [forum for forum in forums if ForumTransactions().get(forum.id)]
+		# The picker returns partial channels without tags; get the real ones, and only those set up with the bot.
+		forums = [interaction.guild.get_channel(forum.id) for forum in forums if ForumTransactions().get(forum.id)]
+		forums = [forum for forum in forums if forum is not None]
 		if not forums :
 			await interaction.followup.send("None of those forums are set up with the bot yet: use `/forum add` first.",
 			                                ephemeral=True)
@@ -419,9 +421,13 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		missing = [forum for forum in forums if Solved.solved_tag(forum) is None]
 		create = False
 		if missing :
-			create = await ConfirmButtons().send_confirmation(
-				interaction, f"{len(missing)} forum(s) have no Solved tag: {', '.join(f.mention for f in missing)}. "
-				             f"Create one in each?")
+			# Not send_confirmation(): after the first reply, send_response() posts in the channel for everyone.
+			buttons = ConfirmButtons()
+			await interaction.followup.send(f"{len(missing)} forum(s) have no Solved tag: "
+			                                f"{', '.join(f.mention for f in missing)}. Create one in each?",
+			                                view=buttons, ephemeral=True)
+			await buttons.wait()
+			create = buttons.result
 		lines = []
 		for forum in forums :
 			tag = Solved.solved_tag(forum)

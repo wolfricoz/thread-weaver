@@ -290,17 +290,58 @@ class TestCommandsAndButtons(SolvedTestCase) :
 		self.assertIsInstance(view, HelperSelect)
 		view.helpers = [member(HELPER)]
 		confirm = self.interaction(member(OWNER), channel=view.thread)
-		confirm.response.edit_message = AsyncMock()
+		confirm.edit_original_response = AsyncMock()
 		run(view.confirm.callback(confirm))
 		self.assertIsNotNone(self.post().solved_at)
 		self.assertEqual(ForumCreditTransactions().for_thread(THREAD), [HELPER])
-		self.assertIn("Marked solved", confirm.response.edit_message.call_args.kwargs["content"])
+		self.assertIn("Marked solved", confirm.edit_original_response.call_args.kwargs["content"])
 
 	def test_slash_command_outside_a_post(self) :
 		inter = self.interaction(member(OWNER))
 		inter.channel_id = 123
 		run(self.cog.solved.callback(self.cog, inter))
 		self.assertIn("inside a forum post", inter.response.send_message.call_args.args[0])
+
+
+class TestSetupCommand(SolvedTestCase) :
+
+	def run_setup(self, forum, confirm, lock=None) :
+		from modules import Forums as module
+		inter = MagicMock()
+		inter.guild.get_channel = lambda channel_id : forum if channel_id == FORUM else None
+		sent = []
+
+		async def followup(content=None, view=None, ephemeral=False) :
+			self.assertTrue(ephemeral, "setup replies are private")
+			sent.append(content)
+			if view :
+				view.result = confirm
+				view.stop()
+
+		inter.followup.send = followup
+		# As Discord does, the picker returns a partial channel: an id and a name, no tags.
+		picked = [SimpleNamespace(id=FORUM, name="Help"), SimpleNamespace(id=999, name="Not set up")]
+		with patch.object(module.ForumController, "select_forums", new=AsyncMock(return_value=(picked, inter))) :
+			run(module.Forums.solved_settings.callback(module.Forums(MagicMock()), inter, lock))
+		return sent
+
+	def test_uses_the_existing_tag(self) :
+		sent = self.run_setup(make_forum(("Bug", "Solved")), confirm=None, lock=True)
+		settings = ForumTransactions().get(FORUM)
+		self.assertEqual((settings.solved_tag_id, settings.lock_on_solve), (601, True))
+		self.assertEqual(len(sent), 1)
+		self.assertIn("**Solved**", sent[0])
+
+	def test_creates_a_missing_tag_only_after_confirming(self) :
+		for confirm in (False, True) :
+			with self.subTest(confirm=confirm) :
+				forum = make_forum(("Bug",))
+				forum.mention = "#help"
+				forum.create_tag = AsyncMock(return_value=SimpleNamespace(id=777, name="Solved"))
+				sent = self.run_setup(forum, confirm=confirm)
+				self.assertIn("Create one in each?", sent[0])
+				self.assertEqual(forum.create_tag.await_count, int(confirm))
+				self.assertEqual(ForumTransactions().get(FORUM).solved_tag_id, 777 if confirm else None)
 
 
 class TestMigration(SolvedTestCase) :
