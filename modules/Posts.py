@@ -76,13 +76,13 @@ class PostCommands(ModuleCog, GroupCog, name="post", description="Manage your ow
 		await self._run(interaction, PostControls.close(interaction.channel, post, interaction.user))
 
 	async def rename_button(self, interaction: discord.Interaction, post: ForumThreads) :
-		if not PostControls.can_control(interaction.user, post) :
+		if not PostControls.can_control(interaction.user, post, interaction.channel) :
 			await send_response(interaction, PostControls._refused("rename").message, ephemeral=True)
 			return
 		await interaction.response.send_modal(RenameModal(interaction.channel))
 
 	async def handover_button(self, interaction: discord.Interaction, post: ForumThreads) :
-		if not PostControls.can_control(interaction.user, post) :
+		if not PostControls.can_control(interaction.user, post, interaction.channel) :
 			await send_response(interaction, PostControls._refused("hand over").message, ephemeral=True)
 			return
 		await send_response(interaction, "Who should own this post from now on?",

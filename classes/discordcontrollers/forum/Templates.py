@@ -38,7 +38,7 @@ def register(bot: discord.Client) -> None :
 def begin(thread: discord.Thread, author: discord.Member) -> bool :
 	"""Marks a new post as waiting for its form and starts the timers. Call before the companion message is posted,
 	so the message has the button. Returns whether the post needs the form."""
-	if not ForumTemplateTransactions().questions(thread.parent_id) or Solved.is_staff(author) :
+	if not ForumTemplateTransactions().questions(thread.parent_id) or Solved.is_staff(author, thread) :
 		return False
 	post = ForumThreadTransactions().add(thread.id, thread.guild.id, thread.parent_id, author.id)
 	if post.form_filled is not None :

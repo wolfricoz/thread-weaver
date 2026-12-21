@@ -36,7 +36,7 @@ def refusal(thread: discord.abc.Messageable, by: discord.Member) -> str | None :
 	"""Why this member can't promote this, or None when they can."""
 	if not isinstance(thread, discord.Thread) or not isinstance(thread.parent, discord.ForumChannel) :
 		return "Use this inside a forum post."
-	if not Solved.is_staff(by) :
+	if not Solved.is_staff(by, thread) :
 		return "Only staff can promote posts."
 	if not AccessControl().is_premium(thread.guild.id) :
 		return "Promoting posts is a premium feature."

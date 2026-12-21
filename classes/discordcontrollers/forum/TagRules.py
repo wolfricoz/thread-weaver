@@ -89,14 +89,14 @@ async def on_new_post(thread: discord.Thread, message: discord.Message) -> None 
 		return
 	chosen = {tag.id for tag in thread.applied_tags}
 	added = await _autotag(thread, message, rules, chosen)
-	if not Solved.is_staff(message.author) :
+	if not Solved.is_staff(message.author, thread) :
 		await _enforce(thread, rules, chosen | added)
 	# Tags added by auto-tagging alert through on_tags_changed, like any tag added after posting.
 	alert(thread, rules, chosen)
 
 
 async def on_first_message_edit(thread: discord.Thread, message: discord.Message) -> None :
-	if Solved.is_staff(message.author) :
+	if Solved.is_staff(message.author, thread) :
 		return
 	rules = ForumTagRuleTransactions().for_forum(thread.parent_id)
 	await _enforce(thread, rules, {tag.id for tag in thread.applied_tags})

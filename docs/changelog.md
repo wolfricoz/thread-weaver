@@ -25,6 +25,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Quiet posts.** `/forum nudge` asks the author whether they still need help, then tags and closes the post.
 - **Keep-alive.** `/keepalive` keeps threads, or every thread in a channel, from being archived. Free servers can keep
   25 threads open.
+- **Staff groups.** With `/staff group`, the server owner decides which roles are staff, what they may do with the bot
+  and in which channels. Without staff groups nothing changes: Discord permissions such as Manage Messages decide. This
+  is part of the new **Moderation** module; switch it on with `/modules switch`.
 - **Help.** `/help` shows how to set up the bot and what every command does.
 
 **New for premium servers**

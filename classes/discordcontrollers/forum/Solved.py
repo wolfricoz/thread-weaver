@@ -42,8 +42,9 @@ class Outcome :
 	notes: list[str] = field(default_factory=list)
 
 
-def is_staff(member: discord.Member) -> bool :
-	return bool(AutoMod().is_staff(member))
+def is_staff(member: discord.Member, channel: discord.abc.GuildChannel | discord.Thread | None = None) -> bool :
+	"""Pass the post or forum: a staff group can be limited to channels, and counts nowhere without one."""
+	return bool(AutoMod().is_staff(member, channel))
 
 
 def is_helper(member: discord.Member) -> bool :
@@ -53,12 +54,12 @@ def is_helper(member: discord.Member) -> bool :
 	return any(str(role.id) == str(role_id) for role in member.roles)
 
 
-def can_mark(member: discord.Member, post: ForumThreads) -> bool :
-	return member.id == post.owner_id or is_staff(member) or is_helper(member)
+def can_mark(member: discord.Member, post: ForumThreads, thread: discord.Thread | None = None) -> bool :
+	return member.id == post.owner_id or is_staff(member, thread) or is_helper(member)
 
 
-def can_reopen(member: discord.Member, post: ForumThreads) -> bool :
-	return member.id == post.owner_id or is_staff(member)
+def can_reopen(member: discord.Member, post: ForumThreads, thread: discord.Thread | None = None) -> bool :
+	return member.id == post.owner_id or is_staff(member, thread)
 
 
 def solved_tag(forum: discord.ForumChannel) -> discord.ForumTag | None :
@@ -99,7 +100,7 @@ async def solve(thread: discord.Thread, post: ForumThreads, by: discord.Member,
 	from classes.discordcontrollers.forum import Nudge  # here, because Nudge imports this module
 	if post.nudge_stage >= Nudge.STALE :
 		await Nudge.remove_stale_tag(thread)
-	await _add_tag(thread, outcome, staff=is_staff(by))
+	await _add_tag(thread, outcome, staff=is_staff(by, thread))
 
 	thanks = f" Thanks to {', '.join(h.mention for h in credited)}!" if credited else ""
 	await send_message(thread, f"✅ Marked solved by {by.mention}.{thanks}\n"

@@ -29,6 +29,7 @@ CHANNEL_TYPES: dict[type, list[discord.ChannelType]] = {
 	                       discord.ChannelType.news_thread],
 	discord.ForumChannel: [discord.ChannelType.forum, discord.ChannelType.media],
 	discord.TextChannel : [discord.ChannelType.text, discord.ChannelType.news],
+	discord.CategoryChannel : [discord.ChannelType.category],
 }
 
 
@@ -114,4 +115,9 @@ KeepAliveOption = app_commands.Transform[
 ThreadParentOption = app_commands.Transform[
 	discord.ForumChannel | discord.TextChannel,
 	CachelessChannelTransformer(discord.ForumChannel, discord.TextChannel),
+]
+# Where a staff group works: a forum or text channel, or every channel in a category.
+StaffChannelOption = app_commands.Transform[
+	discord.TextChannel | discord.ForumChannel | discord.CategoryChannel,
+	CachelessChannelTransformer(discord.TextChannel, discord.ForumChannel, discord.CategoryChannel),
 ]
