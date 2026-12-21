@@ -44,3 +44,8 @@ def setting_change(changes: dict, user_name: str | None) -> LogEntry :
 			shown = f"<#{shown}>" if name in channels + log_channels else f"<@&{shown}>" if name in roles else shown
 		lines.append(f"- `{key}`: {shown}")
 	return LogEntry("\n".join([*lines, "-# Turn this log off with `/config toggles`, key `LOG_CONFIG_CHANGES`."]))
+
+
+def role_not_given(member: discord.Member, reason: str) -> LogEntry :
+	"""An automatic role the bot refused to give (classes/automation/Actions.py). `reason` can't ping."""
+	return LogEntry(f"⚠️ {member.mention} didn't get an automatic role. {reason}", member=member)
