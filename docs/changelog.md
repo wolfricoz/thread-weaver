@@ -30,6 +30,11 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   is part of the new **Moderation** module; switch it on with `/modules switch`.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
+- **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
+  log channel only; the bot doesn't store it.
+- **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
+  bot **View Audit Log** to also see who did it.
+- **Voice log.** Who joins, leaves and moves between voice channels.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
 - **Help.** `/help` shows how to set up the bot and what every command does.
