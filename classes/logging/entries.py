@@ -10,6 +10,10 @@ from dataclasses import dataclass
 
 import discord
 
+from resources.configs.ConfigMapping import channels, log_channels, roles
+
+MAX_VALUE = 300
+
 
 @dataclass(frozen=True)
 class LogEntry :
@@ -21,3 +25,22 @@ class LogEntry :
 	member: discord.Member | discord.User | None = None
 	# Name and content of a file to post with it.
 	file: tuple[str, bytes] | None = None
+
+
+def one_line(text) -> str :
+	"""Text on one line and cut to a sensible length, so a value can't pose as another log entry."""
+	text = " ".join(str(text).split())
+	return text if len(text) <= MAX_VALUE else f"{text[:MAX_VALUE]}…"
+
+
+def setting_change(changes: dict, user_name: str | None) -> LogEntry :
+	"""Bot settings that changed: the new value per key, None for a key that was removed. No member is given, so
+	the ignore lists never hide a setting change."""
+	lines = [f"[CONFIG CHANGE] {one_line(user_name or 'Someone')} changed the configuration:"]
+	for key, value in changes.items() :
+		shown = "removed" if value is None or value == "" else one_line(value)
+		if shown.isdecimal() :
+			name = str(key).upper()
+			shown = f"<#{shown}>" if name in channels + log_channels else f"<@&{shown}>" if name in roles else shown
+		lines.append(f"- `{key}`: {shown}")
+	return LogEntry("\n".join([*lines, "-# Turn this log off with `/config toggles`, key `LOG_CONFIG_CHANGES`."]))

@@ -23,7 +23,8 @@ async def send_layout(destination, view: discord.ui.LayoutView) :
 	if destination is None :
 		return None
 	try :
-		return await destination.send(view=view)
+		# The layout quotes the post and names its author; neither may ping from the log channel.
+		return await destination.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 	except discord.Forbidden :
 		logging.warning(f"Missing permission to send automod layout to {destination}")
 		return None

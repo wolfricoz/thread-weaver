@@ -110,7 +110,7 @@ docs = {
 	ConfigMapping.RESTORE_ARCHIVED   : "Toggle to automatically unarchive or 'bump' threads when they are closed by inactivity.",
 
 	# == Log Changes ==
-	ConfigMapping.LOG_CHANGES        : "Toggle to enable logging whenever a configuration value is modified via commands.",
+	ConfigMapping.LOG_CHANGES        : "Toggle for the log of changes to the bot's settings. If you never set it, the log is on once there is a default log channel (`/logging channel`).",
 	ConfigMapping.CHANGE_LOG_CHANNEL : "The channel ID where the audit trail for config updates is maintained.",
 
 	# === Threads ===

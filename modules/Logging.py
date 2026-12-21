@@ -54,7 +54,7 @@ class ServerLogs(ModuleCog, GroupCog, name="logging", description="Choose where 
 		every log goes now.
 
 		The moderation log is the same setting as `AUTOMOD_LOG` in `/config channels`, and the bot settings log the same
-		as `CHANGES_LOG`.
+		as `CHANGES_LOG`. Picking a channel for the bot settings log also switches it on, if it was off in `/config toggles`.
 
 		**Permissions:**
 		- `Manage Server`
@@ -80,6 +80,8 @@ class ServerLogs(ModuleCog, GroupCog, name="logging", description="Choose where 
 			                                 f"in {channel.mention} to post logs there.", ephemeral=True)
 			return
 		ConfigData().add_key(guild.id, key, channel.id, overwrite=True)
+		if key == ConfigMapping.CHANGE_LOG_CHANNEL :
+			ConfigData().add_key(guild.id, ConfigMapping.LOG_CHANGES, "ENABLED", overwrite=True)
 		LogRouter.unblock(channel.id)
 		self._log_change(interaction, {key : channel.id})
 		await send_response(interaction, f"The {category.value} log now goes to {channel.mention}.", ephemeral=True)

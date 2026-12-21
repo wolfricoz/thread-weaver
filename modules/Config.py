@@ -7,6 +7,7 @@ from discord_py_utilities.messages import send_response
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.config.utils import ConfigUtils
 from classes.kernel.Queue import Queue
+from classes.logging.LogRouter import LogRouter
 from classes.support.Transformers import TextChannelOption, ThreadParentOption
 from database.transactions.ConfigTransactions import ConfigTransactions
 from resources.configs.ConfigMapping import ConfigMapping, channels, roles, toggles
@@ -37,6 +38,8 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 		if not channel.permissions_for(interaction.guild.me).view_channel :
 			return await send_response(interaction, f"❌ I need the `Read Messages` permission in {channel.mention} to set it as the {option.value} channel.")
 		ConfigData().add_key(interaction.guild.id, option.value.upper(), channel.id, overwrite=True)
+		LogRouter.unblock(channel.id)
+		Queue().add(ConfigUtils.log_change(interaction.guild, {option.value : channel.id}, user_name=interaction.user.mention))
 		await send_response(interaction, f"Set {option.name} to {channel.mention}")
 		return None
 
@@ -54,6 +57,7 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 		- `Manage Server`
 		"""
 		ConfigData().add_key(interaction.guild.id, option.value.upper(), role.id, overwrite=True)
+		Queue().add(ConfigUtils.log_change(interaction.guild, {option.value : role.id}, user_name=interaction.user.mention))
 		await send_response(interaction, f"Set {option.name} to {role.mention}")
 		return None
 
@@ -101,15 +105,13 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 		if action.value == "add" :
 			if not ConfigData().add_to_id_list(guild_id, key, channel.id) :
 				return await send_response(interaction, f"{channel.mention} is already ignored.", ephemeral=True)
-			message = f"Threads in {channel.mention} are now ignored."
+			message, change = f"Threads in {channel.mention} are now ignored.", f"added {channel.mention}"
 		else :
 			if not ConfigData().remove_from_id_list(guild_id, key, channel.id) :
 				return await send_response(interaction, f"{channel.mention} isn't ignored.", ephemeral=True)
-			message = f"Threads in {channel.mention} are no longer ignored."
+			message, change = f"Threads in {channel.mention} are no longer ignored.", f"removed {channel.mention}"
 
-		remaining = ConfigData().get_id_list(guild_id, key)
-		Queue().add(
-			ConfigUtils.log_change(interaction.guild, {key : ", ".join(str(c) for c in sorted(remaining))}, user_name=interaction.user.mention))
+		Queue().add(ConfigUtils.log_change(interaction.guild, {key : change}, user_name=interaction.user.mention))
 		return await send_response(interaction, message, ephemeral=True)
 
 

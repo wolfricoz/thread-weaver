@@ -48,7 +48,7 @@ Toggle (True/False) to enable or disable the automatic message cleanup service.
 Toggle to automatically unarchive or 'bump' threads when they are closed by inactivity.
 
 ### LOG_CONFIG_CHANGES
-Toggle to enable logging whenever a configuration value is modified via commands.
+Toggle for the log of changes to the bot's settings. If you never set it, the log is on once there is a default log channel (`/logging channel`).
 
 ### PING_ON_THREAD
 Enables or disables an automatic notification to staff members whenever a new message is posted in a thread.

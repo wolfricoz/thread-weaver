@@ -21,7 +21,7 @@ one channel is enough. Leave `channel` empty to stop using a separate channel, o
 every log goes now.
 
 The moderation log is the same setting as `AUTOMOD_LOG` in `/config channels`, and the bot settings log the same
-as `CHANGES_LOG`.
+as `CHANGES_LOG`. Picking a channel for the bot settings log also switches it on, if it was off in `/config toggles`.
 
 **Permissions:**
 - `Manage Server`
