@@ -255,6 +255,7 @@ class TestListeners(CompanionTestCase) :
 			with self.subTest(result=result, tracked=tracked), \
 					patch("listeners.ThreadAutoMod.AutoMod") as automod, \
 					patch("listeners.ThreadAutoMod.Queue") as queue, \
+					patch("listeners.ThreadAutoMod.TagRules.on_new_post", new=MagicMock()), \
 					patch("listeners.ThreadAutoMod.PostCompanion.start", new=MagicMock(return_value="start")) as start, \
 					patch.object(ConfigData(), "is_ignored", return_value=False) :
 				automod.return_value.run = AsyncMock(return_value=result)
