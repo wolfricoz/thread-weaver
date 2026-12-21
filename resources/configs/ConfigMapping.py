@@ -55,6 +55,15 @@ class ConfigMapping(StrEnum) :
 	LOG_IGNORED_USERS = "LOG_IGNORED_USERS"
 	LOG_IGNORED_BOTS = "LOG_IGNORED_BOTS"
 
+	# === Cases (section 03; written by /case) ===
+	CASE_REASON_REQUIRED = "CASE_REASON_REQUIRED"
+	CASE_DM_WARN = "CASE_DM_WARN"
+	CASE_DM_TIMEOUT = "CASE_DM_TIMEOUT"
+	CASE_DM_KICK = "CASE_DM_KICK"
+	CASE_DM_WARN_TEXT = "CASE_DM_WARN_TEXT"
+	CASE_DM_TIMEOUT_TEXT = "CASE_DM_TIMEOUT_TEXT"
+	CASE_DM_KICK_TEXT = "CASE_DM_KICK_TEXT"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -98,6 +107,17 @@ log_ignore_lists = [
 	ConfigMapping.LOG_IGNORED_BOTS
 ]
 
+# Set with /case, not /config.
+case_settings = [
+	ConfigMapping.CASE_REASON_REQUIRED,
+	ConfigMapping.CASE_DM_WARN,
+	ConfigMapping.CASE_DM_TIMEOUT,
+	ConfigMapping.CASE_DM_KICK,
+	ConfigMapping.CASE_DM_WARN_TEXT,
+	ConfigMapping.CASE_DM_TIMEOUT_TEXT,
+	ConfigMapping.CASE_DM_KICK_TEXT
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -135,6 +155,15 @@ docs = {
 	ConfigMapping.LOG_IGNORED_CHANNELS: "Channels, forums and categories that are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_ROLES: "Members with one of these roles are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_USERS: "Members who are left out of the logs. Manage it with `/logging ignore`.",
-	ConfigMapping.LOG_IGNORED_BOTS: "Bots that are left out of the logs. Manage it with `/logging ignore`."
+	ConfigMapping.LOG_IGNORED_BOTS: "Bots that are left out of the logs. Manage it with `/logging ignore`.",
+
+	# === Cases ===
+	ConfigMapping.CASE_REASON_REQUIRED: "Toggle: staff must give a reason with every warning, timeout and kick. Off by default. Set it with `/case require_reason`.",
+	ConfigMapping.CASE_DM_WARN: "Toggle: members get a DM when they are warned. On by default. Set it with `/case message`.",
+	ConfigMapping.CASE_DM_TIMEOUT: "Toggle: members get a DM when they are timed out. On by default. Set it with `/case message`.",
+	ConfigMapping.CASE_DM_KICK: "Toggle: members get a DM when they are kicked. On by default. Set it with `/case message`.",
+	ConfigMapping.CASE_DM_WARN_TEXT: "The text of the DM for a warning. Change it with `/case message`.",
+	ConfigMapping.CASE_DM_TIMEOUT_TEXT: "The text of the DM for a timeout. Change it with `/case message`.",
+	ConfigMapping.CASE_DM_KICK_TEXT: "The text of the DM for a kick. Change it with `/case message`.",
 
 }

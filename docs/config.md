@@ -84,3 +84,25 @@ Members who are left out of the logs. Manage it with `/logging ignore`.
 
 ### LOG_IGNORED_BOTS
 Bots that are left out of the logs. Manage it with `/logging ignore`.
+<h2>Moderation</h2>
+
+### CASE_REASON_REQUIRED
+Toggle: staff must give a reason with every warning, timeout and kick. Off by default. Set it with `/case require_reason`.
+
+### CASE_DM_WARN
+Toggle: members get a DM when they are warned. On by default. Set it with `/case message`.
+
+### CASE_DM_TIMEOUT
+Toggle: members get a DM when they are timed out. On by default. Set it with `/case message`.
+
+### CASE_DM_KICK
+Toggle: members get a DM when they are kicked. On by default. Set it with `/case message`.
+
+### CASE_DM_WARN_TEXT
+The text of the DM for a warning. Change it with `/case message`.
+
+### CASE_DM_TIMEOUT_TEXT
+The text of the DM for a timeout. Change it with `/case message`.
+
+### CASE_DM_KICK_TEXT
+The text of the DM for a kick. Change it with `/case message`.

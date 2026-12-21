@@ -9,7 +9,7 @@ from discord.ext import commands
 
 from data.env.loader import load_environment
 from project.data import CACHE, VERSION
-from resources.configs.ConfigMapping import channel_lists, channels, docs, log_channels, log_ignore_lists, roles, toggles
+from resources.configs.ConfigMapping import case_settings, channel_lists, channels, docs, log_channels, log_ignore_lists, roles, toggles
 
 
 class DocGenerator():
@@ -184,6 +184,10 @@ nav_order: {nav}
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Logging</h2>")
             for c in log_channels + log_ignore_lists:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Moderation</h2>")
+            for c in case_settings:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
 

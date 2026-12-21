@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import List
 
 import pymysql
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
 	create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
@@ -202,6 +202,52 @@ class StaffGroups(Base) :
 	channels: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 	__table_args__ = (UniqueConstraint("server_id", "role_id", name="staff_groups_server_id_role_id_unique"),)
+
+
+class ModCaseCounters(Base) :
+	"""The last case number a server used, so numbers are unique and never used twice (section 03)."""
+	__tablename__ = "mod_case_counters"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	last_number: Mapped[int] = mapped_column(BigInteger)
+
+
+class ModCases(Base) :
+	"""A warning, timeout, kick or note about a member (classes/moderation/Cases.py, section 03)."""
+	__tablename__ = "mod_cases"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	# The number staff see: #1, #2 ... per server.
+	number: Mapped[int] = mapped_column(BigInteger)
+	# CaseType and CaseSource (data/enums/Cases.py).
+	type: Mapped[str] = mapped_column(String(20))
+	source: Mapped[str] = mapped_column(String(20))
+	member_id: Mapped[int] = mapped_column(BigInteger)
+	# None for an automatic case.
+	moderator_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# Links, names of files in the moderation log, or a ticket number; one per line.
+	evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# Seconds, for a timeout.
+	duration: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (UniqueConstraint("server_id", "number", name="mod_cases_server_id_number_unique"),
+	                  Index("ix_mod_cases_member_id_server_id", "member_id", "server_id"))
+
+	@property
+	def automatic(self) -> bool :
+		return self.moderator_id is None
+
+
+class ModCaseEdits(Base) :
+	"""A reason a case had before someone changed it (section 03)."""
+	__tablename__ = "mod_case_edits"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	case_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("mod_cases.id", ondelete="CASCADE"), index=True)
+	editor_id: Mapped[int] = mapped_column(BigInteger)
+	old_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	edited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ScheduledActions(Base) :
