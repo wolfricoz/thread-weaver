@@ -86,6 +86,16 @@ def followers(category: discord.CategoryChannel) -> list[discord.abc.GuildChanne
 	return [channel for channel in category.channels if read(channel) == own]
 
 
+def with_inside(channels: Iterable[discord.abc.GuildChannel], inside: bool) -> list[discord.abc.GuildChannel] :
+	"""The channels, each once, and with `inside` also every channel in the categories among them."""
+	found = {}
+	for channel in channels :
+		found[channel.id] = channel
+		if inside and isinstance(channel, discord.CategoryChannel) :
+			found |= {child.id : child for child in channel.channels}
+	return list(found.values())
+
+
 def held_with(member: discord.Member, overrides: ChannelOverrides) -> int :
 	"""The member's permissions in a channel with these overrides, the way Discord works them out."""
 	held = member.guild_permissions

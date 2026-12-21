@@ -44,3 +44,9 @@ def setting_change(changes: dict, user_name: str | None) -> LogEntry :
 			shown = f"<#{shown}>" if name in channels + log_channels else f"<@&{shown}>" if name in roles else shown
 		lines.append(f"- `{key}`: {shown}")
 	return LogEntry("\n".join([*lines, "-# Turn this log off with `/config toggles`, key `LOG_CONFIG_CHANGES`."]))
+
+
+def permission_template(user_id: int, action: str, name: str) -> LogEntry :
+	"""A permission template that was created, changed or deleted (/permissions template)."""
+	shown = discord.utils.escape_markdown(one_line(name))
+	return LogEntry(f"🔐 <@{user_id}> {action} the permission template **{shown}**.")

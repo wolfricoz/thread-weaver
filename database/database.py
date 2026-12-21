@@ -245,6 +245,19 @@ class PermissionChanges(Base) :
 	undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class PermissionTemplates(Base) :
+	"""A server's own permission template. The built-in ones are in classes/permissions/Templates.py."""
+	__tablename__ = "permission_templates"
+	__table_args__ = (UniqueConstraint("server_id", "name"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	name: Mapped[str] = mapped_column(String(32))
+	# JSON, written and read by Templates.py: per everyone / the staff roles / a role, the allow and deny numbers.
+	overwrites: Mapped[str] = mapped_column(Text)
+	created_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
