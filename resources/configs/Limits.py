@@ -8,3 +8,6 @@ FREE_BLACKLIST_WORD_LIMIT = 15
 # Controls the max size of a regex.
 REGEX_MAX_LIMIT = 100
 REGEX_MIN_LIMIT = 5
+
+# The most characters Discord allows in one message from a bot.
+DISCORD_MESSAGE_LIMIT = 2000
