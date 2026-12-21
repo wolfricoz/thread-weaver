@@ -121,6 +121,11 @@ class TestSection(SimilarTestCase) :
 		other.name = "renamed"
 		self.assertEqual(run(Similar.section(context)), text, "a rebuild reuses the first search")
 
+	def test_titles_cant_ping(self) :
+		text = Similar.render([Similar.Suggestion(2, "@everyone help <@&123456789012345678>", "https://x", 0.9, False)])
+		self.assertNotIn("@everyone", text)
+		self.assertNotIn("<@&123456789012345678>", text)
+
 	def test_registered_on_the_companion(self) :
 		self.assertIs(PostCompanion._sections["similar"].build, Similar.section)
 

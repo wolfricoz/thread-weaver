@@ -86,7 +86,8 @@ def render(suggestions: list[Suggestion]) -> str | None :
 		return None
 	lines = ["**Similar posts:** one of these may already answer it."]
 	for s in suggestions :
-		title = discord.utils.escape_markdown(s.title).replace("[", "(").replace("]", ")")
+		# Titles are members' text: without escape_mentions a post named "@everyone" would ping through the bot.
+		title = discord.utils.escape_mentions(discord.utils.escape_markdown(s.title)).replace("[", "(").replace("]", ")")
 		lines.append(f"{'✅' if s.solved else '•'} [{title}]({s.url}){' (solved)' if s.solved else ''}")
 	return "\n".join(lines)
 
