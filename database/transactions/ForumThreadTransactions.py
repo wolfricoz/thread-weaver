@@ -1,10 +1,10 @@
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
 from database.database import ForumThreads
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 
 # Columns a caller may change with update(); the keys (thread, server, forum) never change.
-UPDATABLE = {"owner_id", "companion_message_id", "solved_at", "solved_by", "nudge_stage", "last_activity_at",
+UPDATABLE = {"owner_id", "companion_message_id", "solved_at", "solved_by", "nudge_stage", "nudged_at", "last_activity_at",
              "form_filled", "staff_locked", "first_staff_reply_at", "sla_alerted", "closed_at"}
 
 
@@ -35,6 +35,12 @@ class ForumThreadTransactions(DatabaseTransactions) :
 			                                             ForumThreads.solved_at.is_not(None))
 			return set(session.scalars(query))
 
+	def for_forum(self, forum_id: int) -> dict[int, ForumThreads] :
+		"""The forum's tracked posts, by thread id."""
+		with self.createsession() as session :
+			return {post.thread_id : post for post in
+			        session.scalars(select(ForumThreads).where(ForumThreads.forum_id == forum_id))}
+
 	def closed_ids(self, forum_id: int) -> set[int] :
 		"""The forum's posts that were closed on purpose."""
 		with self.createsession() as session :
@@ -43,10 +49,11 @@ class ForumThreadTransactions(DatabaseTransactions) :
 			return set(session.scalars(query))
 
 	def clear_closed(self, thread_id: int) -> bool :
-		"""The post was opened again. True if it had been closed on purpose."""
+		"""The post was opened again, so its quiet time starts over. True if it had been closed on purpose."""
 		with self.createsession() as session :
 			result = session.execute(update(ForumThreads).where(
-				ForumThreads.thread_id == thread_id, ForumThreads.closed_at.is_not(None)).values(closed_at=None))
+				ForumThreads.thread_id == thread_id, ForumThreads.closed_at.is_not(None)).values(
+				closed_at=None, last_activity_at=func.now(), nudge_stage=0, nudged_at=None))
 			self.commit(session)
 			return result.rowcount > 0
 

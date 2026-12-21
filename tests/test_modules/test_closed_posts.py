@@ -22,6 +22,7 @@ from classes.discordcontrollers.forum import PostControls  # noqa: E402
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask  # noqa: E402
 from classes.discordcontrollers.forum.PostThreads import close_post  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
+from classes.kernel.Queue import Queue  # noqa: E402
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions  # noqa: E402
 from database.transactions.ForumTransactions import ForumTransactions  # noqa: E402
 from listeners.ForumThreads import ForumThreads  # noqa: E402
@@ -53,6 +54,7 @@ class TestClosedPosts(unittest.TestCase) :
 		self.cache.start()
 
 	def tearDown(self) :
+		Queue().clear()  # closes the coroutines the listener queued
 		self.cache.stop()
 		drop_bot_database()
 

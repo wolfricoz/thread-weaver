@@ -4,6 +4,7 @@ import discord
 from discord.ext import tasks
 from discord.ext.commands import Bot, Cog
 
+from classes.discordcontrollers.forum import Nudge
 from classes.discordcontrollers.forum.AutoMod import AutoMod
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask as ForumManager
 from classes.kernel.ConfigData import ConfigData
@@ -43,6 +44,7 @@ class ForumTask(Cog) :
 				forum_manager = ForumManager(f, forum_config, self.bot)
 				count += 1
 				Queue().add(forum_manager.start(), 0)
+				Nudge.check_forum(f, forum_config)
 		logging.info(f"Added {count} forums to queue")
 
 	@tasks.loop(hours=1)

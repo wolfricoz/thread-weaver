@@ -71,6 +71,12 @@ class Forums(Base) :
 	# Solved workflow (section 02): the tag solved posts get, and whether they are locked when they close.
 	solved_tag_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 	lock_on_solve: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+	# Nudge ladder (section 02): the days before each step, counted from the step before it.
+	stale_tag_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	nudge_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+	nudge_ask_days: Mapped[int] = mapped_column(BigInteger, default=3, server_default="3")
+	nudge_stale_days: Mapped[int] = mapped_column(BigInteger, default=4, server_default="4")
+	nudge_close_days: Mapped[int] = mapped_column(BigInteger, default=7, server_default="7")
 	patterns: Mapped[List["ForumPatterns"]] = relationship("ForumPatterns", back_populates="forum",
 	                                                       cascade="all, delete-orphan")
 	cleanup: Mapped[List["ForumCleanup"]] = relationship("ForumCleanup", back_populates="forum",
@@ -117,6 +123,7 @@ class ForumThreads(Base) :
 	solved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	solved_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 	nudge_stage: Mapped[int] = mapped_column(BigInteger, default=0)
+	nudged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 	form_filled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 	staff_locked: Mapped[bool] = mapped_column(Boolean, default=False)
