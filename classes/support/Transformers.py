@@ -129,3 +129,8 @@ AnyChannelOption = app_commands.Transform[
 	CachelessChannelTransformer(discord.TextChannel, discord.ForumChannel, discord.VoiceChannel, discord.StageChannel,
 	                            discord.CategoryChannel),
 ]
+# Every channel a message can be posted in.
+PostChannelOption = app_commands.Transform[
+	discord.TextChannel | discord.VoiceChannel | discord.StageChannel | discord.Thread,
+	CachelessChannelTransformer(discord.TextChannel, discord.VoiceChannel, discord.StageChannel, discord.Thread),
+]

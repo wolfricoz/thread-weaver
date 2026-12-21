@@ -1,4 +1,5 @@
 # python
+import json
 import os
 from datetime import datetime
 from typing import List
@@ -243,6 +244,25 @@ class PermissionChanges(Base) :
 	                                                nullable=True)
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
 	undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SavedEmbeds(Base) :
+	"""An embed staff saved by name, to post or to use in other features (section 06)."""
+	__tablename__ = "saved_embeds"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	name: Mapped[str] = mapped_column(String(50))
+	# JSON in Discord's shape, checked by classes/automation/Embeds.py.
+	embed: Mapped[str] = mapped_column(Text)
+	# The staff member; None from the dashboard, or after their data was removed.
+	created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (UniqueConstraint("server_id", "name", name="saved_embeds_server_id_name_unique"),)
+
+	@property
+	def data(self) -> dict :
+		return json.loads(self.embed)
 
 
 class Staff(Base) :
