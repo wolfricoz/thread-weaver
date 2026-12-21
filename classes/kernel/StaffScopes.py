@@ -31,11 +31,9 @@ import discord
 from discord import app_commands
 from sqlalchemy.exc import SQLAlchemyError
 
-from classes.kernel.ConfigData import ConfigData
-from classes.kernel.Queue import Queue
-from classes.support.PermissionNotice import PermissionNotice
+from classes.logging.LogRouter import LogCategory, LogRouter
+from classes.logging.entries import LogEntry
 from database.transactions.StaffScopeTransactions import StaffScopeTransactions
-from resources.configs.ConfigMapping import ConfigMapping
 
 MODERATOR, SENIOR, ADMIN = "moderator", "senior", "admin"
 GROUPS = {MODERATOR : "Moderator", SENIOR : "Senior moderator", ADMIN : "Admin"}
@@ -292,32 +290,15 @@ def _change(by: discord.Member, text: str, write, *args, **columns) -> str :
 		write(by.guild.id, *args, **columns)
 	finally :
 		_cache.pop(by.guild.id, None)
-	log_change(by.guild, f"🛡️ {by.mention} {text}.")
 	reply = f"Done: you {text}."
-	if not any(ConfigData().get_key(by.guild.id, key) for key in LOG_KEYS) :
-		reply += "\nNo log channel is set, so this isn't logged. Pick one with `/config channels`."
+	if not log_change(by.guild, f"🛡️ {by.mention} {text}.") :
+		reply += "\nThis isn't logged. Switch on the Logging module and pick a channel with `/logging channel`."
 	return reply
 
 
 # == Logging ==
 
-# The moderation log, else the config change log.
-LOG_KEYS = (ConfigMapping.AUTOMOD_LOG, ConfigMapping.CHANGE_LOG_CHANNEL)
-
-
-def log_change(guild: discord.Guild, text: str) -> None :
-	"""Posts a staff group change to the modlog. The one place to switch over to the log router (04-1)."""
+def log_change(guild: discord.Guild, text: str) -> bool :
+	"""Posts a staff group change to the moderation log. False if the server has no log for it."""
 	logging.info(f"Staff groups changed in {guild.id}: {text}")
-	Queue().add(_post(guild, text), priority=0)
-
-
-async def _post(guild: discord.Guild, text: str) -> None :
-	for key in LOG_KEYS :
-		channel = await ConfigData().get_channel(guild, key, optional=True)
-		if channel is None :
-			continue
-		try :
-			await channel.send(text, allowed_mentions=discord.AllowedMentions.none())
-			return
-		except discord.Forbidden :
-			await PermissionNotice.notify(guild, channel=channel, purpose="log staff group changes")
+	return LogRouter.post(guild, LogCategory.MODERATION, LogEntry(text))

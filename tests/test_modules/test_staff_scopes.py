@@ -24,6 +24,7 @@ from classes.discordcontrollers.forum.AutoMod import AutoMod, AutoModActions  # 
 from classes.kernel import Modules, StaffScopes  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Queue import Queue  # noqa: E402
+from classes.logging.LogRouter import LogCategory  # noqa: E402
 from classes.kernel.StaffScopes import (ADMIN, ADMINS, FORUM_STAFF, MODERATOR, MODERATORS_UP, NOBODY, SCOPES, SENIOR,  # noqa: E402
                                         SENIORS_UP, Scope, StaffGroupError, has_scope, require_scope)
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
@@ -63,9 +64,9 @@ class ScopeTestCase(unittest.TestCase) :
 		                patch.dict(ConfigData().data, {str(GUILD) : config, str(OTHER_GUILD) : {}})]
 		for p in self.patches :
 			p.start()
-		self.log = SimpleNamespace(id=LOG, send=AsyncMock())
-		self.guild = SimpleNamespace(id=GUILD, owner_id=OWNER, owner=None, me=None, text_channels=[],
-		                             get_channel=lambda i : self.log if i == LOG else None)
+		self.log = patch.object(StaffScopes.LogRouter, "post", return_value=True).start()
+		self.addCleanup(patch.stopall)
+		self.guild = SimpleNamespace(id=GUILD, owner_id=OWNER, owner=None, me=None)
 		self.owner = self.member(user_id=OWNER, administrator=True)
 
 	def tearDown(self) :
@@ -102,12 +103,7 @@ class ScopeTestCase(unittest.TestCase) :
 		return StaffScopes.set_role(self.owner, group, self.role(role_id))
 
 	def logged(self) :
-		async def drain() :
-			while not Queue().empty() :
-				await Queue().start()
-
-		run(drain())
-		return [call.args[0] for call in self.log.send.await_args_list]
+		return [call.args[2].text for call in self.log.call_args_list]
 
 
 class TestWithoutGroups(ScopeTestCase) :
@@ -305,8 +301,7 @@ class TestChanging(ScopeTestCase) :
 			if scope not in ("test.warn", FORUM_STAFF) :
 				StaffScopes.allow(self.owner, MODERATOR, scope)
 		before = StaffScopes.groups(GUILD)
-		self.logged()
-		self.log.send.reset_mock()
+		self.log.reset_mock()
 		members = (self.member(MOD_ROLE, administrator=True), self.member(manage_guild=True), self.member())
 		for by in members :
 			for change in self.changes(by) :
@@ -325,7 +320,7 @@ class TestChanging(ScopeTestCase) :
 			for p in self.patches :
 				p.start()
 
-	def test_every_change_is_logged_without_pinging(self) :
+	def test_every_change_is_logged(self) :
 		self.add()
 		StaffScopes.limit(self.owner, MODERATOR, self.channel())
 		StaffScopes.limit(self.owner, MODERATOR, self.channel(FORUM))
@@ -339,23 +334,14 @@ class TestChanging(ScopeTestCase) :
 		self.assertEqual(len(logged), 9)
 		self.assertTrue(all(text.startswith("🛡️ <@1> ") for text in logged))
 		self.assertIn("start panic mode (`test.panic`)", logged[5])
-		mentions = self.log.send.await_args.kwargs["allowed_mentions"]
-		self.assertEqual((mentions.everyone, mentions.users, mentions.roles), (False, False, False))
+		guild, category, entry = self.log.call_args.args
+		self.assertEqual((guild, category), (self.guild, LogCategory.MODERATION))
+		self.assertIsNone(entry.member, "the ignore lists must not hide it")
 
-	def test_log_channels(self) :
-		del self.config[ConfigMapping.AUTOMOD_LOG.value]
-		self.assertIn("isn't logged", self.add())
-		self.assertEqual(self.logged(), [])
-		self.config[ConfigMapping.CHANGE_LOG_CHANNEL.value] = str(LOG)
-		self.assertNotIn("isn't logged", self.add(SENIOR, SENIOR_ROLE))
-		self.assertEqual(len(self.logged()), 1)
-
-	def test_cant_post_in_the_log(self) :
-		self.log.send.side_effect = discord.Forbidden(MagicMock(status=403), "no")
-		with patch.object(StaffScopes.PermissionNotice, "notify", new=AsyncMock()) as notify :
-			self.add()
-			self.logged()
-		notify.assert_awaited_once()
+	def test_says_when_it_isnt_logged(self) :
+		self.assertNotIn("isn't logged", self.add())
+		self.log.return_value = False
+		self.assertIn("isn't logged", self.add(SENIOR, SENIOR_ROLE))
 
 	def test_a_role_has_one_group(self) :
 		self.add(ADMIN, MOD_ROLE)

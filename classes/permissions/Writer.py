@@ -31,7 +31,8 @@ from dataclasses import dataclass, field
 import discord
 
 from classes.kernel.Queue import Queue
-from classes.kernel.config.utils import ConfigUtils
+from classes.logging.LogRouter import LogCategory, LogRouter
+from classes.logging.entries import LogEntry
 from classes.permissions import Overrides
 from classes.permissions.Dangerous import dangerous_in
 from classes.permissions.Overrides import ChannelOverrides, Override, ROLE, Target
@@ -122,15 +123,11 @@ class Outcome :
 	@property
 	def text(self) -> str :
 		"""For the person who ran it and permission_changes. Names in it can't ping."""
-		return self.describe(safe_name)
-
-	def describe(self, name: Callable[[str], str]) -> str :
-		"""The outcome in words, with channel names passed through `name` (str keeps them as they are)."""
 		if not self.total :
 			return f"{self.summary}: nothing had to change."
 		text = f"{self.summary}: {len(self.changed)} of {_count(self.total, 'channel')} changed."
 		if self.failed :
-			shown = ", ".join(f"#{name(channel.name)} ({reason})" for channel, reason in self.failed[:5])
+			shown = ", ".join(f"#{safe_name(channel.name)} ({reason})" for channel, reason in self.failed[:5])
 			more = len(self.failed) - 5
 			text += f" Not changed: {shown}" + (f" and {more} more." if more > 0 else ".")
 		return text
@@ -165,9 +162,9 @@ def is_own_change(entry: discord.AuditLogEntry) -> bool :
 
 
 def log_permission_change(guild: discord.Guild, run_by: int | None, text: str) -> None :
-	"""Logs a permission change with who ran it. The one place to switch over to the log router (04-1)."""
+	"""Posts a permission change to the moderation log, with who ran it. Names in the text must be escaped."""
 	who = f"<@{run_by}>" if run_by else BOT_NAME
-	Queue().add(ConfigUtils.log_change(guild, {"Channel permissions" : text.replace("`", "'")[:1500]}, user_name=who), 0)
+	LogRouter.post(guild, LogCategory.MODERATION, LogEntry(f"🔐 {who} changed channel permissions. {text}"))
 
 
 async def report_problems(guild: discord.Guild, problems: list[Problem],
@@ -455,7 +452,7 @@ class Job :
 		try :
 			if self.outcome.change_id is not None :
 				PermissionChangeTransactions().set_summary(self.outcome.change_id, self.outcome.text)
-				log_permission_change(self.guild, self.writer.run_by, self.outcome.describe(str))
+				log_permission_change(self.guild, self.writer.run_by, self.outcome.text)
 		except Exception as e :
 			logging.error(f"Couldn't record the end of permission change {self.outcome.change_id}: {e}", exc_info=True)
 		finally :
