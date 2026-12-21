@@ -45,7 +45,7 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module(FORUMS, "Forums",
 	       "Forum automod, patterns, reminders, thread pings, keep-alive, clean-up and archive recovery.",
 	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts", "PostCommands",
-	               "KeepAliveCommands")),
+	               "KeepAliveCommands", "PostPromotion")),
 )}
 
 

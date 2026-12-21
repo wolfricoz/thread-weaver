@@ -37,8 +37,8 @@ async def close_post(thread: discord.Thread, reason: str, **changes) -> None :
 
 def track_existing(thread: discord.Thread) -> ForumThreads | None :
 	"""Starts tracking a post the bot didn't see being made. Its quiet time counts from when it was made; the nudge
-	ladder corrects that from its history."""
-	if not thread.owner_id :
+	ladder corrects that from its history. The bot's own posts (promoted ones) aren't tracked."""
+	if not thread.owner_id or thread.owner_id == getattr(thread.guild.me, "id", None) :
 		return None
 	ForumThreadTransactions().add(thread.id, thread.guild.id, thread.parent_id, thread.owner_id)
 	if thread.created_at :

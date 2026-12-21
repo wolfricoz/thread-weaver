@@ -73,6 +73,8 @@ class ThreadAutoMod(Cog) :
     return
    if ConfigData().is_ignored(message.channel) :
     return
+   if self.bot and self.bot.user and message.author.id == self.bot.user.id :
+    return  # the bot's own messages, such as a promoted post, aren't a member's post
    is_thread_starter = (
     isinstance(message.channel, discord.Thread)
     and message.id == message.channel.id
