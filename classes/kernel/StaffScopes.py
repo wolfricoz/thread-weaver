@@ -79,6 +79,7 @@ MANAGE_TAGS = "tags.manage"
 ROLE_PANELS = "roles.panels"
 CHANGE_PERMISSIONS = "permissions.change"
 MANAGE_ENGAGEMENT = "engagement.manage"
+DECIDE_SUGGESTIONS = "suggestions.decide"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -101,6 +102,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope("cases.delete", "delete cases", SENIORS_UP, ("manage_guild",), serverwide=True),
 	Scope("cases.settings", "change the settings for cases and escalation", ADMINS, ("manage_guild",), serverwide=True),
 	Scope(MANAGE_ENGAGEMENT, "set up counting, suggestions and the starboard", SENIORS_UP, ("manage_guild",)),
+	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
 )}
 
 

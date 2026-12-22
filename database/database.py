@@ -462,6 +462,33 @@ class CountingChannels(Base) :
 	ruined_role_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
+class Suggestions(Base) :
+	"""A post in the suggestions forum (section 08)."""
+	__tablename__ = "suggestions"
+	thread_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	forum_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Who made the post; 0 after their data was removed.
+	author_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The values are in data/enums/Suggestions.py.
+	status: Mapped[str] = mapped_column(String(20), default="pending")
+	decided_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# What staff wrote with the decision; it's also in the post.
+	reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# The bot's message with the voting buttons.
+	vote_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class SuggestionVotes(Base) :
+	"""One member's vote on a suggestion (section 08)."""
+	__tablename__ = "suggestion_votes"
+	thread_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("suggestions.thread_id", ondelete="CASCADE"),
+	                                       primary_key=True, autoincrement=False)
+	user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False, index=True)
+	up: Mapped[bool] = mapped_column(Boolean)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

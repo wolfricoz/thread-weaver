@@ -26,6 +26,7 @@ from resources.configs.ConfigMapping import (  # noqa: E402
 	channel_lists,
 	channels,
 	docs,
+	engagement_settings,
 	log_channels,
 	log_ignore_lists,
 	roles,
@@ -85,7 +86,8 @@ class TestDocs(unittest.TestCase) :
 
 	def test_every_setting_is_documented(self) :
 		page = read("docs", "config.md")
-		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists + server_settings + case_settings :
+		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists + server_settings + case_settings \
+				+ engagement_settings :
 			self.assertIn(f"### {key}\n", page)
 			self.assertIn(key, docs)
 

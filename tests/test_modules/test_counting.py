@@ -34,7 +34,8 @@ from tests.test_modules.test_role_panels import (BOT, BOT_ROLE, CHANNEL, GUILD, 
 MODULE = Modules.get(Modules.ENGAGEMENT).key
 FRIEND = 5
 NEEDED = {name : True for name in ("view_channel", "send_messages", "add_reactions", "read_message_history",
-                                  "manage_messages", "embed_links", "manage_roles", "manage_threads")}
+                                  "manage_messages", "embed_links", "manage_roles", "manage_threads",
+                                  "send_messages_in_threads")}
 
 
 def http_error(status, code=0) :

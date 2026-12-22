@@ -91,6 +91,10 @@ Members who are left out of the logs. Manage it with `/logging ignore`.
 
 ### LOG_IGNORED_BOTS
 Bots that are left out of the logs. Manage it with `/logging ignore`.
+<h2>Engagement</h2>
+
+### SUGGESTION_FORUM
+The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.
 <h2>Moderation</h2>
 
 ### CASE_REASON_REQUIRED

@@ -24,7 +24,7 @@ from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, Base, ChannelSnapshots, CountingChannels, ForumSolveCredits, ForumThreads, KeepAlive, \
 	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
-	SavedEmbeds, Tags, \
+	SavedEmbeds, SuggestionVotes, Suggestions, Tags, \
 	ScheduledActions, Staff  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
@@ -88,6 +88,9 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    Tags(server_id=HERE, name=f"t{offset}", text="Hi", created_by=member),
 	    CountingChannels(channel_id=thread, server_id=HERE, mode="reset", last_counter_id=member),
 	    Staff(uid=member, role="dev"))
+	add(Suggestions(thread_id=thread, server_id=HERE, forum_id=17, author_id=member, status="denied", decided_by=other,
+	                reason="No", decided_at=NOW))
+	add(SuggestionVotes(thread_id=thread, user_id=member, up=True))
 	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
 	                reason="spam")
 	note = ModCases(server_id=HERE, number=offset + 2, type="note", source="staff", member_id=member, moderator_id=other,
@@ -165,7 +168,8 @@ class TestExport(GdprCase) :
 		self.assertNotIn(str(OTHER), mine.replace(f"for <@{OTHER}>", ""), "only the summary ME wrote names OTHER")
 		found = {title : records for title, records in self.records(OTHER).items() if records}
 		self.assertEqual(set(found), {"Forum posts", "Solve credits", "Permission changes", "Moderation cases",
-		                              "Server settings that name you"})
+		                              "Server settings that name you",
+		                              "Suggestions"})
 		self.assertEqual(found["Permission changes"][0].text.split(", ", 1)[1], "run by staff: a change that names you")
 		self.assertFalse(any(self.records(777).values()))
 		self.assertFalse(any(self.records(int(str(ME)[:-1])).values()), "part of an ID is not the ID")

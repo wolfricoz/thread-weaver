@@ -80,6 +80,9 @@ class ConfigMapping(StrEnum) :
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
 
+	# === Engagement (section 08) ===
+	SUGGESTION_FORUM = "SUGGESTION_FORUM"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -143,6 +146,11 @@ server_settings = [
 	ConfigMapping.TIMEZONE,
 ]
 
+# Set with /suggestion and /starboard, not /config.
+engagement_settings = [
+	ConfigMapping.SUGGESTION_FORUM,
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -201,5 +209,8 @@ docs = {
 
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
+
+	# === Engagement ===
+	ConfigMapping.SUGGESTION_FORUM: "The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.",
 
 }
