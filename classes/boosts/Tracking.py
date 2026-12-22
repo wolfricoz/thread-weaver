@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 
 from classes.analytics import Counters
+from classes.boosts import Perks
 from classes.kernel import Modules
 from database.transactions.BoostTransactions import BoostTransactions
 
@@ -33,9 +34,11 @@ MEMBERS_TIMEOUT = 60
 
 # Called with the booster, and whether the boost is new.
 ON_START: list[Callable[[discord.Member, bool], None]] = [
+	Perks.on_start,
 ]
 # Called with the server's ID, the member's ID, and whether they left the server.
 ON_END: list[Callable[[int, int, bool], None]] = [
+	Perks.on_end,
 ]
 
 

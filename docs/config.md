@@ -122,3 +122,7 @@ How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escala
 
 ### POINTS_KICK
 How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.
+<h2>Boosts</h2>
+
+### BOOST_PERK_ROLES
+Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.

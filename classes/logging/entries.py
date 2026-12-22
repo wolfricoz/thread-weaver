@@ -53,6 +53,12 @@ def role_not_given(member: discord.Member, reason: str) -> LogEntry :
 	return LogEntry(f"⚠️ {member.mention} didn't get an automatic role. {reason}", member=member)
 
 
+def role_not_taken(member: discord.Member, role: discord.Role, reason: str) -> LogEntry :
+	"""A role that should have ended but that the bot couldn't take away (classes/boosts/Perks.py)."""
+	return LogEntry(f"⚠️ I couldn't take {role.mention} from {member.mention}, so please do it yourself. {reason}",
+	                member=member)
+
+
 def role_panel(text: str) -> LogEntry :
 	"""A change to a role panel, or a problem with one. No member, so the ignore lists never hide it."""
 	return LogEntry(text)

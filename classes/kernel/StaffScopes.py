@@ -78,6 +78,7 @@ MANAGE_AUTORESPONDERS = "autoresponders.manage"
 MANAGE_TAGS = "tags.manage"
 ROLE_PANELS = "roles.panels"
 CHANGE_PERMISSIONS = "permissions.change"
+MANAGE_BOOSTS = "boosts.manage"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -87,6 +88,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(MANAGE_AUTORESPONDERS, "manage autoresponders", SENIORS_UP, ("manage_guild",)),
 	Scope(MANAGE_TAGS, "make and change tags", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(ROLE_PANELS, "build role panels", ADMINS, ("manage_roles",), serverwide=True),
+	Scope(MANAGE_BOOSTS, "set up booster perks", ADMINS, ("manage_roles",), serverwide=True),
 	Scope(CHANGE_PERMISSIONS, "change channel permissions", NOBODY, ("administrator",), administrators=True),
 	# Cases are about a member, not a channel, so channel overrides don't matter without groups.
 	Scope("cases.warn", "warn members", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),

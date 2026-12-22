@@ -2,7 +2,7 @@
 layout: default
 title: Moderation
 parent: Commands
-nav_order: 14
+nav_order: 15
 ---
 
 <h1>Moderation</h1>

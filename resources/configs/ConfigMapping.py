@@ -80,6 +80,10 @@ class ConfigMapping(StrEnum) :
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
 
+	# === Boosts (section 16; written by /boost setup) ===
+	# Comma-separated role IDs.
+	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -143,6 +147,11 @@ server_settings = [
 	ConfigMapping.TIMEZONE,
 ]
 
+# Set with /boost setup, not /config.
+boost_settings = [
+	ConfigMapping.BOOST_PERK_ROLES,
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -201,5 +210,8 @@ docs = {
 
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
+
+	# === Boosts ===
+	ConfigMapping.BOOST_PERK_ROLES: "Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.",
 
 }

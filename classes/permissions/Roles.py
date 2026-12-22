@@ -49,6 +49,11 @@ def role_problem(role: discord.Role) -> str | None :
 	return cannot_give(role) or should_not_give(role)
 
 
+def outranks(by: discord.Member, role: discord.Role) -> bool :
+	"""Whether this member may hand out the role: it's below their own highest role, or they own the server."""
+	return by.id == by.guild.owner_id or role < by.top_role
+
+
 def automatic_role_problem(role: discord.Role, so: str = "it can't be handed out automatically") -> str | None :
 	"""role_problem(), and nothing that makes someone staff. `so` ends the sentence: what can't be done with the role."""
 	if why := role_problem(role) :
