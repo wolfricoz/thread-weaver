@@ -1,11 +1,11 @@
 # python
 import json
 import os
-from datetime import datetime
+from datetime import date, datetime
 from typing import List
 
 import pymysql
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
 	create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
@@ -443,6 +443,21 @@ class Tags(Base) :
 	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 	__table_args__ = (UniqueConstraint("server_id", "name", name="tags_server_id_name_unique"),)
+
+
+class DailyCounters(Base) :
+	"""How often something happened on a server on one day (classes/analytics/Counters.py). No member IDs."""
+	__tablename__ = "daily_counters"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	# In UTC.
+	day: Mapped[date] = mapped_column(Date)
+	metric: Mapped[str] = mapped_column(String(32))
+	# What the number is split by: a channel ID or an hour of the week. Empty if it isn't split.
+	dimension: Mapped[str] = mapped_column(String(32), default="")
+	value: Mapped[int] = mapped_column(BigInteger, default=0)
+
+	__table_args__ = (UniqueConstraint("server_id", "day", "metric", "dimension", name="daily_counters_unique"),)
 
 
 class Staff(Base) :
