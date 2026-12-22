@@ -22,7 +22,7 @@ from classes.gdpr.Export import build_file, build_summary  # noqa: E402
 from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
-from database.database import AfkStatus, Base, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
+from database.database import AfkStatus, Base, ChannelSnapshots, CountingChannels, ForumSolveCredits, ForumThreads, KeepAlive, \
 	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
 	SavedEmbeds, Tags, \
 	ScheduledActions, Staff  # noqa: E402
@@ -86,6 +86,7 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    RolePanels(server_id=HERE, channel_id=1, title="Pick", style="buttons", mode="normal", created_by=member),
 	    SavedEmbeds(server_id=HERE, name=f"e{offset}", embed="{}", created_by=member),
 	    Tags(server_id=HERE, name=f"t{offset}", text="Hi", created_by=member),
+	    CountingChannels(channel_id=thread, server_id=HERE, mode="reset", last_counter_id=member),
 	    Staff(uid=member, role="dev"))
 	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
 	                reason="spam")

@@ -445,6 +445,23 @@ class Tags(Base) :
 	__table_args__ = (UniqueConstraint("server_id", "name", name="tags_server_id_name_unique"),)
 
 
+class CountingChannels(Base) :
+	"""A channel where members count together (section 08)."""
+	__tablename__ = "counting_channels"
+	channel_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# The last number that counted, who sent it and in which message. Nobody and none after a reset.
+	current: Mapped[int] = mapped_column(BigInteger, default=0)
+	last_counter_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	last_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	high_score: Mapped[int] = mapped_column(BigInteger, default=0)
+	high_score_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# What a wrong number does: the values are in classes/engagement/Counting.py.
+	mode: Mapped[str] = mapped_column(String(20))
+	# Given for 24 hours to whoever ruins the count.
+	ruined_role_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

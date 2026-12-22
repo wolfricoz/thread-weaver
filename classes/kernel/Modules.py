@@ -43,6 +43,7 @@ AUTOMATION = "AUTOMATION"
 ROLES = "ROLES"
 SAFETY = "SAFETY"
 UTILITY = "UTILITY"
+ENGAGEMENT = "ENGAGEMENT"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
@@ -66,6 +67,9 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       covers=("StaffCommands", "ModerationCommands")),
 	Module(UTILITY, "Utility", "Details about members, roles and the server, and `/afk` for members who are away.",
 	       covers=("InfoCommands", "AfkCommands", "AfkListener")),
+	Module(ENGAGEMENT, "Engagement", "Counting channels.",
+	       covers=("CountingCommands",
+	               "CountingListener")),
 )}
 
 
