@@ -33,7 +33,7 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
 - **Embeds.** `/embed create` makes an embed with a form and a live preview. Save it by name, post it with `/embed post`,
-  or use it in other features. Placeholders such as `{user}` and `{server}` are filled in.
+  or use it in other features. [Placeholders](placeholders.md) such as `{user}` and `{server}` are filled in.
 - **Autoresponders.** `/autoresponder add` lets the bot answer messages that contain, equal or start with a text, or match
   a regex, with a text or a saved embed. Limit them to channels and roles. Free servers can have 25; premium has no
   limit. This is part of the new **Automation** module; switch it on with `/modules switch`.
