@@ -37,6 +37,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Autoresponders.** `/autoresponder add` lets the bot answer messages that contain, equal or start with a text, or match
   a regex, with a text or a saved embed. Limit them to channels and roles. Free servers can have 25; premium has no
   limit. This is part of the new **Automation** module; switch it on with `/modules switch`.
+- **Tags.** `/tag` posts an answer that staff saved, as a text or an embed. Staff manage them with `/tags`. This is part of
+  the Automation module too.
 - **Help.** `/help` shows how to set up the bot and what every command does.
 
 **New for premium servers**

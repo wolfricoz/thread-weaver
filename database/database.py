@@ -294,6 +294,22 @@ class Autoresponders(Base) :
 		return [int(i) for i in self.roles.split(",") if i]
 
 
+class Tags(Base) :
+	"""A text or embed members post with /tag (section 06)."""
+	__tablename__ = "tags"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	name: Mapped[str] = mapped_column(String(50))
+	text: Mapped[str | None] = mapped_column(Text, nullable=True)
+	embed_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("saved_embeds.id", ondelete="SET NULL"),
+	                                             nullable=True)
+	# The staff member; None after their data was removed.
+	created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (UniqueConstraint("server_id", "name", name="tags_server_id_name_unique"),)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
