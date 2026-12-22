@@ -1,0 +1,254 @@
+"""Tests for /gdpr removal (classes/gdpr/Removal.py, views/buttons/GdprRemoval.py, overhaul item 04-7).
+
+After 30 days everything that can be erased is gone, unless the member cancels. Nobody else's data is touched, and a
+removal that fails is tried again.
+"""
+import json
+import unittest
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+from classes.gdpr import Registry, Removal
+from classes.gdpr.Registry import Record
+from classes.kernel import Scheduler
+from classes.kernel.ConfigData import ConfigData
+from classes.kernel.Queue import Queue
+from classes.logging.LogRouter import LogCategory
+from database.database import ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, PermissionChanges, \
+	ScheduledActions, Servers
+from database.exceptions.CommitError import CommitError
+from database.transactions.ForumThreadTransactions import ForumThreadTransactions
+from database.transactions.GdprTransactions import GdprTransactions
+from database.transactions.ServerTransactions import ServerTransactions
+from modules.Gdpr import Gdpr
+from resources.configs.ConfigMapping import ConfigMapping
+from tests.test_modules import test_gdpr_export as base
+from tests.test_modules.test_gdpr_export import HERE, LEFT, ME, NOW, OTHER
+from views.buttons.GdprRemoval import CancelRemoval, RequestRemoval
+
+DAY_30 = NOW + timedelta(days=30, minutes=5)
+
+
+def rows(query) -> list :
+	return GdprTransactions().rows(query)
+
+
+class RemovalCase(base.GdprCase) :
+
+	def setUp(self) :
+		super().setUp()
+		base.fill(OTHER, ME, offset=100)
+		self.guild = SimpleNamespace(id=HERE, get_member=lambda i : object())
+		self.bot = SimpleNamespace(get_guild=lambda i : self.guild if i == HERE else None)
+		self.user = MagicMock(id=ME, mention=f"<@{ME}>")
+		self.user.__str__.return_value = "sam"
+		router = patch.object(Removal, "LogRouter")
+		self.post = router.start().post
+		self.addCleanup(router.stop)
+
+	def tearDown(self) :
+		Queue().clear()
+		super().tearDown()
+
+	def erasable(self, user_id: int) -> dict[str, int] :
+		return {s.source.title : len(s.erasable) for s in Registry.collect(user_id) if s.erasable}
+
+
+class TestErasing(RemovalCase) :
+
+	async def test_everything_is_gone_after_30_days(self) :
+		others = self.records(OTHER)
+		await Removal.request(self.bot, self.user)
+		self.assertEqual(await Removal.purge_due(), 0, "not before")
+		self.assertIn("Forum posts", self.erasable(ME))
+		self.assertEqual(await Removal.purge_due(DAY_30), 1)
+		# The member's timed action is due now; its row goes when it has run.
+		self.assertEqual(self.erasable(ME), {"Timed actions" : 1})
+		self.assertIsNone(Removal.pending(ME))
+		self.assertEqual(await Removal.purge_due(DAY_30), 0, "only once")
+		left = self.records(OTHER)
+		for title in ("Forum posts", "Threads you had kept open", "Timed actions", "Server settings that name you",
+		              "Permission changes") :
+			self.assertEqual(len(left[title]), len(others[title]), title)
+
+	async def test_what_is_left_works_without_the_member(self) :
+		self.assertEqual(Registry.erase(ME), [])
+		post = ForumThreadTransactions().get(17010)
+		self.assertEqual((post.owner_id, post.solved_by), (0, OTHER))
+		self.assertIsNotNone(post.closed_at, "so the bot doesn't open it again")
+		self.assertIsNone(ForumThreadTransactions().get(17011).solved_by)
+		self.assertEqual(rows(select(KeepAlive.added_by).order_by(KeepAlive.target_id)), [0, OTHER])
+		self.assertEqual(rows(select(ForumSolveCredits.helper_id)), [OTHER])
+		self.assertEqual(rows(select(ForumSolveCredits.credited_by)), [0])
+		self.assertEqual(ConfigData().get_id_list(HERE, ConfigMapping.LOG_IGNORED_USERS), {OTHER})
+		self.assertEqual(set(rows(select(PermissionChanges.run_by))), {None, OTHER})
+		summaries = rows(select(PermissionChanges.summary))
+		self.assertEqual(set(summaries), {f"Opened #a for <@{OTHER}>", "Opened #a for <@0>"})
+
+	async def test_the_last_member_of_a_list_removes_the_setting(self) :
+		ConfigData().add_key(HERE, ConfigMapping.LOG_IGNORED_USERS, ME, overwrite=True)
+		Registry.erase(ME)
+		self.assertNotIn(ConfigMapping.LOG_IGNORED_USERS, ConfigData().get_guild(HERE))
+
+	async def test_something_temporary_ends_instead_of_becoming_permanent(self) :
+		ran = []
+
+		async def end_role(action) :
+			ran.append(action.target_id)
+
+		with patch.dict(Scheduler._handlers, {"end_role" : end_role, "end_lock" : end_role}) :
+			Registry.erase(ME)
+			Scheduler.run_due(datetime.now(timezone.utc) + timedelta(seconds=5))
+			while not Queue().empty() :
+				await Queue().start()
+		self.assertEqual(ran, [ME])
+		self.assertNotIn("Timed actions", self.erasable(ME))
+		details = [json.loads(d) for d in rows(select(ScheduledActions.details).where(ScheduledActions.kind == "end_lock"))]
+		self.assertCountEqual(details, [{"by" : 0, "role" : 9}, {"by" : OTHER, "role" : 9}])
+
+	async def test_an_owner_is_only_forgotten_where_the_bot_has_left(self) :
+		Registry.erase(ME)
+		self.assertEqual((ServerTransactions().get(HERE).owner_id, ServerTransactions().get(HERE).owner), (ME, "owner_name"))
+		self.assertEqual((ServerTransactions().get(LEFT).owner_id, ServerTransactions().get(LEFT).owner), (None, ""))
+
+	async def test_a_failure_is_tried_again_and_does_not_stop_the_rest(self) :
+		def broken(user_id) :
+			raise SQLAlchemyError("locked")
+
+		await Removal.request(self.bot, self.user)
+		with patch.dict(Registry._sources) :
+			credits = Registry._sources["Solve credits"]
+			Registry.register("Solve credits", credits.export, broken, tables=credits.tables, on_removal="x.")
+			with self.assertLogs(level="ERROR") as logs :
+				self.assertEqual(await Removal.purge_due(DAY_30), 0)
+		self.assertIn("Failed: Solve credits", logs.output[-1])
+		self.assertNotIn("Forum posts", self.erasable(ME))
+		self.assertIsNotNone(Removal.pending(ME))
+		self.assertEqual(await Removal.purge_due(DAY_30), 1)
+		self.assertNotIn("Solve credits", self.erasable(ME))
+
+	async def test_a_failed_write_raises(self) :
+		"""commit() only logs a failure, and then a member would be told that their data is gone."""
+		with self.assertRaises(SQLAlchemyError) :
+			GdprTransactions().apply(Servers.__table__.update().where(Servers.id == HERE).values(name=None))
+
+	async def test_what_isnt_decided_is_left_alone(self) :
+		with patch.dict(Registry._sources) :
+			Registry.register("Cases", lambda user_id : [Record("A warning", HERE)], None, tables=(), on_removal="Stays.")
+			self.assertEqual(Registry.erase(ME), [])
+			self.assertEqual(len(Registry.collect(ME)[-1].records), 1)
+
+	async def test_the_daily_task_runs_it(self) :
+		from tasks.ServerTasks import ServerTasks
+		task = ServerTasks.__new__(ServerTasks)
+		with patch("tasks.ServerTasks.RetentionPolicy") as retention, \
+				patch.object(Removal, "purge_due", AsyncMock(side_effect=RuntimeError)) as purge, \
+				self.assertLogs(level="ERROR") :
+			retention.run_all.side_effect = RuntimeError  # one failing doesn't stop the other, or the task
+			await ServerTasks.enforce_retention.coro(task)
+		purge.assert_awaited_once()
+
+
+class TestAskingAndCancelling(RemovalCase) :
+
+	def interaction(self, user=None) :
+		return SimpleNamespace(user=user or self.user, client=self.bot, guild=None, edit_original_response=AsyncMock(),
+		                       response=SimpleNamespace(defer=AsyncMock(), edit_message=AsyncMock(), send_message=AsyncMock()),
+		                       followup=SimpleNamespace(send=AsyncMock()))
+
+	async def command(self, user=None) :
+		interaction = self.interaction(user)
+		await Gdpr.removal.callback(Gdpr(bot=self.bot), interaction)
+		interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+		sent = interaction.followup.send.call_args
+		self.assertTrue(sent.kwargs["ephemeral"])
+		return sent.args[0], sent.kwargs.get("view")
+
+	async def test_from_question_to_cancelled(self) :
+		text, view = await self.command()
+		self.assertIsInstance(view, RequestRemoval)
+		self.assertIn("**Forum posts** (4)", text)
+		self.assertLess(text.index("Forum posts"), text.index("This stays"))
+		self.assertLess(text.index("This stays"), text.index("The bot's own team"))
+		self.assertLess(len(text), 2000)
+		self.assertIsNone(Removal.pending(ME), "nothing happens before they confirm")
+
+		press = self.interaction()
+		await view.confirm.callback(press)
+		when = Removal.pending(ME)
+		self.assertIn(when, press.edit_original_response.call_args.kwargs["content"])
+		planned = GdprTransactions().pending(ME).purge_at
+		self.assertAlmostEqual((planned - NOW).total_seconds(), 30 * 86400, delta=600)
+
+		text, view = await self.command()
+		self.assertIsInstance(view, CancelRemoval)
+		self.assertIn(when, text)
+		press = self.interaction()
+		await view.cancel.callback(press)
+		self.assertIn("cancelled", press.edit_original_response.call_args.kwargs["content"])
+		self.assertEqual(await Removal.purge_due(DAY_30), 0)
+		self.assertIn("Forum posts", self.erasable(ME))
+		await view.cancel.callback(press)
+		self.assertIn("no removal to cancel", press.edit_original_response.call_args.kwargs["content"])
+
+	async def test_only_the_member_can_press(self) :
+		for view in (RequestRemoval(ME), CancelRemoval(ME)) :
+			stranger = self.interaction(MagicMock(id=OTHER))
+			self.assertFalse(await view.interaction_check(stranger))
+			self.assertTrue(stranger.response.send_message.call_args.kwargs["ephemeral"])
+			self.assertTrue(await view.interaction_check(self.interaction()))
+
+	async def test_keeping_the_data(self) :
+		press = self.interaction()
+		await RequestRemoval(ME).decline.callback(press)
+		self.assertIn("Nothing was changed", press.response.edit_message.call_args.kwargs["content"])
+		self.assertIsNone(Removal.pending(ME))
+
+	async def test_nothing_to_delete(self) :
+		text, view = await self.command(MagicMock(id=777))
+		self.assertIsNone(view)
+		self.assertIn("nothing about you that can be deleted", text)
+		self.assertNotIn("This stays", text)
+
+	async def test_a_long_question_drops_the_details(self) :
+		with patch.dict(Registry._sources) :
+			for number in range(20) :
+				Registry.register(f"Thing {number}", lambda user_id : [Record("x")], lambda user_id : 0, tables=(),
+				                  on_removal="It goes away, " * 8 + "really.")
+			text, _ = await self.command()
+		self.assertLess(len(text), 2000)
+		self.assertIn("Thing 19", text)
+
+	async def test_asking_twice_keeps_the_first_date(self) :
+		first = await Removal.request(self.bot, self.user)
+		with patch.object(Removal, "GRACE_DAYS", 60) :
+			self.assertEqual(await Removal.request(self.bot, self.user), first)
+		self.assertEqual(len(rows(select(GdprRemovals))), 1)
+
+	async def test_a_request_that_is_not_saved_is_not_confirmed(self) :
+		with patch.object(GdprTransactions, "pending", return_value=None) :
+			with self.assertRaises(CommitError) :
+				await Removal.request(self.bot, self.user)
+		self.post.assert_not_called()
+
+	async def test_servers_are_told(self) :
+		await Removal.request(self.bot, self.user)
+		(guild, category, entry), _ = self.post.call_args
+		self.assertEqual((guild, category, entry.member), (self.guild, LogCategory.MODERATION, None))
+		for part in (f"<@{ME}>", "forum posts", "solve credits", Removal.pending(ME)) :
+			self.assertIn(part, entry.text)
+		self.assertNotIn("team", entry.text)
+		await Removal.cancel(self.bot, self.user)
+		self.assertIn("cancelled", self.post.call_args.args[2].text)
+		self.assertEqual(self.post.call_count, 2)
+		self.guild.get_member = lambda i : None
+		await Removal.request(self.bot, self.user)
+		self.assertEqual(self.post.call_count, 2, "a server they left isn't told")
+
+
+if __name__ == "__main__" :
+	unittest.main()

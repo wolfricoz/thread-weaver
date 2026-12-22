@@ -4,8 +4,8 @@ from datetime import datetime
 from typing import List
 
 import pymysql
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
-	create_engine
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
+	create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql import false as sa_false, func
@@ -19,7 +19,19 @@ pymysql.install_as_MySQLdb()
 
 engine = create_engine(
 	f"{env('DB_TYPE', 'mysql')}://{env('DB_USER', 'username')}:{env('DB_PASSWORD', 'password')}@{env('DB_HOST', '127.0.0.1')}:{env('DB_PORT', '3306')}/{env('DB_NAME', 'template')}",
-	poolclass=NullPool)
+	poolclass=NullPool,
+	hide_parameters=True)  # an error is logged and sent to Sentry, and the values can be what members wrote
+
+
+@event.listens_for(engine, "handle_error")
+def _shorten_error(context) -> None :
+	"""Keeps only the first line of the database's own message. The lines after it quote the row or the query, and so
+	what members wrote."""
+	for error in (context.original_exception, context.sqlalchemy_exception) :
+		if error is not None and error.args :
+			error.args = (str(error.args[0]).split("\n")[0], *error.args[1 :])
+
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 if not database_exists(engine.url) :
 	create_database(engine.url)
@@ -115,6 +127,7 @@ class ForumCleanup(Base) :
 		UniqueConstraint("forum_id", "key", name="forum_cleanup_forum_id_key_unique"),
 	)
 
+
 class ForumThreads(Base) :
 	"""One row per forum post the bot tracks: its owner, state and companion message (section 02)."""
 	__tablename__ = "forum_threads"
@@ -204,6 +217,65 @@ class StaffGroups(Base) :
 	__table_args__ = (UniqueConstraint("server_id", "role_id", name="staff_groups_server_id_role_id_unique"),)
 
 
+class ModCaseCounters(Base) :
+	"""The last case number a server used, so numbers are unique and never used twice (section 03)."""
+	__tablename__ = "mod_case_counters"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	last_number: Mapped[int] = mapped_column(BigInteger)
+
+
+class ModCases(Base) :
+	"""A warning, timeout, kick or note about a member (classes/moderation/Cases.py, section 03)."""
+	__tablename__ = "mod_cases"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	# The number staff see: #1, #2 ... per server.
+	number: Mapped[int] = mapped_column(BigInteger)
+	# CaseType and CaseSource (data/enums/Cases.py).
+	type: Mapped[str] = mapped_column(String(20))
+	source: Mapped[str] = mapped_column(String(20))
+	member_id: Mapped[int] = mapped_column(BigInteger)
+	# None for an automatic case.
+	moderator_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# Links, names of files in the moderation log, or a ticket number; one per line.
+	evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# Seconds, for a timeout.
+	duration: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (UniqueConstraint("server_id", "number", name="mod_cases_server_id_number_unique"),
+	                  Index("ix_mod_cases_member_id_server_id", "member_id", "server_id"))
+
+	@property
+	def automatic(self) -> bool :
+		return self.moderator_id is None
+
+
+class ModCaseEdits(Base) :
+	"""A reason a case had before someone changed it (section 03)."""
+	__tablename__ = "mod_case_edits"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	case_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("mod_cases.id", ondelete="CASCADE"), index=True)
+	editor_id: Mapped[int] = mapped_column(BigInteger)
+	old_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	edited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EscalationSteps(Base) :
+	"""What happens to a member at a number of points (classes/moderation/Escalation.py, section 03)."""
+	__tablename__ = "escalation_steps"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	points: Mapped[int] = mapped_column(BigInteger)
+	# timeout or kick (CaseType), and the timeout's length in seconds.
+	action: Mapped[str] = mapped_column(String(20))
+	duration: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+	__table_args__ = (UniqueConstraint("server_id", "points", name="escalation_steps_server_id_points_unique"),)
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"
@@ -258,6 +330,19 @@ class PermissionTemplates(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class AfkStatus(Base) :
+	"""A member who is away (classes/utility/Afk.py). Deleted when they're back or leave the server."""
+	__tablename__ = "afk_status"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True)
+	user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	message: Mapped[str] = mapped_column(String(200), default="")
+	since: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	# JSON: [channel id, message id] of the messages that mentioned them, at most 20.
+	missed: Mapped[str] = mapped_column(Text, default="[]")
+	# Whether the bot put [AFK] in front of their nickname, or was about to.
+	nickname_changed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
@@ -266,6 +351,18 @@ class Staff(Base) :
 
 	def __int__(self) :
 		return self.id
+
+
+class GdprRemovals(Base) :
+	"""A member's request to have their data erased (/gdpr removal, section 04)."""
+	__tablename__ = "gdpr_removals"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	# The day the member was promised; the daily task erases on or shortly after it.
+	purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+	cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class database :

@@ -1,0 +1,238 @@
+"""Tests for /gdpr data and the registry behind it (classes/gdpr/Registry.py, Sources.py, Export.py, item 04-7).
+
+TestEveryTableIsRegistered fails when a table with a member ID in it isn't registered: add it to
+classes/gdpr/Sources.py. The rest checks that members get everything about themselves and nothing about others.
+"""
+import json
+import unittest
+import zlib
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import discord
+from sqlalchemy import BigInteger, Integer
+
+from database.database import create_bot_database, drop_bot_database
+
+create_bot_database()
+
+from classes.gdpr import Registry, Removal  # noqa: E402
+from classes.gdpr.Export import build_file, build_summary  # noqa: E402
+from classes.gdpr.Registry import Record  # noqa: E402
+from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
+from classes.kernel.ConfigData import ConfigData  # noqa: E402
+from database.database import AfkStatus, Base, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
+	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, \
+	ScheduledActions, Staff  # noqa: E402
+from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
+from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
+from modules.Gdpr import Gdpr  # noqa: E402
+from resources.configs.ConfigMapping import ConfigMapping, channel_lists, log_ignore_lists  # noqa: E402
+
+HERE, LEFT = 1701, 1702
+# OTHER contains ME, so a sloppy text search finds the wrong member.
+ME, OTHER = 555000111222333444, 5550001112223334440
+NOW = datetime.now(timezone.utc)
+
+# Columns that look like they hold a member's ID, but never do.
+NOT_A_MEMBER = {
+	"server_id" : "a server", "guild" : "a server",
+	"forum_id" : "a channel", "thread_id" : "a thread", "alert_channel" : "a channel",
+	"role_id" : "a role", "alert_role" : "a role",
+	"solved_tag_id" : "a forum tag", "stale_tag_id" : "a forum tag",
+	"companion_message_id" : "the bot's own message",
+	"snapshot_id" : "a row in channel_snapshots",
+	"member_count" : "a number of members",
+}
+# Tables that hold a member's ID but aren't registered, with the reason. Prefer registering without an erase function.
+NOT_REGISTERED: dict[str, str] = {}
+
+MEMBER_WORDS = ("uid", "user", "member", "owner", "author", "helper", "moderator", "staff", "actor", "target", "guild")
+
+
+def looks_like_an_id(column) -> bool :
+	"""A whole number whose name ends in _id or _by, or says it's a person."""
+	name = column.name.lower()
+	return isinstance(column.type, (BigInteger, Integer)) and not (column.primary_key and name == "id") and (
+			name.endswith(("_id", "_by")) or any(word in name for word in MEMBER_WORDS))
+
+
+def add(*rows) -> None :
+	with GdprTransactions().createsession() as session, session.begin() :
+		session.add_all(rows)
+
+
+def fill(member: int, other: int, offset: int = 0) -> None :
+	"""One of everything about `member`, in HERE; `other` is the other person involved."""
+	thread = 17010 + offset
+	snapshot = json.dumps({"channels" : [{"id" : 1, "name" : "a", "overrides" : [
+		{"id" : str(member), "type" : 1, "allow" : "1", "deny" : "0"}]}]})
+	add(ForumThreads(thread_id=thread, server_id=HERE, forum_id=17, owner_id=member, solved_at=NOW, solved_by=other,
+	                 closed_at=NOW),
+	    ForumThreads(thread_id=thread + 1, server_id=HERE, forum_id=17, owner_id=other, solved_at=NOW, solved_by=member),
+	    ForumSolveCredits(server_id=HERE, thread_id=thread, helper_id=member, credited_by=other),
+	    KeepAlive(target_id=thread, server_id=HERE, added_by=member),
+	    ScheduledActions(server_id=HERE, kind="end_role", target_id=member, run_at=NOW + timedelta(days=50)),
+	    ScheduledActions(server_id=HERE, kind="end_lock", target_id=thread, run_at=NOW + timedelta(days=50),
+	                     details=json.dumps({"by" : member, "role" : 9})),
+	    PermissionChanges(server_id=HERE, run_by=member, kind="set", summary=f"Opened #a for <@{other}>"),
+	    ChannelSnapshots(server_id=HERE, reason="daily", data=zlib.compress(snapshot.encode())),
+	    AfkStatus(server_id=HERE, user_id=member, message="lunch", missed="[[1, 2]]"),
+	    PermissionTemplates(server_id=HERE, name=f"t{offset}", overwrites="[]", created_by=member),
+	    Staff(uid=member, role="dev"))
+	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
+	                reason="spam")
+	note = ModCases(server_id=HERE, number=offset + 2, type="note", source="staff", member_id=member, moderator_id=other,
+	                reason="between staff")
+	add(case, note)
+	add(ModCaseEdits(case_id=case.id, editor_id=other, old_reason="old"))
+
+
+class GdprCase(unittest.IsolatedAsyncioTestCase) :
+
+	def setUp(self) :
+		create_bot_database()
+		ServerTransactions().add(HERE, "owner_name", "Bookclub", 5, "", True, owner_id=ME)
+		ServerTransactions().add(LEFT, "owner_name", "Old place", 5, "", False, owner_id=ME)
+		fill(ME, OTHER)
+		ConfigData().add_key(HERE, ConfigMapping.LOG_IGNORED_USERS, f"{ME},{OTHER}")
+
+	def tearDown(self) :
+		ConfigData().data.pop(str(HERE), None)
+		drop_bot_database()
+
+	def records(self, user_id: int) -> dict[str, list[Record]] :
+		sections = Registry.collect(user_id)
+		self.assertFalse([section.source.title for section in sections if section.failed])
+		return {section.source.title : section.records for section in sections}
+
+
+class TestEveryTableIsRegistered(unittest.TestCase) :
+
+	def test_every_table_with_a_member_id(self) :
+		registered = {table for source in Registry.sources() for table in source.tables}
+		for table in Base.metadata.sorted_tables :
+			columns = [c.name for c in table.columns if looks_like_an_id(c) and c.name not in NOT_A_MEMBER]
+			with self.subTest(table=table.name) :
+				self.assertTrue(
+					not columns or table.name in registered or table.name in NOT_REGISTERED,
+					f"{table.name} seems to hold member IDs in {columns}. Register it in classes/gdpr/Sources.py, or, if "
+					f"a column holds something else, add it to NOT_A_MEMBER here with what it is.")
+
+	def test_the_check_would_catch_a_new_table(self) :
+		for name in ("member_id", "moderator_id", "run_by", "user", "target_id") :
+			column = SimpleNamespace(name=name, type=BigInteger(), primary_key=False)
+			self.assertTrue(looks_like_an_id(column) and name not in NOT_A_MEMBER, name)
+
+	def test_registered_tables_exist_and_say_what_happens(self) :
+		for source in Registry.sources() :
+			self.assertTrue(source.on_removal.endswith("."), source.title)
+			self.assertLessEqual(set(source.tables), set(Base.metadata.tables), source.title)
+
+	def test_every_id_list_setting_is_known(self) :
+		others = {ConfigMapping.IGNORED_CHANNELS, ConfigMapping.LOG_IGNORED_CHANNELS, ConfigMapping.LOG_IGNORED_ROLES,
+		          ConfigMapping.LOG_IGNORED_BOTS}
+		self.assertEqual(set(channel_lists + log_ignore_lists), others | set(MEMBER_LISTS),
+		                 "does the new list hold member IDs? Then add it to MEMBER_LISTS in classes/gdpr/Sources.py")
+
+
+class TestExport(GdprCase) :
+
+	def test_everything_about_the_member(self) :
+		found = self.records(ME)
+		self.assertEqual({title for title, records in found.items() if records}, set(found) - {"Your removal requests"})
+		self.assertEqual([len(found[title]) for title in ("Forum posts", "Timed actions", "Servers you own")], [2, 2, 2])
+		self.assertEqual([record.kept for record in found["Servers you own"]], [True, False])
+
+	def test_cases(self) :
+		about, note = self.records(ME)["Moderation cases"]
+		self.assertIn("about you: spam", about.text)
+		self.assertNotIn("between staff", note.text)
+		self.assertEqual([record.text.split(": ")[-1].split(",")[0] for record in self.records(OTHER)["Moderation cases"]],
+		                 ["you opened it", "you opened it", "you changed its reason"])
+
+	def test_only_their_own_data(self) :
+		"""OTHER is in the same rows, and their ID contains ME's."""
+		mine = build_file(ME, Registry.collect(ME))
+		self.assertNotIn(str(OTHER), mine.replace(f"for <@{OTHER}>", ""), "only the summary ME wrote names OTHER")
+		found = {title : records for title, records in self.records(OTHER).items() if records}
+		self.assertEqual(set(found), {"Forum posts", "Solve credits", "Permission changes", "Moderation cases",
+		                              "Server settings that name you"})
+		self.assertEqual(found["Permission changes"][0].text.split(", ", 1)[1], "run by staff: a change that names you")
+		self.assertFalse(any(self.records(777).values()))
+		self.assertFalse(any(self.records(int(str(ME)[:-1])).values()), "part of an ID is not the ID")
+
+	def test_the_file_names_servers_and_says_what_a_removal_does(self) :
+		text = build_file(ME, Registry.collect(ME))
+		self.assertIn(f"[server: Bookclub ({HERE})]", text)
+		for source in Registry.sources() :
+			self.assertIn(f"== {source.title} ==", text)
+		self.assertIn("If you ask for removal: Your credits for helping are deleted.", text)
+
+	def test_what_cannot_be_read_is_not_left_out(self) :
+		def broken(user_id) :
+			raise RuntimeError("no database")
+
+		with patch.dict(Registry._sources), self.assertLogs(level="ERROR") :
+			Registry.register("Broken", broken, None, tables=(), on_removal="Stays.")
+			sections = Registry.collect(ME)
+		self.assertIn("could not be read", build_file(ME, sections))
+		self.assertIn("Broken: could not be read", build_summary(ME, sections))
+		self.assertLess(len(build_summary(ME, sections)), 2000)
+
+
+class TestCommand(GdprCase) :
+
+	def interaction(self, user_id=ME) :
+		user = SimpleNamespace(id=user_id, send=AsyncMock())
+		return SimpleNamespace(user=user, guild=None, response=SimpleNamespace(defer=AsyncMock()),
+		                       followup=SimpleNamespace(send=AsyncMock()))
+
+	async def data(self, interaction) :
+		await Gdpr.data.callback(Gdpr(bot=None), interaction)
+
+	async def test_it_goes_to_the_member_by_direct_message(self) :
+		interaction = self.interaction()
+		await self.data(interaction)
+		summary = interaction.user.send.call_args.args[0]
+		self.assertIn("Forum posts: 2", summary)
+		self.assertIn("/gdpr removal", summary)
+		text = interaction.user.send.call_args.kwargs["file"].fp.read().decode()
+		self.assertIn(f"Discord user ID: {ME}", text)
+		interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+		self.assertNotIn("Forum posts", interaction.followup.send.call_args.args[0])
+
+	async def test_closed_direct_messages(self) :
+		interaction = self.interaction()
+		interaction.user.send.side_effect = discord.Forbidden(SimpleNamespace(status=403, reason=""), "closed")
+		await self.data(interaction)
+		sent = interaction.followup.send.call_args
+		self.assertTrue(sent.kwargs["ephemeral"])
+		self.assertIn(f"Discord user ID: {ME}", sent.kwargs["file"].fp.read().decode())
+
+	async def test_nothing_stored(self) :
+		interaction = self.interaction(777)
+		await self.data(interaction)
+		self.assertIn("stores nothing about you", interaction.user.send.call_args.args[0])
+
+	async def test_a_pending_removal_is_mentioned(self) :
+		GdprTransactions().add(ME, NOW + timedelta(days=30))
+		interaction = self.interaction()
+		await self.data(interaction)
+		self.assertIn(Removal.pending(ME), interaction.user.send.call_args.args[0])
+
+	async def test_one_copy_at_a_time(self) :
+		cog, interaction = Gdpr(bot=None), self.interaction()
+		cog._busy.add(ME)
+		await Gdpr.data.callback(cog, interaction)
+		interaction.user.send.assert_not_called()
+		self.assertIn("already", interaction.followup.send.call_args.args[0])
+
+	def test_no_command_takes_a_member(self) :
+		for command in Gdpr.__cog_app_commands__ :
+			self.assertEqual(command.parameters, [], command.name)
+
+
+if __name__ == "__main__" :
+	unittest.main()

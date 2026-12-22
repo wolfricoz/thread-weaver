@@ -29,9 +29,7 @@ import sentry_sdk
 from discord import Interaction, app_commands
 from discord.app_commands import AppCommandError, CheckFailure, command
 from discord.ext import commands
-from discord_py_utilities.exceptions import NoPermissionException
-from discord_py_utilities.messages import send_message, send_response
-from discord_py_utilities.permissions import check_missing_channel_permissions, find_first_accessible_text_channel
+from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.sentry_privacy import redact_arguments
 from classes.support.Transformers import ChannelAccessError
@@ -236,27 +234,16 @@ class Logging(commands.Cog) :
 		tree = self.bot.tree
 		tree.on_error = self._old_tree_error
 
-	async def on_fail_message(self, interaction: Interaction, message: str, owner=False, first_channel=True) :
-		"""Helper to send a failure message to either the first accessible channel,
-		the guild owner, or as an ephemeral response.
-
-		error_mode='ignore' is used in send_message/send_response helpers to avoid
-		raise-on-failure behavior when permissions are lacking.
-		"""
+	async def on_fail_message(self, interaction: Interaction, message: str) :
+		"""Tells whoever ran the command that it failed. Only they see it, as in Banwatch: the message can name what they
+		typed or who they can't act on. If they can't be reached, that is logged and nothing is posted anywhere else."""
 		try :
-			if first_channel :
-				channel = find_first_accessible_text_channel(interaction.guild)
-				await send_message(channel, message, error_mode='ignore')
-				return
-			if owner :
-				await send_message(interaction.guild.owner, message, error_mode='ignore')
-				return
-			await send_response(interaction, message, ephemeral=True, error_mode='ignore')
-		except (discord.Forbidden, NoPermissionException):
-			# Missing permission to message; log and continue.
-			logging.warning(f"No message permission for {interaction.guild.name} {interaction.guild.id}")
-		except Exception as e:
-			logging.error(e)
+			if interaction.response.is_done() :
+				await interaction.followup.send(message, ephemeral=True)
+			else :
+				await interaction.response.send_message(message, ephemeral=True)
+		except discord.DiscordException as e :
+			logging.warning(f"Could not tell {interaction.user.id} that their command failed: {type(e).__name__}")
 
 	async def explain_channel_transformer_error(self, error: app_commands.TransformerError) -> str :
 		"""Work out *why* a channel/thread option could not be resolved, and say so.
@@ -323,8 +310,7 @@ class Logging(commands.Cog) :
 
 		if isinstance(original, discord.Forbidden) :
 			return await self.on_fail_message(interaction,
-			                                  f"The bot does not have sufficient permission to run this command. Please check: \n* if the bot has permission to post in the channel \n* if the bot is above the role its trying to assign\n* If trying to ban, ensure the bot has the ban permission",
-			                                  owner=True)
+			                                  f"The bot does not have sufficient permission to run this command. Please check: \n* if the bot has permission to post in the channel \n* if the bot is above the role its trying to assign\n* If trying to ban, ensure the bot has the ban permission")
 
 		# Raised by our own channel transformers, which already worked out what to tell the user.
 		if isinstance(error, ChannelAccessError) :
@@ -352,7 +338,8 @@ class Logging(commands.Cog) :
 		                         arguments=formatted_data)
 		logger.warning(f"\n{guild_label} {command_name} with arguments {formatted_data}: {tb}")
 
-		notice = f"Command failed: {error} \nreport this to Rico"
+		# Not the error itself: it can quote other members' data, and it doesn't help whoever ran the command.
+		notice = "Something went wrong, so this command didn't finish. Please report this to Rico."
 		if event_id :
 			notice += f"\n(ref: `{event_id}`)"
 		await self.on_fail_message(interaction, notice)
