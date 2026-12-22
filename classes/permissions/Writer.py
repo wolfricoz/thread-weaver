@@ -60,6 +60,8 @@ Progress = Callable[[str], Awaitable]
 _locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()
 # Ids of the changes being made right now. In memory: after a restart nothing is running.
 _running: set[int] = set()
+# The changes themselves, for queue_emptied().
+_jobs: "set[Job]" = set()
 
 
 @dataclass(frozen=True)
@@ -160,6 +162,16 @@ def changes_to_match(channel: discord.abc.GuildChannel, wanted: ChannelOverrides
 def is_running(change_id: int) -> bool :
 	"""True while a recorded change is still being made. Undo waits for it."""
 	return change_id in _running
+
+
+def queue_emptied() -> int :
+	"""Ends the changes whose next turn was just thrown out of the queue (/restart_queue): it will never come, so they
+	would be "still being made" until a restart. What they did so far stands, is recorded and can be undone.
+	Returns how many there were."""
+	stopped = [job for job in _jobs if job.waiting]
+	for job in stopped :
+		job.stop("the queue was emptied before its turn")
+	return len(stopped)
 
 
 def is_own_change(entry: discord.AuditLogEntry) -> bool :
@@ -355,6 +367,9 @@ class Job :
 		self._workers = 0
 		self._told = 0
 		self._done = asyncio.Event()
+		# Its next turn is in the queue. Not for urgent changes: the fastlane is never emptied.
+		self.waiting = False
+		_jobs.add(self)
 
 	async def wait(self) -> Outcome :
 		"""Waits until every channel is done. Never call it from a queued task."""
@@ -375,10 +390,22 @@ class Job :
 		if self.urgent :
 			Queue().fastlane(self._turn())
 		else :
+			self.waiting = True
 			Queue().add(self._turn(), 1 if self.big else 2)
+
+	def stop(self, reason: str) -> None :
+		"""Gives up on the channels that aren't done yet."""
+		self.waiting = False
+		left = [*self._todo, *(channel_id for ids in self._rounds for channel_id in ids)]
+		self._todo.clear()
+		self._rounds.clear()
+		self._workers = 0
+		self.outcome.failed += [(next(iter(self.plan[channel_id].values())).channel, reason) for channel_id in left]
+		self._finish()
 
 	async def _turn(self) -> None :
 		"""One queued task: some channels, then the next turn. Goes on after any failure, a timeout included."""
+		self.waiting = False
 		try :
 			for _ in range(URGENT_TURN if self.urgent else 1) :
 				if not self._todo :
@@ -465,6 +492,7 @@ class Job :
 			logging.error(f"Couldn't record the end of permission change {self.outcome.change_id}: {e}", exc_info=True)
 		finally :
 			_running.discard(self.outcome.change_id)
+			_jobs.discard(self)
 			self._done.set()
 			if self.progress is not None :
 				Queue().add(self._send_progress(self.outcome.text), 2)
