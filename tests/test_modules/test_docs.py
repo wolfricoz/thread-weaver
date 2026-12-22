@@ -20,7 +20,17 @@ from database.database import create_bot_database, drop_bot_database
 create_bot_database()
 
 from project.data import CACHE  # noqa: E402
-from resources.configs.ConfigMapping import channel_lists, channels, docs, log_channels, log_ignore_lists, roles, toggles  # noqa: E402
+from resources.configs.ConfigMapping import (  # noqa: E402
+	case_settings,
+	channel_lists,
+	channels,
+	docs,
+	log_channels,
+	log_ignore_lists,
+	roles,
+	server_settings,
+	toggles,
+)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -74,7 +84,7 @@ class TestDocs(unittest.TestCase) :
 
 	def test_every_setting_is_documented(self) :
 		page = read("docs", "config.md")
-		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists :
+		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists + server_settings + case_settings :
 			self.assertIn(f"### {key}\n", page)
 			self.assertIn(key, docs)
 

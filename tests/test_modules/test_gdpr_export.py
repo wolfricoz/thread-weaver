@@ -22,7 +22,8 @@ from classes.gdpr.Export import build_file, build_summary  # noqa: E402
 from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
-from database.database import Base, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, PermissionChanges, \
+from database.database import AfkStatus, Base, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
+	ModCaseEdits, ModCases, PermissionChanges, \
 	ScheduledActions, Staff  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
@@ -77,7 +78,14 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	                     details=json.dumps({"by" : member, "role" : 9})),
 	    PermissionChanges(server_id=HERE, run_by=member, kind="set", summary=f"Opened #a for <@{other}>"),
 	    ChannelSnapshots(server_id=HERE, reason="daily", data=zlib.compress(snapshot.encode())),
+	    AfkStatus(server_id=HERE, user_id=member, message="lunch", missed="[[1, 2]]"),
 	    Staff(uid=member, role="dev"))
+	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
+	                reason="spam")
+	note = ModCases(server_id=HERE, number=offset + 2, type="note", source="staff", member_id=member, moderator_id=other,
+	                reason="between staff")
+	add(case, note)
+	add(ModCaseEdits(case_id=case.id, editor_id=other, old_reason="old"))
 
 
 class GdprCase(unittest.IsolatedAsyncioTestCase) :
@@ -136,12 +144,20 @@ class TestExport(GdprCase) :
 		self.assertEqual([len(found[title]) for title in ("Forum posts", "Timed actions", "Servers you own")], [2, 2, 2])
 		self.assertEqual([record.kept for record in found["Servers you own"]], [True, False])
 
+	def test_cases(self) :
+		about, note = self.records(ME)["Moderation cases"]
+		self.assertIn("about you: spam", about.text)
+		self.assertNotIn("between staff", note.text)
+		self.assertEqual([record.text.split(": ")[-1].split(",")[0] for record in self.records(OTHER)["Moderation cases"]],
+		                 ["you opened it", "you opened it", "you changed its reason"])
+
 	def test_only_their_own_data(self) :
 		"""OTHER is in the same rows, and their ID contains ME's."""
 		mine = build_file(ME, Registry.collect(ME))
 		self.assertNotIn(str(OTHER), mine.replace(f"for <@{OTHER}>", ""), "only the summary ME wrote names OTHER")
 		found = {title : records for title, records in self.records(OTHER).items() if records}
-		self.assertEqual(set(found), {"Forum posts", "Solve credits", "Permission changes", "Server settings that name you"})
+		self.assertEqual(set(found), {"Forum posts", "Solve credits", "Permission changes", "Moderation cases",
+		                              "Server settings that name you"})
 		self.assertEqual(found["Permission changes"][0].text.split(", ", 1)[1], "run by staff: a change that names you")
 		self.assertFalse(any(self.records(777).values()))
 		self.assertFalse(any(self.records(int(str(ME)[:-1])).values()), "part of an ID is not the ID")

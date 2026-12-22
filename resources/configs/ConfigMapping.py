@@ -41,6 +41,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_FORUMS = "MODULE_FORUMS"
 	MODULE_MODERATION = "MODULE_MODERATION"
 	MODULE_LOGGING = "MODULE_LOGGING"
+	MODULE_UTILITY = "MODULE_UTILITY"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -54,6 +55,26 @@ class ConfigMapping(StrEnum) :
 	LOG_IGNORED_ROLES = "LOG_IGNORED_ROLES"
 	LOG_IGNORED_USERS = "LOG_IGNORED_USERS"
 	LOG_IGNORED_BOTS = "LOG_IGNORED_BOTS"
+
+	# === Cases (section 03; written by /case) ===
+	CASE_REASON_REQUIRED = "CASE_REASON_REQUIRED"
+	CASE_DM_WARN = "CASE_DM_WARN"
+	CASE_DM_TIMEOUT = "CASE_DM_TIMEOUT"
+	CASE_DM_KICK = "CASE_DM_KICK"
+	CASE_DM_WARN_TEXT = "CASE_DM_WARN_TEXT"
+	CASE_DM_TIMEOUT_TEXT = "CASE_DM_TIMEOUT_TEXT"
+	CASE_DM_KICK_TEXT = "CASE_DM_KICK_TEXT"
+
+	# === Infraction points (section 03; written by /escalation) ===
+	POINTS_WARN = "POINTS_WARN"
+	POINTS_TIMEOUT = "POINTS_TIMEOUT"
+	POINTS_KICK = "POINTS_KICK"
+
+	# === Server time zone (section 13; read and written through classes/kernel/ServerTime.py) ===
+	TIMEZONE = "TIMEZONE"
+
+	# === AFK (section 13) ===
+	AFK_NICKNAME = "AFK_NICKNAME"
 
 
 channels = [
@@ -69,7 +90,8 @@ toggles = [
 	ConfigMapping.CLEANUP_ENABLED,
 	ConfigMapping.RESTORE_ARCHIVED,
 	ConfigMapping.LOG_CHANGES,
-	ConfigMapping.PING_ON_THREAD
+	ConfigMapping.PING_ON_THREAD,
+	ConfigMapping.AFK_NICKNAME,
 ]
 
 roles = [
@@ -96,6 +118,25 @@ log_ignore_lists = [
 	ConfigMapping.LOG_IGNORED_ROLES,
 	ConfigMapping.LOG_IGNORED_USERS,
 	ConfigMapping.LOG_IGNORED_BOTS
+]
+
+# Set with /case and /escalation, not /config.
+case_settings = [
+	ConfigMapping.CASE_REASON_REQUIRED,
+	ConfigMapping.CASE_DM_WARN,
+	ConfigMapping.CASE_DM_TIMEOUT,
+	ConfigMapping.CASE_DM_KICK,
+	ConfigMapping.CASE_DM_WARN_TEXT,
+	ConfigMapping.CASE_DM_TIMEOUT_TEXT,
+	ConfigMapping.CASE_DM_KICK_TEXT,
+	ConfigMapping.POINTS_WARN,
+	ConfigMapping.POINTS_TIMEOUT,
+	ConfigMapping.POINTS_KICK
+]
+
+# One value for the whole server, each with its own /config command.
+server_settings = [
+	ConfigMapping.TIMEZONE,
 ]
 
 docs = {
@@ -135,6 +176,26 @@ docs = {
 	ConfigMapping.LOG_IGNORED_CHANNELS: "Channels, forums and categories that are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_ROLES: "Members with one of these roles are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_USERS: "Members who are left out of the logs. Manage it with `/logging ignore`.",
-	ConfigMapping.LOG_IGNORED_BOTS: "Bots that are left out of the logs. Manage it with `/logging ignore`."
+	ConfigMapping.LOG_IGNORED_BOTS: "Bots that are left out of the logs. Manage it with `/logging ignore`.",
+
+	# === Cases ===
+	ConfigMapping.CASE_REASON_REQUIRED: "Toggle: staff must give a reason with every warning, timeout and kick. Off by default. Set it with `/case require_reason`.",
+	ConfigMapping.CASE_DM_WARN: "Toggle: members get a DM when they are warned. On by default. Set it with `/case message`.",
+	ConfigMapping.CASE_DM_TIMEOUT: "Toggle: members get a DM when they are timed out. On by default. Set it with `/case message`.",
+	ConfigMapping.CASE_DM_KICK: "Toggle: members get a DM when they are kicked. On by default. Set it with `/case message`.",
+	ConfigMapping.CASE_DM_WARN_TEXT: "The text of the DM for a warning. Change it with `/case message`.",
+	ConfigMapping.CASE_DM_TIMEOUT_TEXT: "The text of the DM for a timeout. Change it with `/case message`.",
+	ConfigMapping.CASE_DM_KICK_TEXT: "The text of the DM for a kick. Change it with `/case message`.",
+
+	# === Infraction points ===
+	ConfigMapping.POINTS_WARN: "How many points a warning is worth: 0 to 100, 1 by default. Points count for 30 days. Set it with `/escalation points`.",
+	ConfigMapping.POINTS_TIMEOUT: "How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escalation points`.",
+	ConfigMapping.POINTS_KICK: "How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.",
+
+	# === Server time zone ===
+	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
+
+	# === AFK ===
+	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
 
 }

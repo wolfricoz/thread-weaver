@@ -28,6 +28,11 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Staff groups.** With `/staff group`, the server owner decides which roles are staff, what they may do with the bot
   and in which channels. Without staff groups nothing changes: Discord permissions such as Manage Messages decide. This
   is part of the new **Moderation** module; switch it on with `/modules switch`.
+- **Cases.** `/warn`, `/timeout`, `/kick` and `/note` save a numbered case per server, post it to the moderation log and
+  tell the member by DM (not for notes). `/history` shows someone's cases and `/case` looks up, edits and deletes them.
+  `/case message` changes the DMs, and `/case require_reason` makes a reason mandatory. Part of the Moderation module.
+- **Points and escalation.** Every warning, timeout and kick gives a member points for 30 days. With `/escalation` you
+  choose what they're worth, and at how many points someone is timed out or kicked automatically.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
@@ -39,6 +44,12 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   30 days, unless you cancel.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
+- **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
+  part of the new **Utility** module; switch it on with `/modules switch`.
+- **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
+  Staff can show `[AFK]` in nicknames with `/config toggles`. Also part of the Utility module.
+- **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
+  handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
 
 **New for premium servers**

@@ -11,8 +11,10 @@ from sqlalchemy import delete, func, or_, select, update
 
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
-from database.database import ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
-	PermissionChanges, ScheduledActions, Servers, Staff
+from classes.utility import Afk
+from data.enums.Cases import CaseType
+from database.database import AfkStatus, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
+	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, ScheduledActions, Servers, Staff
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -148,6 +150,54 @@ register("Server settings that name you", lambda user_id : [
 	Record(f"You are on the list of {MEMBER_LISTS[ConfigMapping(row.key.upper())]}", row.guild)
 	for row in _lists(user_id)], _erase_lists, tables=("config",),
          on_removal="You are taken off these lists. A server that left you out of its logs then logs you like anyone else.")
+
+
+# == Cases (03) ==
+# Whether a removal should also erase cases, and what a member may read of a staff note, is still to be decided in the
+# GDPR review. Until then they stay, and a note's text isn't shown.
+
+def _cases(user_id: int) -> list[Record] :
+	records = []
+	for case in GdprTransactions().rows(select(ModCases).where(
+			or_(ModCases.member_id == user_id, ModCases.moderator_id == user_id)).order_by(ModCases.id)) :
+		name = f"Case {case.number}, {case.type}, {day(case.created_at)}"
+		if case.member_id == user_id :
+			text = "ask the server's staff what it says" if case.type == CaseType.NOTE else case.reason or "no reason given"
+			records.append(Record(f"{name}, about you: {text}", case.server_id))
+		if case.moderator_id == user_id :
+			records.append(Record(f"{name}: you opened it", case.server_id))
+	with DatabaseTransactions().createsession() as session :
+		for edited_at, number, server_id in session.execute(
+				select(ModCaseEdits.edited_at, ModCases.number, ModCases.server_id)
+				.join(ModCases, ModCases.id == ModCaseEdits.case_id)
+				.where(ModCaseEdits.editor_id == user_id).order_by(ModCaseEdits.id)) :
+			records.append(Record(f"Case {number}: you changed its reason, {day(edited_at)}", server_id))
+	return records
+
+
+register("Moderation cases", _cases, None, tables=("mod_cases", "mod_case_edits"),
+         on_removal="They stay, so that the server keeps its record of warnings and punishments. "
+                    "Ask the server's staff about them.")
+
+
+# == AFK (13) ==
+
+def _away(user_id: int) -> list[AfkStatus] :
+	return GdprTransactions().rows(select(AfkStatus).where(AfkStatus.user_id == user_id))
+
+
+def _erase_away(user_id: int) -> int :
+	servers = [row.server_id for row in _away(user_id)]
+	count = GdprTransactions().apply(delete(AfkStatus).where(AfkStatus.user_id == user_id))
+	for server_id in servers :
+		Afk.forget(server_id, user_id)  # it's in memory too
+	return count
+
+
+register("AFK status", lambda user_id : [
+	Record(f"Away since {day(row.since)}: {row.message or 'no message'}. {len(json.loads(row.missed))} missed mention(s)",
+	       row.server_id) for row in _away(user_id)], _erase_away, tables=("afk_status",),
+         on_removal="You're no longer AFK then.")
 
 
 # == Permission changes and channel snapshots (14, 11) ==
