@@ -157,6 +157,20 @@ class LogRouter :
 			logging.error(f"Could not log a {category} entry in {getattr(guild, 'id', '?')}: {e}", exc_info=True)
 			return False
 
+	@classmethod
+	def wants(cls, guild: discord.Guild | None, category: LogCategory, *, channel=None, member=None) -> bool :
+		"""Whether the server would log an entry like this. For callers that have work to do before they can build
+		it, or that show several people's things in one entry. Never raises."""
+		try :
+			if guild is None :
+				return False
+			channel_id = cls._route(guild.id, category, False)
+			return channel_id is not None and not cls._is_blocked(channel_id) \
+				and not cls._is_ignored(guild.id, LogEntry("", channel=channel, member=member))
+		except Exception as e :
+			logging.error(f"Could not check the {category} log of {getattr(guild, 'id', '?')}: {type(e).__name__}")
+			return False
+
 	@staticmethod
 	def channel_id(guild_id: int, key: str) -> int | None :
 		"""The channel ID stored under a log key, or None."""
@@ -251,8 +265,9 @@ class LogRouter :
 			if message is not None and not await cls._deliver(outbox, *message) :
 				outbox.clear()
 		except Exception as e :
+			# Not the error's own text: it could quote the entry, and this is the bot's log file.
 			logging.warning(f"A log message for channel {outbox.channel_id} in {outbox.guild.id} was lost: "
-			                f"{type(e).__name__}: {e}")
+			                f"{type(e).__name__} {getattr(e, 'status', '')} {getattr(e, 'code', '')}".rstrip())
 		finally :
 			outbox.sending = False
 			outbox.task = None

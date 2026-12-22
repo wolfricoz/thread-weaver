@@ -2,7 +2,7 @@
 layout: default
 title: RolePanels
 parent: Commands
-nav_order: 12
+nav_order: 17
 ---
 
 <h1>RolePanels</h1>

@@ -6,9 +6,10 @@ from discord.ext.commands import Bot, Cog
 from discord_py_utilities.invites import check_guild_invites
 
 from classes.dashboard.Servers import Servers
+from classes.gdpr import Removal
 from classes.kernel.AccessControl import AccessControl
 from classes.support.PermissionNotice import PermissionNotice
-from classes.support import RetentionPolicy
+from classes.support import RetentionPolicy, ServerPresence
 from database.transactions.ServerTransactions import ServerTransactions
 
 
@@ -50,6 +51,7 @@ class ServerTasks(Cog) :
 					logging.info(f"Adding {guild.name} to the database...")
 					ServerTransactions().add(guild.id, guild.owner.name , guild.name, guild.member_count, "", active=True)
 					continue
+				ServerPresence.restore(guild.id)
 				ServerTransactions().update(
 					guild.id,
 					guild.owner.name,
@@ -68,6 +70,9 @@ class ServerTasks(Cog) :
 		# sync all the active servers with the dashboard
 		guilds = ServerTransactions().get_all(id_only=False)
 		await Servers().update_servers(guilds)
+		# After the dashboard heard that they're inactive: marked servers are left out of that list.
+		if left := ServerPresence.mark_left(self.bot) :
+			logging.info(f"Marked {left} servers I'm no longer in; their data is deleted in 30 days.")
 		AccessControl().reload()
 		logging.info(f"Updated {count} servers!")
 
@@ -86,6 +91,11 @@ class ServerTasks(Cog) :
 			RetentionPolicy.run_all()
 		except Exception as e :
 			logging.error(f"Failed to enforce data retention policy: {e}", exc_info=True)
+		# Members who asked for erasure (/gdpr removal) and whose 30 days are over.
+		try :
+			await Removal.purge_due()
+		except Exception as e :
+			logging.error(f"Failed to carry out data removals: {e}", exc_info=True)
 
 
 	@update_servers.before_loop

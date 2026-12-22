@@ -58,6 +58,8 @@ Progress = Callable[[str], Awaitable]
 
 # One write per channel at a time: each one sends the channel's whole list of overrides.
 _locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()
+# Ids of the changes being made right now. In memory: after a restart nothing is running.
+_running: set[int] = set()
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,11 @@ def changes_to_match(channel: discord.abc.GuildChannel, wanted: ChannelOverrides
 	          if target.kind != ROLE or channel.guild.get_role(target.id)}
 	return [Change(channel, target, current.get(target, Override()), wanted.get(target, Override()))
 	        for target in current | wanted if current.get(target, Override()) != wanted.get(target, Override())]
+
+
+def is_running(change_id: int) -> bool :
+	"""True while a recorded change is still being made. Undo waits for it."""
+	return change_id in _running
 
 
 def is_own_change(entry: discord.AuditLogEntry) -> bool :
@@ -313,6 +320,7 @@ class PermissionWriter :
 			outcome.change_id = PermissionChangeTransactions().add(
 				self.guild.id, self.run_by, self.kind,
 				f"{self.summary}: started on {_count(len(todo), 'channel')}, not finished.", snapshot_id)
+			_running.add(outcome.change_id)
 		job = Job(self, todo, outcome, urgent, progress)
 		job.begin()
 		return job
@@ -456,6 +464,7 @@ class Job :
 		except Exception as e :
 			logging.error(f"Couldn't record the end of permission change {self.outcome.change_id}: {e}", exc_info=True)
 		finally :
+			_running.discard(self.outcome.change_id)
 			self._done.set()
 			if self.progress is not None :
 				Queue().add(self._send_progress(self.outcome.text), 2)

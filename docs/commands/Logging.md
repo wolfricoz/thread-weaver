@@ -2,7 +2,7 @@
 layout: default
 title: Logging
 parent: Commands
-nav_order: 8
+nav_order: 11
 ---
 
 <h1>Logging</h1>
