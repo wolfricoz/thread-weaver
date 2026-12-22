@@ -26,9 +26,8 @@ from classes.kernel import Modules, StaffScopes
 from classes.kernel.Queue import Queue
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import role_panel
-from classes.permissions.Dangerous import DANGEROUS_PERMISSIONS
-from classes.permissions.Roles import cannot_give, role_problem, safe_name
-from classes.support.PermissionNotice import PermissionNotice, humanize_permission
+from classes.permissions.Roles import automatic_role_problem, cannot_give, safe_name
+from classes.support.PermissionNotice import PermissionNotice
 from classes.templating import fit
 from database.database import RolePanelOptions, RolePanels
 from database.transactions.RolePanelTransactions import RolePanelTransactions
@@ -81,26 +80,8 @@ def _too_soon(seen: dict, key: tuple, seconds: float) -> bool :
 # == May this role be on a panel? ==
 
 def panel_problem(role: discord.Role) -> str | None :
-	"""Why a panel can't give this role, as a sentence for staff, or None. On top of role_problem(): nothing that makes
-	someone staff, so no staff group, and no powerful permission in a single channel either."""
-	if why := role_problem(role) :
-		return why
-	name = f"**{safe_name(role.name)}**"
-	if any(group.role_id == role.id for group in StaffScopes.groups(role.guild.id)) :
-		return f"{name} has a staff group, so members can't pick it themselves."
-	# Without staff groups, a permission that stands for a scope makes someone staff for the bot.
-	powerful = sorted({*DANGEROUS_PERMISSIONS, *(p for scope in StaffScopes.SCOPES.values() for p in scope.permissions)})
-
-	def held(permissions: discord.Permissions) -> str :
-		return ", ".join(humanize_permission(p) for p in powerful if getattr(permissions, p))
-
-	if found := held(role.permissions) :
-		return f"{name} has staff permissions, so members can't pick it themselves: {found}."
-	for channel in role.guild.channels :
-		allowed, _ = channel.overwrites_for(role).pair()
-		if found := held(allowed) :
-			return f"{name} has staff permissions in {channel.mention}, so members can't pick it themselves: {found}."
-	return None
+	"""Why a panel can't give this role, as a sentence for staff, or None: nothing that makes someone staff."""
+	return automatic_role_problem(role, "members can't pick it themselves")
 
 
 # == Modes ==
