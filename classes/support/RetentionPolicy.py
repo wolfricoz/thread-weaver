@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from database.transactions.BoostTransactions import BoostTransactions
 from database.transactions.CounterTransactions import CounterTransactions
 from database.transactions.PermissionChangeTransactions import PermissionChangeTransactions
 from database.transactions.ServerTransactions import ServerTransactions
@@ -26,6 +27,8 @@ LOG_RETENTION_DAYS = 7
 LOG_DIR = "logs"
 # Channel snapshots, and the permission changes that can be undone with them (runbook 11-5 and 14-1: 7 days).
 SNAPSHOT_RETENTION_DAYS = 7
+# Boosts, counted from when the boost ended or the member left (runbook 16-1: 90 days).
+BOOST_RETENTION_DAYS = 90
 # Daily counters (runbook 09-1: 2 years). Numbers only, no personal data.
 COUNTER_RETENTION_DAYS = 730
 # Today's file is log.txt; rotated ones are log.txt.MM-DD-YYYY. Files from before 01-12 are log-MM-DD-YYYY.txt.
@@ -99,6 +102,7 @@ register("log files", LOG_RETENTION_DAYS, purge_log_files)
 register("channel snapshots", SNAPSHOT_RETENTION_DAYS, lambda days : SnapshotTransactions().purge_older_than(days))
 register("permission changes", SNAPSHOT_RETENTION_DAYS,
          lambda days : PermissionChangeTransactions().purge_older_than(days))
+register("boosts", BOOST_RETENTION_DAYS, lambda days : BoostTransactions().purge_older_than(days))
 register("daily counters", COUNTER_RETENTION_DAYS, lambda days : CounterTransactions().purge_before(
 	datetime.now(timezone.utc).date() - timedelta(days=days)))
 

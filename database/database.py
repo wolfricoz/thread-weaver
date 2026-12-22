@@ -6,7 +6,7 @@ from typing import List
 
 import pymysql
 from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
-	create_engine, event
+	create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql import false as sa_false, func
@@ -458,6 +458,23 @@ class DailyCounters(Base) :
 	value: Mapped[int] = mapped_column(BigInteger, default=0)
 
 	__table_args__ = (UniqueConstraint("server_id", "day", "metric", "dimension", name="daily_counters_unique"),)
+
+
+class Boosts(Base) :
+	"""A member's boost of a server (classes/boosts/Tracking.py). Kept for 90 days after it ended."""
+	__tablename__ = "boosts"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	member_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+	# Empty while the member boosts.
+	ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# Filled in when it ended because the member left the server.
+	left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+	# One open boost per member.
+	__table_args__ = (Index("boosts_open_unique", "server_id", "member_id", unique=True,
+	                        postgresql_where=text("ended_at IS NULL")),)
 
 
 class Staff(Base) :

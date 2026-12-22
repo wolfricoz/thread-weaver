@@ -22,7 +22,7 @@ from classes.gdpr.Export import build_file, build_summary  # noqa: E402
 from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
-from database.database import AfkStatus, Base, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
+from database.database import AfkStatus, Base, Boosts, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
 	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
 	SavedEmbeds, Tags, \
 	ScheduledActions, Staff  # noqa: E402
@@ -82,6 +82,8 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    PermissionChanges(server_id=HERE, run_by=member, kind="set", summary=f"Opened #a for <@{other}>"),
 	    ChannelSnapshots(server_id=HERE, reason="daily", data=zlib.compress(snapshot.encode())),
 	    AfkStatus(server_id=HERE, user_id=member, message="lunch", missed="[[1, 2]]"),
+	    Boosts(server_id=HERE, member_id=member, started_at=NOW - timedelta(days=9), ended_at=NOW, left_at=NOW),
+	    Boosts(server_id=HERE, member_id=member, started_at=NOW),
 	    PermissionTemplates(server_id=HERE, name=f"t{offset}", overwrites="[]", created_by=member),
 	    RolePanels(server_id=HERE, channel_id=1, title="Pick", style="buttons", mode="normal", created_by=member),
 	    SavedEmbeds(server_id=HERE, name=f"e{offset}", embed="{}", created_by=member),
@@ -150,6 +152,7 @@ class TestExport(GdprCase) :
 		self.assertEqual({title for title, records in found.items() if records}, set(found) - {"Your removal requests"})
 		self.assertEqual([len(found[title]) for title in ("Forum posts", "Timed actions", "Servers you own")], [2, 2, 2])
 		self.assertEqual([record.kept for record in found["Servers you own"]], [True, False])
+		self.assertEqual([record.kept for record in found["Server boosts"]], [False, True])
 
 	def test_cases(self) :
 		about, note = self.records(ME)["Moderation cases"]
