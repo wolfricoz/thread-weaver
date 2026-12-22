@@ -1,0 +1,21 @@
+"""The Safety module's numbers and switches. They are config keys, like every other setting (ConfigMapping)."""
+from classes.kernel.ConfigData import ConfigData
+
+
+def number(guild_id: int, key: str, default: int) -> int :
+	"""A setting that is a whole number. Read as stored: get_key() turns 0 and 1 into False and True."""
+	value = str(ConfigData().get_guild(guild_id).get(key, "")).strip()
+	return int(value) if value.isdecimal() else default
+
+
+def switched_on(guild_id: int, key: str) -> bool :
+	"""A switch that is off until someone turns it on."""
+	return ConfigData().get_toggle(guild_id, key)
+
+
+def save(guild_id: int, key: str, value: str | int | None) -> None :
+	"""Saves a setting; None goes back to the default."""
+	if value is None :
+		ConfigData().remove_key(guild_id, key)
+	else :
+		ConfigData().add_key(guild_id, key, str(value), overwrite=True)

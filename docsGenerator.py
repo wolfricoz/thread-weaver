@@ -17,6 +17,7 @@ from resources.configs.ConfigMapping import (
     log_channels,
     log_ignore_lists,
     roles,
+    safety_settings,
     server_settings,
     toggles,
 )
@@ -202,6 +203,10 @@ nav_order: {nav}
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Moderation</h2>")
             for c in case_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Safety</h2>")
+            for c in safety_settings:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
 

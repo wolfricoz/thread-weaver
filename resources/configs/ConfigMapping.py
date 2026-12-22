@@ -79,6 +79,10 @@ class ConfigMapping(StrEnum) :
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
 
+	# === Safety (section 03; written by /safety, /antinuke, /panic and /raid) ===
+	SAFETY_ALERT_CHANNEL = "SAFETY_ALERT_CHANNEL"
+	PANIC_MAX_HOURS = "PANIC_MAX_HOURS"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -142,6 +146,12 @@ server_settings = [
 	ConfigMapping.TIMEZONE,
 ]
 
+# Set with /safety, /antinuke, /panic and /raid, not /config: most of them are for the server owner only.
+safety_settings = [
+	ConfigMapping.SAFETY_ALERT_CHANNEL,
+	ConfigMapping.PANIC_MAX_HOURS,
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -200,5 +210,9 @@ docs = {
 
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
+
+	# === Safety ===
+	ConfigMapping.SAFETY_ALERT_CHANNEL: "Where staff get alerts from anti-nuke, raid detection and panic mode. The server owner also gets them by DM. Set it with `/safety alerts`.",
+	ConfigMapping.PANIC_MAX_HOURS: "The most hours panic mode can last: 1 to 168. It then ends by itself. If you never set it, panic mode lasts until someone ends it. Set it with `/panic maximum`; only the server owner can.",
 
 }

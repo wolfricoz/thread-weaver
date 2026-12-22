@@ -14,7 +14,7 @@ from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
-	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
+	KeepAlive, LockdownSnapshots, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
 	Servers, Staff, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
@@ -245,6 +245,20 @@ def _snapshots(user_id: int) -> list[Record] :
 register("Channel backups", _snapshots, None, tables=("channel_snapshots",),
          on_removal="They are deleted after 7 days by themselves. New ones only name you while a channel on Discord has "
                     "permissions set for you.")
+
+
+# == Locked channels (03) ==
+
+def _locked_channels(user_id: int) -> list[Record] :
+	rows = GdprTransactions().rows(select(LockdownSnapshots).where(LockdownSnapshots.overwrites.contains(str(user_id)))
+	                               .order_by(LockdownSnapshots.id))
+	return [Record(f"Channel {row.channel_id}, locked since {day(row.created_at)}, had permissions set for you",
+	               row.server_id)
+	        for row in rows if any(o["type"] == 1 and str(o["id"]) == str(user_id) for o in json.loads(row.overwrites))]
+
+
+register("Locked channels", _locked_channels, None, tables=("lockdown_snapshots",),
+         on_removal="They are deleted when the channels are unlocked and have their own permissions back.")
 
 
 # == Things staff made ==

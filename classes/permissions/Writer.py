@@ -222,6 +222,19 @@ def _needed(channel: discord.abc.GuildChannel) -> int :
 	return Overrides.bits("view_channel", "manage_channels", "manage_roles", *voice)
 
 
+def may_set(channel: discord.abc.GuildChannel) -> int :
+	"""The permissions the bot can allow or deny in this channel. Discord: a bot can only change permissions it holds in
+	the server or the category, unless an override in the channel gives it Manage Permissions."""
+	me = channel.guild.me
+	if me.guild_permissions.administrator \
+			or Overrides.allowed_by_override(me, Overrides.read(channel), Overrides.bits("manage_roles")) :
+		return ~0
+	held = me.guild_permissions.value
+	if channel.category :
+		held |= Overrides.held_with(me, Overrides.read(channel.category))
+	return held
+
+
 class PermissionWriter :
 	"""One planned permission change: check it, preview it, then start it."""
 
@@ -269,14 +282,9 @@ class PermissionWriter :
 		if me.guild_permissions.administrator :
 			return None
 		lacking = needed & ~Overrides.held_with(me, current)
-		# Discord: a bot can only change permissions it holds in the server or the category, unless an override in the
-		# channel gives it Manage Permissions.
-		if not Overrides.allowed_by_override(me, current, Overrides.bits("manage_roles")) :
-			held = me.guild_permissions.value
-			if channel.category :
-				held |= Overrides.held_with(me, Overrides.read(channel.category))
-			for item in items :
-				lacking |= item.before.changed(item.after) & ~held
+		held = may_set(channel)
+		for item in items :
+			lacking |= item.before.changed(item.after) & ~held
 		if lacking :
 			missing = tuple(Overrides.names_of(lacking))
 			names = ", ".join(humanize_permission(name) for name in missing)

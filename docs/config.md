@@ -122,3 +122,10 @@ How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escala
 
 ### POINTS_KICK
 How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.
+<h2>Safety</h2>
+
+### SAFETY_ALERT_CHANNEL
+Where staff get alerts from anti-nuke, raid detection and panic mode. The server owner also gets them by DM. Set it with `/safety alerts`.
+
+### PANIC_MAX_HOURS
+The most hours panic mode can last: 1 to 168. It then ends by itself. If you never set it, panic mode lasts until someone ends it. Set it with `/panic maximum`; only the server owner can.

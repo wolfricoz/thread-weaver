@@ -445,6 +445,35 @@ class Tags(Base) :
 	__table_args__ = (UniqueConstraint("server_id", "name", name="tags_server_id_name_unique"),)
 
 
+class Lockdowns(Base) :
+	"""Panic mode or raid protection that is on for a server (classes/safety/Lockdown.py)."""
+	__tablename__ = "lockdowns"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True)
+	reason: Mapped[str] = mapped_column(String(20), primary_key=True)
+	# What switched it on: staff, anti-nuke or raid detection. Never who.
+	cause: Mapped[str] = mapped_column(String(20))
+	# starting, on or ending: what to finish after a restart.
+	state: Mapped[str] = mapped_column(String(10))
+	# Whether the bot paused the invites for this, so it resumes only what it paused.
+	invites_paused: Mapped[bool] = mapped_column(Boolean, default=False)
+	started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LockdownSnapshots(Base) :
+	"""A locked channel's overrides from before the lock, until it's restored (classes/safety/Lockdown.py)."""
+	__tablename__ = "lockdown_snapshots"
+	__table_args__ = (UniqueConstraint("server_id", "channel_id", "reason", name="lockdown_snapshots_channel_unique"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	channel_id: Mapped[int] = mapped_column(BigInteger)
+	# panic, raid or lock. A channel locked for two reasons has two rows with the same overrides.
+	reason: Mapped[str] = mapped_column(String(20))
+	state: Mapped[str] = mapped_column(String(10))
+	# JSON, as Discord takes them. Overrides can name single members.
+	overwrites: Mapped[str] = mapped_column(Text)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
