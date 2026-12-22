@@ -41,6 +41,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_FORUMS = "MODULE_FORUMS"
 	MODULE_MODERATION = "MODULE_MODERATION"
 	MODULE_LOGGING = "MODULE_LOGGING"
+	MODULE_UTILITY = "MODULE_UTILITY"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -69,6 +70,12 @@ class ConfigMapping(StrEnum) :
 	POINTS_TIMEOUT = "POINTS_TIMEOUT"
 	POINTS_KICK = "POINTS_KICK"
 
+	# === Server time zone (section 13; read and written through classes/kernel/ServerTime.py) ===
+	TIMEZONE = "TIMEZONE"
+
+	# === AFK (section 13) ===
+	AFK_NICKNAME = "AFK_NICKNAME"
+
 
 channels = [
 	ConfigMapping.AUTOMOD_LOG,
@@ -83,7 +90,8 @@ toggles = [
 	ConfigMapping.CLEANUP_ENABLED,
 	ConfigMapping.RESTORE_ARCHIVED,
 	ConfigMapping.LOG_CHANGES,
-	ConfigMapping.PING_ON_THREAD
+	ConfigMapping.PING_ON_THREAD,
+	ConfigMapping.AFK_NICKNAME,
 ]
 
 roles = [
@@ -124,6 +132,11 @@ case_settings = [
 	ConfigMapping.POINTS_WARN,
 	ConfigMapping.POINTS_TIMEOUT,
 	ConfigMapping.POINTS_KICK
+]
+
+# One value for the whole server, each with its own /config command.
+server_settings = [
+	ConfigMapping.TIMEZONE,
 ]
 
 docs = {
@@ -178,5 +191,11 @@ docs = {
 	ConfigMapping.POINTS_WARN: "How many points a warning is worth: 0 to 100, 1 by default. Points count for 30 days. Set it with `/escalation points`.",
 	ConfigMapping.POINTS_TIMEOUT: "How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escalation points`.",
 	ConfigMapping.POINTS_KICK: "How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.",
+
+	# === Server time zone ===
+	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
+
+	# === AFK ===
+	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
 
 }

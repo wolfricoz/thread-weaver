@@ -2,7 +2,7 @@
 layout: default
 title: Config
 parent: Commands
-nav_order: 2
+nav_order: 3
 ---
 
 <h1>Config</h1>
@@ -51,6 +51,17 @@ You can turn things on or off to best suit your server's needs.
 **Usage:** `/config ignore <action> <channel>`
 
 > Makes Forum Manager fully ignore the threads in a forum or text channel: no automod, no reminders, no thread pings, no automatic cleanup and no archive recovery. Use `add` or `remove` with a channel, or `list` to see which channels are ignored.
+
+**Permissions:**
+- `Manage Server`
+
+---
+
+### `timezone`
+
+**Usage:** `/config timezone <zone>`
+
+> Sets the server's time zone, for everything the bot does at a set time. Summer time is handled for you. Without a time zone, the bot uses UTC. Leave `zone` empty to see the time zone and the bot's clock.
 
 **Permissions:**
 - `Manage Server`
