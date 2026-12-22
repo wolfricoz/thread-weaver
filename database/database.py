@@ -5,7 +5,7 @@ from typing import List
 
 import pymysql
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
-	create_engine
+	create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql import false as sa_false, func
@@ -19,7 +19,19 @@ pymysql.install_as_MySQLdb()
 
 engine = create_engine(
 	f"{env('DB_TYPE', 'mysql')}://{env('DB_USER', 'username')}:{env('DB_PASSWORD', 'password')}@{env('DB_HOST', '127.0.0.1')}:{env('DB_PORT', '3306')}/{env('DB_NAME', 'template')}",
-	poolclass=NullPool)
+	poolclass=NullPool,
+	hide_parameters=True)  # an error is logged and sent to Sentry, and the values can be what members wrote
+
+
+@event.listens_for(engine, "handle_error")
+def _shorten_error(context) -> None :
+	"""Keeps only the first line of the database's own message. The lines after it quote the row or the query, and so
+	what members wrote."""
+	for error in (context.original_exception, context.sqlalchemy_exception) :
+		if error is not None and error.args :
+			error.args = (str(error.args[0]).split("\n")[0], *error.args[1 :])
+
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 if not database_exists(engine.url) :
 	create_database(engine.url)
