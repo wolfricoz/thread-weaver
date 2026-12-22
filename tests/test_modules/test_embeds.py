@@ -15,6 +15,7 @@ from database.database import create_bot_database, drop_bot_database
 # Importing the cogs runs AccessControl(), which reads the staff table.
 create_bot_database()
 
+from classes.gdpr.Removal import Registry  # with every source registered
 from classes.automation import Embeds, common  # noqa: E402
 from classes.automation.Embeds import LIMITS, BadEmbed, Gone, InUse, NameTaken, saved_embed  # noqa: E402
 from classes.automation.common import Refused, clean_name  # noqa: E402
@@ -254,7 +255,7 @@ class TestStorage(EmbedTestCase) :
 
 	def test_forgetting_a_member_keeps_the_embed(self) :
 		self.save()
-		self.assertEqual(EmbedTransactions().forget_member(USER), 1)
+		self.assertEqual(Registry.erase(USER), [])
 		self.assertIsNone(EmbedTransactions().by_name(GUILD, "rules").created_by)
 
 	def test_goes_with_the_server(self) :

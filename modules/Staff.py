@@ -70,8 +70,8 @@ class StaffCommands(ModuleCog, GroupCog, name="staff", description="Staff groups
 		Members with the role may then use what the group allows. A role has one group; adding it to another moves it.
 
 		Without staff groups, Discord permissions such as Manage Messages decide who is staff. From the first group on, only
-		the server owner and roles with a group count, even while the Moderation module is off. Anyone who can hand out
-		the role can hand out its staff group too.
+		the server owner and roles with a group count, even while the Moderation module is off. Only `/permissions` stays
+		open to Administrators. Anyone who can hand out the role can hand out its staff group too.
 
 		Permissions:
 		- Server owner

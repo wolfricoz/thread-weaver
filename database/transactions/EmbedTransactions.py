@@ -50,10 +50,3 @@ class EmbedTransactions(DatabaseTransactions) :
 			                                                   SavedEmbeds.id == embed_id))
 			self.commit(session)
 			return result.rowcount > 0
-
-	def forget_member(self, user_id: int) -> int :
-		"""Clears who made it, for a member's data removal (04-7). The embeds stay: they belong to the server."""
-		with self.createsession() as session :
-			result = session.execute(update(SavedEmbeds).where(SavedEmbeds.created_by == user_id).values(created_by=None))
-			self.commit(session)
-			return result.rowcount

@@ -27,6 +27,7 @@ from classes.support.devroom import notify_audit, notify_dev
 from data.env.loader import env, load_environment
 from project.data import BOT_NAME, VERSION
 from views.forum.PostCompanion import CompanionButton
+from views.roles.RolePanelView import RolePanelButton, RolePanelSelect
 
 # loads env and variables
 load_environment()
@@ -81,9 +82,13 @@ intents.message_content = True
 intents.members = True
 # this sets your bots activity
 activity = discord.Activity(type=discord.ActivityType.watching, name="over SERVER NAME")
+# How many messages the bot remembers, in memory only and for all servers together. The message log
+# (listeners/MessageLogs.py) can show the text of a deleted or edited message only while it is remembered. A message
+# takes 1 to 3 KB, so this is about 10 to 30 MB; discord.py's own default is 1000.
+MESSAGE_CACHE = 10_000
 # Sharded like the sister bots: 5 shards, 1 while DEBUG is TRUE.
 bot = commands.AutoShardedBot(command_prefix="fm?", case_insensitive=False, intents=intents, activity=activity,
-                              shard_count=shard_count())
+                              shard_count=shard_count(), max_messages=MESSAGE_CACHE)
 
 
 # Api imports, this allows you to run the bot as an api if required. This is 100% optional.
@@ -162,6 +167,7 @@ async def on_ready() :
 async def setup_hook() :
 	# Companion-message buttons are matched by custom id, so they keep working after a restart.
 	bot.add_dynamic_items(CompanionButton)
+	bot.add_dynamic_items(RolePanelButton, RolePanelSelect)
 	directories = ["modules", "listeners", "tasks"]
 	loaded = []
 	for directory in directories :

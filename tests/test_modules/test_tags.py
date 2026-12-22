@@ -15,6 +15,7 @@ from database.database import create_bot_database, drop_bot_database
 # Importing the cogs runs AccessControl(), which reads the staff table.
 create_bot_database()
 
+from classes.gdpr.Removal import Registry  # with every source registered
 from classes.automation import Embeds, common  # noqa: E402
 from classes.automation.common import Refused  # noqa: E402
 from classes.kernel import StaffScopes  # noqa: E402
@@ -174,7 +175,7 @@ class TestManaging(TagTestCase) :
 
 	def test_forgetting_a_member_keeps_the_tag(self) :
 		self.rows.add(GUILD, "rules", "x", None, USER)
-		self.assertEqual(self.rows.forget_member(USER), 1)
+		self.assertEqual(Registry.erase(USER), [])
 		self.assertIsNone(self.rows.by_name(GUILD, "rules").created_by)
 
 	def test_goes_with_the_server(self) :

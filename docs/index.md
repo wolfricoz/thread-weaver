@@ -42,6 +42,10 @@ Answers and announcements that staff set up once:
 * **Tags:** Saved answers that anyone can post with `/tag`.
 
 See [Placeholders](placeholders.md) for what you can fill in automatically.
+### Role panels
+Let members pick their own roles with buttons or a dropdown:
+* **Modes:** One role, a limited number, only adding or only removing, and a role members need first.
+* **Checks:** Roles with staff permissions can't be on a panel, and every role is checked again when it's given.
 
 ### Utility Commands
 Streamlined tools to help staff manage and manipulate forum structures on the fly:

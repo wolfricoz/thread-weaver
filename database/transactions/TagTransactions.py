@@ -48,10 +48,3 @@ class TagTransactions(DatabaseTransactions) :
 			result = session.execute(delete(Tags).where(Tags.server_id == server_id, Tags.name == name))
 			self.commit(session)
 			return result.rowcount > 0
-
-	def forget_member(self, user_id: int) -> int :
-		"""Clears who made it, for a member's data removal (04-7). The tags stay: they belong to the server."""
-		with self.createsession() as session :
-			result = session.execute(update(Tags).where(Tags.created_by == user_id).values(created_by=None))
-			self.commit(session)
-			return result.rowcount

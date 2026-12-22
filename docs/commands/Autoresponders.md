@@ -2,7 +2,7 @@
 layout: default
 title: Autoresponders
 parent: Commands
-nav_order: 1
+nav_order: 2
 ---
 
 <h1>Autoresponders</h1>

@@ -52,10 +52,17 @@ Toggle for the log of changes to the bot's settings. If you never set it, the lo
 
 ### PING_ON_THREAD
 Enables or disables an automatic notification to staff members whenever a new message is posted in a thread.
+
+### AFK_NICKNAME
+Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.
 <h2>Channel lists</h2>
 
 ### IGNORED_CHANNELS
 Channels whose threads Forum Manager fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`.
+<h2>Server</h2>
+
+### TIMEZONE
+The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.
 <h2>Logging</h2>
 
 ### LOG_CHANNEL
@@ -84,3 +91,34 @@ Members who are left out of the logs. Manage it with `/logging ignore`.
 
 ### LOG_IGNORED_BOTS
 Bots that are left out of the logs. Manage it with `/logging ignore`.
+<h2>Moderation</h2>
+
+### CASE_REASON_REQUIRED
+Toggle: staff must give a reason with every warning, timeout and kick. Off by default. Set it with `/case require_reason`.
+
+### CASE_DM_WARN
+Toggle: members get a DM when they are warned. On by default. Set it with `/case message`.
+
+### CASE_DM_TIMEOUT
+Toggle: members get a DM when they are timed out. On by default. Set it with `/case message`.
+
+### CASE_DM_KICK
+Toggle: members get a DM when they are kicked. On by default. Set it with `/case message`.
+
+### CASE_DM_WARN_TEXT
+The text of the DM for a warning. Change it with `/case message`.
+
+### CASE_DM_TIMEOUT_TEXT
+The text of the DM for a timeout. Change it with `/case message`.
+
+### CASE_DM_KICK_TEXT
+The text of the DM for a kick. Change it with `/case message`.
+
+### POINTS_WARN
+How many points a warning is worth: 0 to 100, 1 by default. Points count for 30 days. Set it with `/escalation points`.
+
+### POINTS_TIMEOUT
+How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escalation points`.
+
+### POINTS_KICK
+How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.

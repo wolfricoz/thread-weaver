@@ -17,6 +17,8 @@ Who has a scope:
 - Any staff group: the owner, and members whose group has the scope in that channel. Discord permissions, including
   Administrator, no longer count. This stays so while the Moderation module is off, or anyone with Manage Server could
   lift the owner's limits by switching it off.
+- Exception: a scope with `administrators=True` stays with Administrators next to the groups. Only for what an
+  Administrator can do by hand on Discord anyway, such as changing channel permissions.
 - In doubt nobody: an unknown channel, a deleted role or channel, or a failing database never gives access. A scope
   added in an update isn't given to existing groups; the owner allows it.
 
@@ -59,6 +61,8 @@ class Scope :
 	permissions: tuple[str, ...]
 	# Without groups: False also needs the permission in the channel itself, True ignores channel overrides.
 	serverwide: bool = False
+	# With groups: True lets Administrators keep the scope, in every channel. See the module's docstring.
+	administrators: bool = False
 
 	def __post_init__(self) :
 		if not re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", self.name) :
@@ -72,6 +76,8 @@ FORUM_STAFF = "forum.staff"
 MANAGE_EMBEDS = "embeds.manage"
 MANAGE_AUTORESPONDERS = "autoresponders.manage"
 MANAGE_TAGS = "tags.manage"
+ROLE_PANELS = "roles.panels"
+CHANGE_PERMISSIONS = "permissions.change"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -80,6 +86,19 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(MANAGE_EMBEDS, "make and post embeds", SENIORS_UP, ("manage_guild",)),
 	Scope(MANAGE_AUTORESPONDERS, "manage autoresponders", SENIORS_UP, ("manage_guild",)),
 	Scope(MANAGE_TAGS, "make and change tags", MODERATORS_UP, ("manage_messages", "manage_guild")),
+	Scope(ROLE_PANELS, "build role panels", ADMINS, ("manage_roles",), serverwide=True),
+	Scope(CHANGE_PERMISSIONS, "change channel permissions", NOBODY, ("administrator",), administrators=True),
+	# Cases are about a member, not a channel, so channel overrides don't matter without groups.
+	Scope("cases.warn", "warn members", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),
+	Scope("cases.timeout", "time members out", MODERATORS_UP, ("moderate_members",), serverwide=True),
+	Scope("cases.kick", "kick members", SENIORS_UP, ("kick_members",), serverwide=True),
+	Scope("cases.note", "write notes about members", MODERATORS_UP, ("manage_messages", "moderate_members"),
+	      serverwide=True),
+	Scope("cases.view", "see cases and members' history", MODERATORS_UP, ("manage_messages", "moderate_members"),
+	      serverwide=True),
+	Scope("cases.edit", "edit cases", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),
+	Scope("cases.delete", "delete cases", SENIORS_UP, ("manage_guild",), serverwide=True),
+	Scope("cases.settings", "change the settings for cases and escalation", ADMINS, ("manage_guild",), serverwide=True),
 )}
 
 
@@ -155,7 +174,7 @@ def has_scope(member: discord.Member, scope: str, channel=None) -> bool :
 		return False
 	if not mapped :
 		return _discord_allows(member, definition, channel)
-	if member.id == guild.owner_id :
+	if member.id == guild.owner_id or definition.administrators and member.guild_permissions.administrator :
 		return True
 	roles = {role.id for role in member.roles}
 	places = _places(channel)
@@ -190,7 +209,8 @@ def set_role(by: discord.Member, group: str, role: discord.Role) -> str :
 	               role.id, group, commands=_join(scopes), channels=_join(channels))
 	if not mapped :
 		text += ("\nThis is the first staff group, so from now on only you and roles with a group are staff for me. "
-		         "Administrator, Manage Server or Manage Messages alone no longer count.")
+		         "Administrator, Manage Server or Manage Messages alone no longer count. "
+		         "Only `/permissions` stays open to Administrators.")
 	return text
 
 
