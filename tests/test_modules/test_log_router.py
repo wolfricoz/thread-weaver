@@ -236,6 +236,27 @@ class TestCombining(LogTestCase) :
 		await self.drain()
 		self.assertEqual([len(c.kwargs["files"]) for c in self.channels[DEFAULT].send.call_args_list], [10, 2])
 
+	async def test_an_entry_with_buttons_gets_its_own_message(self) :
+		self.switch()
+		self.set(ConfigMapping.LOG_CHANNEL, DEFAULT)
+		view = discord.ui.View()
+		for entry in (LogEntry("one"), LogEntry("two", view=view, file=("a.png", b"x")), LogEntry("three")) :
+			LogRouter.post(self.guild, LogCategory.MEMBERS, entry)
+		await self.drain()
+		self.assertEqual(self.sent(DEFAULT), ["one", "two", "three"])
+		sent = [call.kwargs for call in self.channels[DEFAULT].send.call_args_list]
+		self.assertEqual([call.get("view") for call in sent], [None, view, None])
+		self.assertEqual([len(call.get("files", ())) for call in sent], [0, 1, 0])
+
+	async def test_a_channel_of_its_own(self) :
+		self.set(ConfigMapping.AUTOMOD_LOG, DEFAULT)
+		options = {"carry_over" : True, "own_channel" : ConfigMapping.AUTOMOD_WARN_LOG}
+		LogRouter.post(self.guild, LogCategory.MODERATION, LogEntry("a"), **options)
+		self.set(ConfigMapping.AUTOMOD_WARN_LOG, OWN)
+		LogRouter.post(self.guild, LogCategory.MODERATION, LogEntry("b"), **options)
+		await self.drain()
+		self.assertEqual((self.sent(DEFAULT), self.sent(OWN)), (["a"], ["b"]))
+
 	async def test_without_attach_files_the_text_still_arrives(self) :
 		channel = self.channel(DEFAULT, attach_files=False)
 		self.post("one", file=("a.txt", b"a"))

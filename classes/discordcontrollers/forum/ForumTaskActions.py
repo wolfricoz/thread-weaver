@@ -4,13 +4,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import discord
-import re2
 from discord import Thread
 from discord.ext import commands
 from discord_py_utilities.messages import send_message
 
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
+from classes.support.regex import first_match
 from classes.support.ThreadArchive import ThreadArchive
 from data.enums.CleanUpTypes import CleanUpTypes
 from database.database import ForumCleanup, Forums
@@ -125,20 +125,11 @@ class ForumTask :
 			logging.warning(f"Failed to find regex")
 			return False, ""
 
-		try :
-			options = re2.Options()
-			options.case_sensitive = False
-			regex = re2.compile(r"|".join([pattern.extra for pattern in conf]), options=options)
-			message: discord.Message
-			async for message in thread.history(limit=1000, oldest_first=False):
-
-				result = regex.search(message.content)
-				if result :
-					Queue().add(message.delete(delay=5), 0)
-
-		except re2.error as e :
-			logging.warning(e, exc_info=True)
-			return None, None
+		patterns = [pattern.extra for pattern in conf]
+		message: discord.Message
+		async for message in thread.history(limit=1000, oldest_first=False):
+			if first_match(patterns, message.content) :
+				Queue().add(message.delete(delay=5), 0)
 		return None, None
 
 

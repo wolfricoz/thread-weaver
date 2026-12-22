@@ -27,6 +27,8 @@ class LogEntry :
 	member: discord.Member | discord.User | None = None
 	# Name and content of a file to post with it.
 	file: tuple[str, bytes] | None = None
+	# Buttons, or a whole layout (then without text). Such an entry gets a message of its own.
+	view: discord.ui.View | discord.ui.LayoutView | None = None
 
 
 def one_line(text) -> str :

@@ -136,6 +136,13 @@ class TestPatterns(AutoModTestCase) :
 		self.assertEqual(self.automod.check_patterns("(unclosed", self.forum, ForumPatterns.block), (None, None))
 
 
+	def test_a_look_ahead_skips_only_itself(self) :
+		"""Saved while patterns were checked with Python's re; it used to stop the forum's whole filter."""
+		self.store.patterns[ForumPatterns.block] = [r"((?=x)xyz)", r"(free\s+nitro)"]
+		action, _ = self.automod.check_patterns("free nitro", self.forum, ForumPatterns.block)
+		self.assertEqual(action, AutoModActions.BLOCK)
+
+
 class TestRequiredPatterns(AutoModTestCase) :
 
 	def test_all_present(self) :
@@ -148,6 +155,10 @@ class TestRequiredPatterns(AutoModTestCase) :
 		action, reason = self.automod.check_required_patterns("Age: 25", self.forum)
 		self.assertEqual(action, AutoModActions.REQUIRED)
 		self.assertIn("looking for", reason)
+
+	def test_a_bad_pattern_is_not_required(self) :
+		self.store.patterns[ForumPatterns.required] = [r"((?=x)xyz)", r"looking for"]
+		self.assertEqual(self.automod.check_required_patterns("looking for x", self.forum), (None, None))
 
 
 class TestDuplicates(AutoModTestCase) :
@@ -247,6 +258,57 @@ class TestRunOrder(AutoModTestCase) :
 		self.assertEqual(self.run_automod(make_message("reply", 61, self.thread), premium=True)[0], None)
 		self.assertEqual(self.run_automod(make_message("opening", 60, self.thread), premium=True)[0],
 		                 AutoModActions.REQUIRED)
+
+
+	def test_webhooks_are_left_alone(self) :
+		self.store.patterns[ForumPatterns.blacklist] = ["spam"]
+		message = make_message("spam", 61, self.thread)
+		message.webhook_id, message.author = 5, SimpleNamespace(id=5)
+		self.assertIsNone(self.run_automod(message, premium=True))
+
+	def test_an_author_who_already_left(self) :
+		self.store.patterns[ForumPatterns.blacklist] = ["spam"]
+		message = make_message("spam", 61, self.thread)
+		message.author = SimpleNamespace(id=5)
+		self.assertEqual(self.run_automod(message, premium=True)[0], AutoModActions.BLOCK)
+
+
+class TestLogging(AutoModTestCase) :
+	"""Hits go through LogRouter, which never reports a missing log channel in public."""
+
+	def check(self, action, wanted=True) :
+		self.thread = make_thread(60, forum=self.forum)
+		self.thread.name = "My post"
+		message = make_message("the text", 61, self.thread)
+		message.author.mention, message.author.send = "<@9>", AsyncMock()
+		message.delete = AsyncMock()
+		with patch.object(automod_module.LogRouter, "post", return_value=wanted) as post, \
+				patch.object(automod_module, "Queue") as queue :
+			queue.return_value.add.side_effect = lambda task, **_ : task.close()
+			result = asyncio.run(self.automod.check_action(message, self.thread, self.forum, action, "why"))
+		return result, post, message.delete.await_count
+
+	def test_removed_and_logged(self) :
+		for action, title in ((AutoModActions.BLOCK, "Forbidden Content"), (AutoModActions.SHORT, "Too Short"),
+		                      (AutoModActions.REQUIRED, "Missing Required"), (AutoModActions.DUPLICATE, "Duplicate")) :
+			for wanted in (True, False) :
+				result, post, deleted = self.check(action, wanted)
+				self.assertEqual((result, deleted), (False, 1))
+			self.assertTrue(post.call_args.kwargs["carry_over"], "servers that never touched the Logging module")
+			shown = str(post.call_args.args[2].view.to_components())
+			for text in (title, "<@9>", "My post", "the text", "why") :
+				self.assertIn(text, shown)
+
+	def test_a_warning_stays_and_has_its_own_channel(self) :
+		result, post, deleted = self.check(AutoModActions.WARN)
+		self.assertEqual((result, deleted), (True, 0))
+		self.assertEqual(post.call_args.kwargs["own_channel"], "AUTOMOD_WARN_LOG")
+		self.assertIsNone(self.check(AutoModActions.WARN, wanted=False)[0])
+
+	def test_nothing_to_do(self) :
+		for action in (AutoModActions.ALLOW, None) :
+			result, post, deleted = self.check(action)
+			self.assertEqual((result, deleted, post.call_count), (True, 0, 0))
 
 
 if __name__ == "__main__" :

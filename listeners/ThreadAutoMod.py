@@ -76,6 +76,8 @@ class ThreadAutoMod(Cog) :
     return
    if self.bot and self.bot.user and message.author.id == self.bot.user.id :
     return  # the bot's own messages, such as a promoted post, aren't a member's post
+   if getattr(message, "webhook_id", None) :
+    return  # nobody owns a post made by a webhook, so there is nobody to help or remind
    is_thread_starter = (
     isinstance(message.channel, discord.Thread)
     and message.id == message.channel.id
@@ -107,7 +109,7 @@ class ThreadAutoMod(Cog) :
    """This event is triggered when a message is updated."""
    if not Modules.is_enabled(after.guild.id if after.guild else None, Modules.FORUMS) :
     return
-   if ConfigData().is_ignored(after.channel) :
+   if ConfigData().is_ignored(after.channel) or getattr(after, "webhook_id", None) :
     return
    result = await AutoMod().run(after)
    thread = after.channel
