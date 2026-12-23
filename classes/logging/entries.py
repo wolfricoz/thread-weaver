@@ -280,3 +280,14 @@ def automod_done(done) -> str :
 	if done.problem :
 		parts.append(f"⚠️ {done.problem}")
 	return ", ".join(parts) or "only logged"
+
+
+def spam_bot(member_id: int, evidence, text: str, done, view) -> LogEntry :
+	"""The alert of the spam-bot check: who, where, the text and image, what was done, and buttons for staff. The only
+	automod entry that quotes a message, so staff can tell a spam bot from a mistake."""
+	where = ", ".join(f"<#{channel_id}>" for channel_id in evidence.channel_ids[:15])
+	lines = [f"🚨 **Possible spam bot or hacked account** · <@{member_id}> (`{member_id}`)",
+	         f"The same image {evidence.copies} times in {where}", f"What I did: {automod_done(done)}"]
+	if text.strip() :
+		lines.append(f"Text: {plain(text, 500)}")
+	return LogEntry("\n".join(lines), file=evidence.image, view=view)

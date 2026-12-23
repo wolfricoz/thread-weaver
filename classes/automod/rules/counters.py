@@ -1,6 +1,6 @@
 """Counting what members do in the last few seconds, for rules about too much of something. In memory only."""
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from time import monotonic
 
 # How often the ones nobody added to are cleared out, in additions.
@@ -14,6 +14,8 @@ class Counted :
 	channel_id: int
 	message_id: int
 	taken: bool = False
+	# What the rule wants to remember about it.
+	data: object = field(default=None, repr=False)
 
 
 class Window :
@@ -24,14 +26,14 @@ class Window :
 		self._kept: dict[object, deque[Counted]] = {}
 		self._added = 0
 
-	def add(self, key: object, message) -> list[Counted] :
+	def add(self, key: object, message, data: object = None) -> list[Counted] :
 		"""Counts a message and returns every one of this key that is still in the window, this one last."""
 		now = monotonic()
 		self._added += 1
 		if self._added % SWEEP_EVERY == 0 :
 			self._sweep(now)
 		kept = self._kept.setdefault(key, deque())
-		kept.append(Counted(now, message.channel.id, message.id))
+		kept.append(Counted(now, message.channel.id, message.id, data=data))
 		while now - kept[0].when > self.seconds :
 			kept.popleft()
 		return list(kept)
