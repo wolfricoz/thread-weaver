@@ -86,8 +86,10 @@ class Lines(Field) :
 class Seen :
 	"""A message, or only a text, with what rules need to know. Each part is worked out at most once."""
 
-	def __init__(self, text: str, message: discord.Message | None = None, counts: bool = False) :
+	def __init__(self, text: str, message: discord.Message | None = None, counts: bool = False,
+	             guild: discord.Guild | None = None) :
 		self.text = text
+		self.guild = guild or getattr(message, "guild", None)
 		self.message = message
 		# Whether it counts for floods and repeats: an edited message has been counted already.
 		self.counts = counts
@@ -111,8 +113,9 @@ class Seen :
 		return texts.clean(self.text)
 
 	@cached_property
-	def folded(self) -> str :
-		return self.clean.casefold()
+	def flat(self) -> str :
+		"""In lower case, on one line, with single spaces."""
+		return " ".join(self.clean.casefold().split())
 
 	@cached_property
 	def links(self) -> list[str] :
@@ -120,7 +123,7 @@ class Seen :
 		return texts.link_hosts(self.clean)
 
 	@property
-	def author_key(self) -> int :
+	def author_id(self) -> int :
 		return self.message.author.id
 
 
@@ -188,4 +191,5 @@ def rule_type(cls: type[Rule]) -> type[Rule] :
 	return cls
 
 
-from classes.automod.rules import Forum  # noqa: E402, F401
+from classes.automod.rules import Attachments, Caps, ChannelMode, Emoji, Flood, Forum, Invites, Links, Mentions, \
+	Repeats, Words, Zalgo  # noqa: E402, F401

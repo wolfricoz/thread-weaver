@@ -7,6 +7,7 @@ from discord.ext.commands import Bot, Cog
 
 from classes.automation import Autoresponders
 from classes.automod import Engine
+from classes.automod.rules import Invites
 
 # For a message the bot no longer remembers, an edit is told apart from a link preview by its time.
 JUST_EDITED = timedelta(minutes=1)
@@ -17,6 +18,7 @@ class AutoModListener(Cog) :
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
+		Invites.bot = bot
 
 	@Cog.listener("on_message")
 	async def on_message(self, message: discord.Message) :

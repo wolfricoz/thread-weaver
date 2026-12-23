@@ -353,7 +353,7 @@ async def text_problem(member: discord.Member, text: str) -> str | None :
 	rules = [loaded for loaded in Rules.for_server(guild.id) if loaded.rule.checks_text and loaded.action != Action.LOG]
 	if not rules or has_scope(member, AUTOMOD_EXEMPT) :
 		return None
-	seen, roles = Seen(text), _role_ids(member)
+	seen, roles = Seen(text, guild=guild), _role_ids(member)
 	for loaded in rules :
 		if loaded.roles.isdisjoint(roles) and await _try(loaded, seen) :
 			return loaded.rule.refusal

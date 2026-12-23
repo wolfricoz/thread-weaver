@@ -32,7 +32,11 @@ def host(address: str) -> str :
 
 def link_hosts(text: str) -> list[str] :
 	"""The domains of the links in a cleaned text."""
-	return [found for match in _LINK.finditer(text) if (found := host(match[1]))]
+	found = []
+	for match in _LINK.finditer(text) :
+		# [words](https://evil.example)more: Discord ends the link at the bracket.
+		found += [host(match[1]), *([host(match[1].partition(")")[0])] if ")" in match[1] else [])]
+	return [name for name in dict.fromkeys(found) if name]
 
 
 def all_hosts(text: str) -> list[str] :
