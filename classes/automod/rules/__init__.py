@@ -192,4 +192,4 @@ def rule_type(cls: type[Rule]) -> type[Rule] :
 
 
 from classes.automod.rules import Attachments, Caps, ChannelMode, Emoji, Flood, Forum, Invites, Links, Mentions, \
-	Repeats, Words, Zalgo  # noqa: E402, F401
+	Phishing, Repeats, Words, Zalgo  # noqa: E402, F401
