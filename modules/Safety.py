@@ -147,8 +147,8 @@ class SafetyCommands(ModuleCog) :
 		antinuke = "on" if AntiNuke.is_on(guild.id) else "off"
 		await _say(interaction, "\n".join([
 			*self._alert_lines(guild), f"**Anti-nuke:** {antinuke}. More with `/antinuke status`",
-			f"**Raid detection:** {'on' if RaidDetection.is_on(guild.id) else 'off'}. More with `/raid status`", *self._panic_lines(guild),
-			*self._missing(guild)]))
+			f"**Raid detection:** {'on' if RaidDetection.is_on(guild.id) else 'off'}. More with `/raid status`",
+			*self._panic_lines(guild), *self._missing(guild)]))
 
 	@staticmethod
 	def _alert_lines(guild: discord.Guild) -> list[str] :
