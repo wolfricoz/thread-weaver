@@ -7,15 +7,16 @@ import re
 import zlib
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, insert, or_, select, update
 
+from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, ChannelSnapshots, Config, CountingChannels, ForumSolveCredits, ForumThreads, GdprRemovals, \
 	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
-	Servers, Staff, SuggestionVotes, Suggestions, Tags
+	Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -308,6 +309,25 @@ def _votes(user_id: int) -> list[Record] :
 register("Votes on suggestions", _votes, lambda user_id : GdprTransactions().apply(
 	delete(SuggestionVotes).where(SuggestionVotes.user_id == user_id)), tables=("suggestion_votes",),
          on_removal="Your votes are deleted and no longer count.")
+
+
+# == Starboard (08) ==
+
+def _erase_stars(user_id: int) -> int :
+	"""The copies are on Discord, so a timed action that is due at once takes them down (classes/engagement/Starboard.py)."""
+	rows = GdprTransactions().rows(select(StarboardEntries).where(StarboardEntries.author_id == user_id))
+	return GdprTransactions().apply(
+		*(insert(ScheduledActions).values(server_id=row.server_id, kind=Starboard.REMOVE_KIND, target_id=row.message_id,
+		                                  run_at=func.now()) for row in rows),
+		update(StarboardEntries).where(StarboardEntries.author_id == user_id).values(author_id=NOBODY))
+
+
+register("Starboard", lambda user_id : [
+	Record(f"Your message {row.message_id} in channel {row.channel_id} is on the starboard, with {row.stars} stars",
+	       row.server_id) for row in
+	GdprTransactions().rows(select(StarboardEntries).where(StarboardEntries.author_id == user_id))],
+         _erase_stars, tables=("starboard_entries",),
+         on_removal="The copies of your messages on starboards are deleted. The messages themselves stay on Discord.")
 
 
 # == The bot itself ==

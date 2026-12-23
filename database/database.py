@@ -489,6 +489,22 @@ class SuggestionVotes(Base) :
 	up: Mapped[bool] = mapped_column(Boolean)
 
 
+class StarboardEntries(Base) :
+	"""A message that was copied to the starboard (section 08). Ids only: the content is on Discord."""
+	__tablename__ = "starboard_entries"
+	message_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# Where the message is, and for one in a thread or forum post also the channel that is in.
+	channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	parent_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+	# Who wrote it; 0 after their data was removed, until the copy is gone too.
+	author_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The copy. Its channel is kept, because the server can pick another starboard.
+	starboard_channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	starboard_message_id: Mapped[int] = mapped_column(BigInteger)
+	stars: Mapped[int] = mapped_column(BigInteger)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

@@ -95,6 +95,15 @@ Bots that are left out of the logs. Manage it with `/logging ignore`.
 
 ### SUGGESTION_FORUM
 The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.
+
+### STARBOARD_CHANNEL
+The channel that messages with enough stars are copied to. Set it with `/starboard setup`.
+
+### STARBOARD_THRESHOLD
+How many stars a message needs for the starboard, 3 by default. The author's own star doesn't count. Set it with `/starboard setup`.
+
+### STARBOARD_EMOJI
+The reaction that counts as a star, ⭐ by default. Set it with `/starboard setup`.
 <h2>Moderation</h2>
 
 ### CASE_REASON_REQUIRED

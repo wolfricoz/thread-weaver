@@ -24,7 +24,7 @@ from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, Base, ChannelSnapshots, CountingChannels, ForumSolveCredits, ForumThreads, KeepAlive, \
 	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
-	SavedEmbeds, SuggestionVotes, Suggestions, Tags, \
+	SavedEmbeds, StarboardEntries, SuggestionVotes, Suggestions, Tags, \
 	ScheduledActions, Staff  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
@@ -90,6 +90,8 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    Staff(uid=member, role="dev"))
 	add(Suggestions(thread_id=thread, server_id=HERE, forum_id=17, author_id=member, status="denied", decided_by=other,
 	                reason="No", decided_at=NOW))
+	add(StarboardEntries(message_id=thread, server_id=HERE, channel_id=17, author_id=member, starboard_channel_id=18,
+	                     starboard_message_id=19, stars=3))
 	add(SuggestionVotes(thread_id=thread, user_id=member, up=True))
 	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
 	                reason="spam")

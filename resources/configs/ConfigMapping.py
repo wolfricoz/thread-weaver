@@ -82,6 +82,9 @@ class ConfigMapping(StrEnum) :
 
 	# === Engagement (section 08) ===
 	SUGGESTION_FORUM = "SUGGESTION_FORUM"
+	STARBOARD_CHANNEL = "STARBOARD_CHANNEL"
+	STARBOARD_THRESHOLD = "STARBOARD_THRESHOLD"
+	STARBOARD_EMOJI = "STARBOARD_EMOJI"
 
 
 channels = [
@@ -149,6 +152,9 @@ server_settings = [
 # Set with /suggestion and /starboard, not /config.
 engagement_settings = [
 	ConfigMapping.SUGGESTION_FORUM,
+	ConfigMapping.STARBOARD_CHANNEL,
+	ConfigMapping.STARBOARD_THRESHOLD,
+	ConfigMapping.STARBOARD_EMOJI,
 ]
 
 docs = {
@@ -212,5 +218,8 @@ docs = {
 
 	# === Engagement ===
 	ConfigMapping.SUGGESTION_FORUM: "The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.",
+	ConfigMapping.STARBOARD_CHANNEL: "The channel that messages with enough stars are copied to. Set it with `/starboard setup`.",
+	ConfigMapping.STARBOARD_THRESHOLD: "How many stars a message needs for the starboard, 3 by default. The author's own star doesn't count. Set it with `/starboard setup`.",
+	ConfigMapping.STARBOARD_EMOJI: "The reaction that counts as a star, ⭐ by default. Set it with `/starboard setup`.",
 
 }
