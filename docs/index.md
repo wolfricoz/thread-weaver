@@ -47,6 +47,12 @@ Let members pick their own roles with buttons or a dropdown:
 * **Modes:** One role, a limited number, only adding or only removing, and a role members need first.
 * **Checks:** Roles with staff permissions can't be on a panel, and every role is checked again when it's given.
 
+### Engagement
+Things for members to do together:
+* **Counting:** A channel where members count up in turns, with a record and an optional role for whoever ruins it.
+* **Suggestions:** Voting buttons on the posts in a forum, and a decision by staff with a reason.
+* **Starboard:** A channel with the messages that got the most stars, forum posts included.
+
 ### Utility Commands
 Streamlined tools to help staff manage and manipulate forum structures on the fly:
 * **Mass Recovery:** Quickly restore archived posts back into active rotation.

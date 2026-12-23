@@ -80,6 +80,10 @@ ROLE_PANELS = "roles.panels"
 CHANGE_PERMISSIONS = "permissions.change"
 MANAGE_AUTOMOD = "automod.manage"
 AUTOMOD_EXEMPT = "automod.exempt"
+MANAGE_ENGAGEMENT = "engagement.manage"
+DECIDE_SUGGESTIONS = "suggestions.decide"
+PURGE_MESSAGES = "messages.purge"
+MANAGE_BOOSTS = "boosts.manage"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -89,6 +93,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(MANAGE_AUTORESPONDERS, "manage autoresponders", SENIORS_UP, ("manage_guild",)),
 	Scope(MANAGE_TAGS, "make and change tags", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(ROLE_PANELS, "build role panels", ADMINS, ("manage_roles",), serverwide=True),
+	Scope(MANAGE_BOOSTS, "set up booster perks", ADMINS, ("manage_roles",), serverwide=True),
 	Scope(CHANGE_PERMISSIONS, "change channel permissions", NOBODY, ("administrator",), administrators=True),
 	# Cases are about a member, not a channel, so channel overrides don't matter without groups.
 	Scope("cases.warn", "warn members", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),
@@ -104,6 +109,9 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(MANAGE_AUTOMOD, "manage automod rules", ADMINS, ("manage_guild",), serverwide=True),
 	Scope(AUTOMOD_EXEMPT, "post without automod rules", MODERATORS_UP,
 	      ("manage_messages", "manage_guild", "manage_channels"), serverwide=True),
+	Scope(MANAGE_ENGAGEMENT, "set up counting, suggestions and the starboard", SENIORS_UP, ("manage_guild",)),
+	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
+	Scope(PURGE_MESSAGES, "delete many messages at once", MODERATORS_UP, ("manage_messages",)),
 )}
 
 

@@ -91,6 +91,19 @@ Members who are left out of the logs. Manage it with `/logging ignore`.
 
 ### LOG_IGNORED_BOTS
 Bots that are left out of the logs. Manage it with `/logging ignore`.
+<h2>Engagement</h2>
+
+### SUGGESTION_FORUM
+The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.
+
+### STARBOARD_CHANNEL
+The channel that messages with enough stars are copied to. Set it with `/starboard setup`.
+
+### STARBOARD_THRESHOLD
+How many stars a message needs for the starboard, 3 by default. The author's own star doesn't count. Set it with `/starboard setup`.
+
+### STARBOARD_EMOJI
+The reaction that counts as a star, ⭐ by default. Set it with `/starboard setup`.
 <h2>Moderation</h2>
 
 ### CASE_REASON_REQUIRED
@@ -125,3 +138,16 @@ How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalatio
 
 ### AUTOMOD_RETENTION_DAYS
 How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.
+<h2>Boosts</h2>
+
+### BOOST_PERK_ROLES
+Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.
+
+### BOOST_THANKS_CHANNEL
+Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.
+
+### BOOST_THANKS_TEXT
+The text that thanks a new booster. Change it with `/boost setup`.
+
+### BOOST_THANKS_EMBED
+The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.

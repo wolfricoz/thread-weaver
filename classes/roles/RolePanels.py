@@ -20,7 +20,7 @@ from discord_py_utilities.permissions import check_missing_channel_permissions
 from classes.kernel import StaffScopes
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import one_line, role_panel
-from classes.permissions.Roles import safe_name
+from classes.permissions.Roles import outranks, safe_name
 from classes.roles.RolePicks import MAX, NORMAL, panel_problem
 from classes.support.PermissionNotice import humanize_permission
 from database.database import RolePanelOptions, RolePanels
@@ -46,15 +46,11 @@ def name_of(panel: RolePanels) -> str :
 
 # == Rules ==
 
-def _outranks(by: discord.Member, role: discord.Role) -> bool :
-	return by.id == by.guild.owner_id or role < by.top_role
-
-
 def _check_rank(by: discord.Member, panel: RolePanels) -> None :
 	"""Refuses changes to how a panel works if it has a role the member couldn't give themselves."""
 	for option in RolePanelTransactions().options(panel.id) :
 		role = by.guild.get_role(option.role_id)
-		if role is not None and not _outranks(by, role) :
+		if role is not None and not outranks(by, role) :
 			raise PanelError(f"**{safe_name(role.name)}** on this panel is not below your highest role, so you can't post the "
 			                 f"panel or change how it works.")
 
@@ -140,7 +136,7 @@ def put_role(by: discord.Member, panel: RolePanels, role: discord.Role, label: s
 	"""Adds a role, or changes what is given for one that's already there. True if it's new."""
 	if why := panel_problem(role) :
 		raise PanelError(why)
-	if not _outranks(by, role) :
+	if not outranks(by, role) :
 		raise PanelError(f"**{safe_name(role.name)}** is not below your highest role, so you can't put it on a panel.")
 	options = RolePanelTransactions().options(panel.id)
 	new = all(option.role_id != role.id for option in options)

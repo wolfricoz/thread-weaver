@@ -11,10 +11,12 @@ from data.env.loader import load_environment
 from project.data import CACHE, VERSION
 from resources.configs.ConfigMapping import (
     automod_settings,
+    boost_settings,
     case_settings,
     channel_lists,
     channels,
     docs,
+    engagement_settings,
     log_channels,
     log_ignore_lists,
     roles,
@@ -201,8 +203,16 @@ nav_order: {nav}
             for c in log_channels + log_ignore_lists:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Engagement</h2>")
+            for c in engagement_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Moderation</h2>")
             for c in case_settings + automod_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Boosts</h2>")
+            for c in boost_settings:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
 

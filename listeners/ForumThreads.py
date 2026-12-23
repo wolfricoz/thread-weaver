@@ -1,15 +1,17 @@
 """Keeps forum_threads in step with Discord: a deleted post's row is removed; staff lock changes are noted;
-tag changes go to the tag rules; replies start the nudge ladder over."""
+tag changes go to the tag rules; replies start the nudge ladder over; new posts can be suggestions."""
 import discord
 from discord import RawThreadDeleteEvent, RawThreadUpdateEvent
 from discord.ext.commands import Bot, Cog
 
 from classes.discordcontrollers.forum import KeepAlive, Nudge, PostControls, Sla, TagRules
+from classes.engagement import Suggestions
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from database.transactions.KeepAliveTransactions import KeepAliveTransactions
+from database.transactions.SuggestionTransactions import SuggestionTransactions
 
 
 class ForumThreads(Cog) :
@@ -21,6 +23,13 @@ class ForumThreads(Cog) :
 	async def on_raw_thread_delete(self, payload: RawThreadDeleteEvent) :
 		ForumThreadTransactions().delete(payload.thread_id)
 		KeepAliveTransactions().remove(payload.thread_id)
+		SuggestionTransactions().delete(payload.thread_id)
+
+	@Cog.listener("on_guild_channel_delete")
+	async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) :
+		"""Discord sends nothing for the archived posts that go with a forum."""
+		if isinstance(channel, discord.ForumChannel) :
+			SuggestionTransactions().delete_forum(channel.id)
 
 	@Cog.listener("on_raw_thread_update")
 	async def on_raw_thread_update(self, payload: RawThreadUpdateEvent) :
@@ -36,8 +45,12 @@ class ForumThreads(Cog) :
 
 	@Cog.listener("on_message")
 	async def on_message(self, message: discord.Message) :
-		"""A member's reply in a forum post starts its quiet time over, and may be the first staff reply."""
+		"""A member's reply in a forum post starts its quiet time over, and may be the first staff reply. A new post may
+		be a suggestion; its first message has the post's own ID."""
 		thread = message.channel
+		if isinstance(thread, discord.Thread) and message.id == thread.id :
+			Suggestions.on_new_post(message)
+			return
 		if message.author.bot or message.is_system() or not isinstance(thread, discord.Thread) or message.id == thread.id \
 				or not isinstance(thread.parent, discord.ForumChannel) :
 			return

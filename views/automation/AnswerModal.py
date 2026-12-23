@@ -1,5 +1,5 @@
 """The form for an answer: a text, a saved embed, or both. Autoresponders and tags use it."""
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 
 import discord
 
@@ -20,11 +20,14 @@ def embed_name(guild_id: int, embed_id: int | None) -> str :
 
 class AnswerModal(discord.ui.Modal) :
 	"""Asks for the text and the embed. A refused answer can be corrected without typing it again."""
+	# `extra` are the names of the feature's own placeholders.
 
-	def __init__(self, title: str, save: Save, text: str | None = None, embed: str = "") :
+	def __init__(self, title: str, save: Save, text: str | None = None, embed: str = "",
+	             extra: Iterable[str] = ()) :
 		super().__init__(title=title)
 		self.save = save
-		placeholders = ", ".join(f"{{{name}}}" for name in MESSAGE_PLACEHOLDERS)
+		self.extra = tuple(extra)
+		placeholders = ", ".join(f"{{{name}}}" for name in (*MESSAGE_PLACEHOLDERS, *self.extra))
 		self.text = discord.ui.TextInput(style=discord.TextStyle.paragraph, required=False,
 		                                 max_length=DISCORD_MESSAGE_LIMIT, default=text or None)
 		self.embed = discord.ui.TextInput(required=False, max_length=MAX_NAME, default=embed or None)
@@ -49,4 +52,4 @@ class TryAgain(discord.ui.View) :
 	@discord.ui.button(label="Try again", style=discord.ButtonStyle.blurple)
 	async def again(self, interaction: discord.Interaction, button: discord.ui.Button) :
 		await interaction.response.send_modal(AnswerModal(self.form.title, self.form.save, self.form.text.value,
-		                                                  self.form.embed.value))
+		                                                  self.form.embed.value, self.form.extra))

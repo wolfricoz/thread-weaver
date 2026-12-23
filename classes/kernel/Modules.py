@@ -44,6 +44,8 @@ ROLES = "ROLES"
 SAFETY = "SAFETY"
 UTILITY = "UTILITY"
 AUTOMOD = "AUTOMOD"
+ENGAGEMENT = "ENGAGEMENT"
+BOOSTS = "BOOSTS"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
@@ -64,11 +66,19 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       covers=("ServerLogs", "MessageLogs", "MemberLogs", "VoiceLogs")),
 	Module(MODERATION, "Moderation",
 	       "Staff groups, cases (warnings, timeouts, kicks and notes) and automatic escalation.",
-	       covers=("StaffCommands", "ModerationCommands")),
+	       covers=("StaffCommands", "ModerationCommands",
+	               "PurgeCommands")),
 	Module(UTILITY, "Utility", "Details about members, roles and the server, and `/afk` for members who are away.",
 	       covers=("InfoCommands", "AfkCommands", "AfkListener")),
 	Module(AUTOMOD, "Automod", "Checks messages against your rules, and forum posts against the settings in `/forum`.",
 	       covers=("AutoModCommands", "AutoModListener", "PhishingFeedTask")),
+	Module(ENGAGEMENT, "Engagement", "Counting channels, voting on suggestions in a forum, and a starboard.",
+	       covers=("CountingCommands",
+	               "CountingListener",
+	               "SuggestionCommands",
+	               "StarboardCommands", "StarboardListener")),
+	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, gives boosters extra roles and thanks them.",
+	       covers=("BoostCommands", "BoostListener", "BoostTask")),
 )}
 
 

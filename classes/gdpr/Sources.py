@@ -7,18 +7,24 @@ import re
 import zlib
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, insert, or_, select, update
 
 from classes.automod import Infractions
+from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
-from database.database import AfkStatus, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
-	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
-	Servers, Staff, Tags
+from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
+	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
+	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
+	SuggestionVotes, Suggestions, Tags
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
+from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
+	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
+	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
+	SuggestionVotes, Suggestions, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -218,6 +224,22 @@ register("AFK status", lambda user_id : [
          on_removal="You're no longer AFK then.")
 
 
+# == Boosts (16) ==
+
+def _boosts(user_id: int) -> list[Record] :
+	return [Record(f"You boosted this server from {day(row.started_at)} " + (
+		"and still do" if row.ended_at is None else f"to {day(row.ended_at)}{', when you left' if row.left_at else ''}"),
+	               row.server_id, kept=row.ended_at is None)
+	        for row in GdprTransactions().rows(select(Boosts).where(Boosts.member_id == user_id).order_by(Boosts.started_at))]
+
+
+# A boost that is still going stays: the hourly comparison would write it back.
+register("Server boosts", _boosts, lambda user_id : GdprTransactions().apply(
+	delete(Boosts).where(Boosts.member_id == user_id, Boosts.ended_at.is_not(None))), tables=("boosts",),
+         on_removal="Boosts that have ended are deleted. While you boost a server, I need to know that for the booster "
+                    "perks. That goes 90 days after you stop.")
+
+
 # == Permission changes and channel snapshots (14, 11) ==
 
 def _permission_changes(user_id: int) -> list[PermissionChanges] :
@@ -280,6 +302,70 @@ _made("Permission templates", "permission template", PermissionTemplates, NOBODY
 _made("Role panels", "role panel", RolePanels, NOBODY, name="title")
 _made("Saved embeds", "embed", SavedEmbeds)
 _made("Tags", "tag", Tags)
+
+
+# == Counting (08) ==
+
+register("Counting", lambda user_id : [
+	Record(f"You sent the last number that counted in channel {row.channel_id}", row.server_id)
+	for row in GdprTransactions().rows(select(CountingChannels).where(CountingChannels.last_counter_id == user_id))],
+         lambda user_id : GdprTransactions().apply(update(CountingChannels).where(
+	         CountingChannels.last_counter_id == user_id).values(last_counter_id=None)), tables=("counting_channels",),
+         on_removal="The count stays, and I no longer know that you sent its last number.")
+
+
+# == Suggestions (08) ==
+
+def _suggestions(user_id: int) -> list[Record] :
+	records = []
+	for row in GdprTransactions().rows(select(Suggestions).where(
+			or_(Suggestions.author_id == user_id, Suggestions.decided_by == user_id)).order_by(Suggestions.thread_id)) :
+		if row.author_id == user_id :
+			why = f" on {day(row.decided_at)}, reason: {row.reason or '-'}" if row.decided_at else ""
+			records.append(Record(f"Post {row.thread_id} is your suggestion: {row.status}{why}", row.server_id))
+		if row.decided_by == user_id :
+			records.append(Record(f"Post {row.thread_id}: you decided on it, {day(row.decided_at)}", row.server_id))
+	return records
+
+
+register("Suggestions", _suggestions, lambda user_id : GdprTransactions().apply(
+	update(Suggestions).where(Suggestions.author_id == user_id).values(author_id=NOBODY, reason=None),
+	update(Suggestions).where(Suggestions.decided_by == user_id).values(decided_by=None)), tables=("suggestions",),
+         on_removal="I no longer know which suggestions are yours or which ones you decided on. The posts and messages "
+                    "themselves stay on Discord.")
+
+
+def _votes(user_id: int) -> list[Record] :
+	with DatabaseTransactions().createsession() as session :
+		return [Record(f"You voted {'for' if up else 'against'} the suggestion in post {thread_id}", server_id)
+		        for thread_id, up, server_id in session.execute(
+				select(SuggestionVotes.thread_id, SuggestionVotes.up, Suggestions.server_id)
+				.join(Suggestions, Suggestions.thread_id == SuggestionVotes.thread_id)
+				.where(SuggestionVotes.user_id == user_id).order_by(SuggestionVotes.thread_id))]
+
+
+register("Votes on suggestions", _votes, lambda user_id : GdprTransactions().apply(
+	delete(SuggestionVotes).where(SuggestionVotes.user_id == user_id)), tables=("suggestion_votes",),
+         on_removal="Your votes are deleted and no longer count.")
+
+
+# == Starboard (08) ==
+
+def _erase_stars(user_id: int) -> int :
+	"""The copies are on Discord, so a timed action that is due at once takes them down (classes/engagement/Starboard.py)."""
+	rows = GdprTransactions().rows(select(StarboardEntries).where(StarboardEntries.author_id == user_id))
+	return GdprTransactions().apply(
+		*(insert(ScheduledActions).values(server_id=row.server_id, kind=Starboard.REMOVE_KIND, target_id=row.message_id,
+		                                  run_at=func.now()) for row in rows),
+		update(StarboardEntries).where(StarboardEntries.author_id == user_id).values(author_id=NOBODY))
+
+
+register("Starboard", lambda user_id : [
+	Record(f"Your message {row.message_id} in channel {row.channel_id} is on the starboard, with {row.stars} stars",
+	       row.server_id) for row in
+	GdprTransactions().rows(select(StarboardEntries).where(StarboardEntries.author_id == user_id))],
+         _erase_stars, tables=("starboard_entries",),
+         on_removal="The copies of your messages on starboards are deleted. The messages themselves stay on Discord.")
 
 
 # == The bot itself ==
