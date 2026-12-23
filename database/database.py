@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import List
 
 import pymysql
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
 	create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
@@ -535,6 +535,33 @@ class StarboardEntries(Base) :
 	starboard_channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
 	starboard_message_id: Mapped[int] = mapped_column(BigInteger)
 	stars: Mapped[int] = mapped_column(BigInteger)
+
+
+class Feeds(Base) :
+	"""A feed whose new items are posted in a channel (section 10)."""
+	__tablename__ = "feeds"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The source's name in classes/feeds/sources, how staff see the feed, and what the bot reads. The address of a
+	# private feed can hold a key, so it's never logged.
+	source: Mapped[str] = mapped_column(String(20))
+	name: Mapped[str] = mapped_column(String(100))
+	address: Mapped[str] = mapped_column(Text)
+	role_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	message: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# The last items seen, newest first, as a JSON list of hashes. None until the first check.
+	recent_items: Mapped[str | None] = mapped_column(Text, nullable=True)
+	etag: Mapped[str | None] = mapped_column(Text, nullable=True)
+	last_modified: Mapped[str | None] = mapped_column(Text, nullable=True)
+	checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# Failed checks in a row.
+	failures: Mapped[int] = mapped_column(Integer, default=0)
+	# Why it's paused: a value from data/enums/Feeds.py. None while it runs.
+	paused: Mapped[str | None] = mapped_column(String(20), nullable=True)
+	# The staff member; None after their data was removed.
+	created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Staff(Base) :

@@ -70,6 +70,11 @@ def boost_channel_gone() -> LogEntry :
 	                "`/boost setup`.")
 
 
+def feeds_paused(text: str) -> LogEntry :
+	"""Feeds the bot stopped checking, and why (classes/feeds/Posting.py)."""
+	return LogEntry(text)
+
+
 def role_panel(text: str) -> LogEntry :
 	"""A change to a role panel, or a problem with one. No member, so the ignore lists never hide it."""
 	return LogEntry(text)

@@ -15,7 +15,7 @@ from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
-	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
+	Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
 	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
 	SuggestionVotes, Suggestions, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
@@ -281,6 +281,7 @@ _made("Permission templates", "permission template", PermissionTemplates, NOBODY
 _made("Role panels", "role panel", RolePanels, NOBODY, name="title")
 _made("Saved embeds", "embed", SavedEmbeds)
 _made("Tags", "tag", Tags)
+_made("Feeds", "feed", Feeds)
 
 
 # == Counting (08) ==

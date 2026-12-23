@@ -47,6 +47,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_UTILITY = "MODULE_UTILITY"
 	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
 	MODULE_BOOSTS = "MODULE_BOOSTS"
+	MODULE_FEEDS = "MODULE_FEEDS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
