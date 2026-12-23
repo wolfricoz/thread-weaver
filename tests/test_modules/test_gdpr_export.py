@@ -47,6 +47,8 @@ NOT_A_MEMBER = {
 	"panel_id" : "a role panel",
 	"embed_id" : "a saved embed",
 	"member_count" : "a number of members",
+	"channel_id" : "a channel", "message_id" : "the bot's own message",
+	"staff_role_id" : "a role", "parent_id" : "a channel",
 }
 # Tables that hold a member's ID but aren't registered, with the reason. Prefer registering without an erase function.
 NOT_REGISTERED: dict[str, str] = {}

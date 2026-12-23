@@ -477,6 +477,49 @@ class Boosts(Base) :
 	                        postgresql_where=text("ended_at IS NULL")),)
 
 
+class TicketPanels(Base) :
+	"""A message with a button for each kind of ticket (section 07)."""
+	__tablename__ = "ticket_panels"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# Where it's posted, or will be. The message is empty until it's posted.
+	channel_id: Mapped[int] = mapped_column(BigInteger)
+	message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	text: Mapped[str | None] = mapped_column(Text, nullable=True)
+	embed_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("saved_embeds.id", ondelete="SET NULL"),
+	                                             nullable=True)
+
+
+class TicketTypes(Base) :
+	"""A kind of ticket: its button, who handles it and where its threads go (section 07)."""
+	__tablename__ = "ticket_types"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# Only modmail can do without a panel: members open it with a DM.
+	panel_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ticket_panels.id", ondelete="SET NULL"),
+	                                             nullable=True, index=True)
+	name: Mapped[str] = mapped_column(String(40))
+	emoji: Mapped[str | None] = mapped_column(String(100), nullable=True)
+	staff_role_id: Mapped[int] = mapped_column(BigInteger)
+	# "thread" (private) or "forum" (classes/tickets/Panels.py); it follows from the channel.
+	mode: Mapped[str] = mapped_column(String(20))
+	parent_id: Mapped[int] = mapped_column(BigInteger)
+	# JSON: up to 5 of {"question": ..., "required": ...}.
+	form: Mapped[str] = mapped_column(Text, default="[]")
+	opening_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# Modmail: the member is reached by DM and never sees the thread.
+	contact: Mapped[bool] = mapped_column(Boolean, default=False)
+
+	__table_args__ = (UniqueConstraint("server_id", "name", name="ticket_types_server_id_name_unique"),
+	                  # One modmail per server, or a DM wouldn't know where to go.
+	                  Index("ticket_types_contact_unique", "server_id", unique=True, postgresql_where=text("contact")))
+
+	@property
+	def questions(self) -> list[tuple[str, bool]] :
+		"""The form's questions, and whether each must be answered."""
+		return [(item["question"], item["required"]) for item in json.loads(self.form)]
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

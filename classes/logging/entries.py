@@ -70,6 +70,11 @@ def role_panel(text: str) -> LogEntry :
 	return LogEntry(text)
 
 
+def ticket_setting(text: str) -> LogEntry :
+	"""A change to a ticket panel or type (classes/tickets/Panels.py). No member, so the ignore lists never hide it."""
+	return LogEntry(text)
+
+
 def permission_template(user_id: int, action: str, name: str) -> LogEntry :
 	"""A permission template that was created, changed or deleted (/permissions template)."""
 	shown = discord.utils.escape_markdown(one_line(name))

@@ -1,0 +1,337 @@
+"""/ticket: staff set up ticket panels and types (section 07).
+
+The rules are in classes/tickets/Panels.py.
+"""
+from contextlib import asynccontextmanager
+
+import discord
+from discord import app_commands
+from discord.app_commands import Choice
+from discord.ext.commands import Bot, GroupCog
+
+from classes.automation.Embeds import EmbedTransactions
+from classes.automation.common import Refused, name_choices, pages
+from classes.kernel.Modules import TICKETS, ModuleCog
+from classes.kernel.StaffScopes import MANAGE_TICKETS, has_scope, require_scope
+from classes.permissions.Roles import safe_name
+from classes.roles.RolePicks import say
+from classes.support.Transformers import TextChannelOption, ThreadParentOption
+from classes.tickets import Panels
+from database.database import TicketPanels, TicketTypes
+from database.transactions.TicketTransactions import TicketTransactions
+from views.tickets.TypeModals import OpeningModal, QuestionsModal
+
+Text = app_commands.Range[str, 1, 2000]
+Name = app_commands.Range[str, 1, Panels.MAX_NAME]
+Emoji = app_commands.Range[str, 1, 100]
+
+
+@asynccontextmanager
+async def refusals(interaction: discord.Interaction) :
+	"""Answers a refused change with its reason."""
+	try :
+		yield
+	except Refused as refused :
+		await say(interaction, str(refused))
+
+
+def _panel(interaction: discord.Interaction, value: str) -> TicketPanels :
+	"""The panel picked from the list. A staff group limited to channels can only change the panels in them."""
+	panel = TicketTransactions().panel(int(value)) if value.isascii() and value.isdecimal() and len(value) < 19 else None
+	if panel is None or panel.server_id != interaction.guild.id :
+		raise Refused("Pick a panel from the list.")
+	if not has_scope(interaction.user, MANAGE_TICKETS, interaction.guild.get_channel(panel.channel_id)) :
+		raise Refused(f"You can't change panels in <#{panel.channel_id}>.")
+	return panel
+
+
+def _type(interaction: discord.Interaction, name: str) -> TicketTypes :
+	"""The type picked from the list. A staff group limited to channels can only change types with tickets in them."""
+	kind = TicketTransactions().type_by_name(interaction.guild.id, " ".join(name.split()))
+	if kind is None :
+		raise Refused("Pick a ticket type from the list.")
+	if not has_scope(interaction.user, MANAGE_TICKETS, interaction.guild.get_channel(kind.parent_id)) :
+		raise Refused(f"You can't change ticket types in <#{kind.parent_id}>.")
+	return kind
+
+
+def _may_ask(interaction: discord.Interaction) -> bool :
+	"""Discord also asks for suggestions for members who may not use the command."""
+	return interaction.guild is not None and has_scope(interaction.user, MANAGE_TICKETS, interaction.channel)
+
+
+async def _panels(interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+	"""Autocomplete: the server's panels."""
+	if not _may_ask(interaction) :
+		return []
+	found = []
+	for panel in TicketTransactions().panels(interaction.guild.id) :
+		channel = interaction.guild.get_channel(panel.channel_id)
+		types = ", ".join(kind.name for kind in TicketTransactions().types(panel.server_id, panel.id))
+		found.append(Choice(name=f"#{panel.id} in {channel or 'a deleted channel'}: {types or 'no types yet'}"[:100],
+		                    value=str(panel.id)))
+	return [choice for choice in found if current.lower() in choice.name.lower()][:25]
+
+
+async def _types(interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+	"""Autocomplete: the server's ticket types."""
+	if not _may_ask(interaction) :
+		return []
+	names = [kind.name for kind in TicketTransactions().types(interaction.guild.id)]
+	return [Choice(name=name, value=name) for name in names if current.lower() in name.lower()][:25]
+
+
+async def _embeds(interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+	"""Autocomplete: the server's saved embeds."""
+	return name_choices(EmbedTransactions().names(interaction.guild.id), current) if _may_ask(interaction) else []
+
+
+@app_commands.guild_only()
+class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: members ask your staff for help") :
+	"""Tickets: members press a button and get a thread with your staff."""
+	module = TICKETS
+
+	panel = app_commands.Group(name="panel", description="The messages with buttons that open tickets")
+	type = app_commands.Group(name="type", description="The kinds of ticket: who handles them and where they go")
+
+	def __init__(self, bot: Bot) :
+		self.bot = bot
+
+	# == Panels ==
+
+	@panel.command(name="create", description="Make a message with buttons that open tickets")
+	@app_commands.describe(text="The text above the buttons; type \\n for a new line", embed="A saved embed to show",
+	                       channel="Where it will be posted (default: here)")
+	@app_commands.autocomplete(embed=_embeds)
+	@require_scope(MANAGE_TICKETS)
+	async def panel_create(self, interaction: discord.Interaction, text: Text | None = None, embed: str | None = None,
+	                       channel: TextChannelOption | None = None) :
+		"""
+		Makes a panel. Add ticket types to it with `/ticket type add`: each one is a button. Then post it with
+		`/ticket panel post`.
+
+		Give it a text, a saved embed (`/embed create`), or both. You can use the placeholders `{server}` and
+		`{member_count}`.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		async with refusals(interaction) :
+			channel = channel or interaction.channel
+			if not isinstance(channel, discord.TextChannel) :
+				raise Refused("Pick a text channel with `channel`.")
+			if not has_scope(interaction.user, MANAGE_TICKETS, channel) :
+				raise Refused(f"You can't make panels in {channel.mention}.")
+			panel = Panels.create_panel(interaction.user, channel, text or (None if embed else Panels.DEFAULT_TEXT), embed)
+			await say(interaction, f"Made panel #{panel.id}. Add ticket types with `/ticket type add`, then post it in "
+			                       f"{channel.mention} with `/ticket panel post`.")
+
+	@panel.command(name="edit", description="Replace the text and embed of a ticket panel")
+	@app_commands.describe(panel="The panel", text="The new text; type \\n for a new line", embed="A saved embed to show")
+	@app_commands.autocomplete(panel=_panels, embed=_embeds)
+	@require_scope(MANAGE_TICKETS)
+	async def panel_edit(self, interaction: discord.Interaction, panel: str, text: Text | None = None,
+	                     embed: str | None = None) :
+		"""
+		Replaces both: leave the text or the embed out and it goes. The posted panel is updated.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			found = _panel(interaction, panel)
+			Panels.edit_panel(interaction.user, found, text, embed)
+			await say(interaction, f"Changed the panel. {await Panels.refresh(interaction.guild, found.id)}")
+
+	@panel.command(name="post", description="Post a ticket panel, or move it to another channel")
+	@app_commands.describe(panel="The panel", channel="Where to post it (default: the channel it was made for)")
+	@app_commands.autocomplete(panel=_panels)
+	@require_scope(MANAGE_TICKETS)
+	async def panel_post(self, interaction: discord.Interaction, panel: str, channel: TextChannelOption | None = None) :
+		"""
+		Posts the panel. If it was posted before, the old message is removed. You need to be able to post in the channel
+		yourself.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			await say(interaction, await Panels.post(interaction.user, _panel(interaction, panel), channel))
+
+	@panel.command(name="delete", description="Delete a ticket panel, its message and its ticket types")
+	@app_commands.describe(panel="The panel")
+	@app_commands.autocomplete(panel=_panels)
+	@require_scope(MANAGE_TICKETS)
+	async def panel_delete(self, interaction: discord.Interaction, panel: str) :
+		"""
+		Deletes the panel, its posted message and its ticket types. Close its open tickets first.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			await say(interaction, await Panels.delete_panel(interaction.user, _panel(interaction, panel)))
+
+	# == Types ==
+
+	@type.command(name="add", description="Add a kind of ticket to a panel")
+	@app_commands.describe(panel="The panel to put its button on", name="What the button says, such as Report a member",
+	                       staff_role="The role that handles these tickets",
+	                       channel="A text channel for private threads, or a forum for posts others can read",
+	                       emoji="A standard emoji, or one of this server's",
+	                       public="Set to True if everyone on the server may read these tickets (only for a forum)")
+	@app_commands.autocomplete(panel=_panels)
+	@require_scope(MANAGE_TICKETS)
+	async def type_add(self, interaction: discord.Interaction, panel: str, name: Name, staff_role: discord.Role,
+	                   channel: ThreadParentOption, emoji: Emoji | None = None, public: bool = False) :
+		"""
+		Adds a ticket type, up to 25 per panel. Its button appears on the posted panel.
+
+		- With a text channel, each ticket is a private thread for the member and the staff role.
+		- With a forum, each ticket is a post that everyone who can see the forum can read. If everyone on the server can
+		  see it, you have to confirm that with `public`.
+
+		The staff role must be able to see the channel, and the bot must be able to mention the role: that is how staff get
+		into a ticket. On Discord, members with Manage Threads in the channel can also open every private thread. The reply
+		tells you who that is.
+
+		A member can have one open ticket of each type. Add questions with `/ticket type form`, and change the first message
+		with `/ticket type message`.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			found = _panel(interaction, panel)
+			kind = Panels.add_type(interaction.user, found, name, staff_role, channel, emoji, public)
+			await say(interaction, f"Added {Panels.name_of(kind)}. {await Panels.refresh(interaction.guild, found.id)}"
+			                       f"{Panels.notes(channel, staff_role)}")
+
+	@type.command(name="edit", description="Change a kind of ticket")
+	@app_commands.describe(type="The ticket type", name="What the button says", staff_role="The role that handles these tickets",
+	                       channel="Where new tickets go: a text channel or a forum",
+	                       emoji="A standard emoji, or one of this server's; type none for no emoji",
+	                       panel="Move its button to this panel",
+	                       public="Set to True if everyone on the server may read these tickets (only for a forum)")
+	@app_commands.autocomplete(type=_types, panel=_panels)
+	@require_scope(MANAGE_TICKETS)
+	async def type_edit(self, interaction: discord.Interaction, type: str, name: Name | None = None,
+	                    staff_role: discord.Role | None = None, channel: ThreadParentOption | None = None,
+	                    emoji: Emoji | None = None, panel: str | None = None, public: bool = False) :
+		"""
+		Changes what you fill in and keeps the rest. The posted panel is updated. Tickets that are already open stay where
+		they are, and a new staff role isn't added to their threads.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			before = _type(interaction, type)
+			kind = Panels.edit_type(interaction.user, before, name, staff_role, channel, emoji,
+			                        panel and _panel(interaction, panel), public)
+			if before.panel_id != kind.panel_id :
+				await Panels.refresh(interaction.guild, before.panel_id)
+			text = f"Changed {Panels.name_of(kind)}. {await Panels.refresh(interaction.guild, kind.panel_id)}"
+			if staff_role or channel :
+				text += Panels.notes(interaction.guild.get_channel(kind.parent_id), interaction.guild.get_role(kind.staff_role_id))
+			await say(interaction, text)
+
+	@type.command(name="form", description="Ask members up to 5 questions when they open this ticket")
+	@app_commands.describe(type="The ticket type")
+	@app_commands.autocomplete(type=_types)
+	@require_scope(MANAGE_TICKETS)
+	async def type_form(self, interaction: discord.Interaction, type: str) :
+		"""
+		Opens a form with room for five questions. Members answer them before the ticket opens, and the answers are posted in
+		it. End a question with *(optional)* if they can skip it. Empty all fields for no form.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		async with refusals(interaction) :
+			kind = _type(interaction, type)
+
+			async def save(submitted: discord.Interaction, questions: list[str]) -> None :
+				count = Panels.set_form(submitted.user, kind, questions)
+				await say(submitted, f"{Panels.name_of(kind)} now asks {count} question(s)." if count
+				else f"{Panels.name_of(kind)} no longer has a form.")
+
+			await interaction.response.send_modal(QuestionsModal(kind, save))
+
+	@type.command(name="message", description="Change what this ticket opens with")
+	@app_commands.describe(type="The ticket type")
+	@app_commands.autocomplete(type=_types)
+	@require_scope(MANAGE_TICKETS)
+	async def type_message(self, interaction: discord.Interaction, type: str) :
+		"""
+		Opens a form for the first message in the ticket. Leave it empty for the default text. You can use the
+		[placeholders](../placeholders.md) and `{ticket}`, the ticket's number. Below your text, the bot always tells the
+		member who can read the ticket and what is kept of it.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		async with refusals(interaction) :
+			kind = _type(interaction, type)
+
+			async def save(submitted: discord.Interaction, text: str) -> None :
+				Panels.set_opening(submitted.user, kind, text)
+				await say(submitted, f"Changed the message that {Panels.name_of(kind)} opens with." if text.strip()
+				else f"{Panels.name_of(kind)} opens with the default message again.")
+
+			await interaction.response.send_modal(OpeningModal(kind, save))
+
+	@type.command(name="remove", description="Remove a kind of ticket")
+	@app_commands.describe(type="The ticket type")
+	@app_commands.autocomplete(type=_types)
+	@require_scope(MANAGE_TICKETS)
+	async def type_remove(self, interaction: discord.Interaction, type: str) :
+		"""
+		Takes its button off the panel. Close its open tickets first. Closed tickets stay on Discord, but can't be reopened.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			kind = _type(interaction, type)
+			Panels.remove_type(interaction.user, kind)
+			await say(interaction, f"Removed {Panels.name_of(kind)}. {await Panels.refresh(interaction.guild, kind.panel_id)}")
+
+	@app_commands.command(name="setup", description="Show the ticket panels and types, and what's wrong with them")
+	@require_scope(MANAGE_TICKETS)
+	async def overview(self, interaction: discord.Interaction) :
+		"""
+		Lists every panel with its ticket types, where their tickets go and who handles them. If a type can't be opened, it
+		says why.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		guild = interaction.guild
+		lines = []
+		for panel in TicketTransactions().panels(guild.id) :
+			lines.append(f"**Panel #{panel.id}**: {Panels.link(panel) if panel.message_id else 'not posted yet'}")
+			lines += [self._line(guild, kind) for kind in TicketTransactions().types(guild.id, panel.id)] or ["- No ticket types yet."]
+		loose = [kind for kind in TicketTransactions().types(guild.id) if kind.panel_id is None]
+		lines += ["**Without a panel**", *(self._line(guild, kind) for kind in loose)] if loose else []
+		for page in pages(lines or ["This server has no ticket panels. Make one with `/ticket panel create`."]) :
+			await say(interaction, page)
+
+	@staticmethod
+	def _line(guild: discord.Guild, kind: TicketTypes) -> str :
+		where = "posts" if kind.mode == Panels.FORUM else "private threads"
+		why = Panels.problem_of(guild, kind)
+		form = f", {len(kind.questions)} question(s)" if kind.questions else ""
+		return (f"- {kind.emoji or ''} **{safe_name(kind.name)}**: {where} in <#{kind.parent_id}>, handled by "
+		        f"<@&{kind.staff_role_id}>{form}" + (f"\n  ⚠️ Can't be opened: {why}" if why else ""))
+
+
+async def setup(bot: Bot) :
+	await bot.add_cog(TicketCommands(bot))
