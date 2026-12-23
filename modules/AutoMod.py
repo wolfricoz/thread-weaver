@@ -77,6 +77,10 @@ class AutoModCommands(ModuleCog, GroupCog, name="automod", description="Rules th
 		can have several rules of the same kind, for example a list of words that is only logged and one that gets a
 		timeout. Without an `action` you get what suits the kind of rule.
 
+		**Kinds of rule:** words and regexes, invites to other servers, links, phishing links, mass mentions, floods, repeated
+		messages, capitals, emoji, attachments, zalgo and invisible text, spam bots (the same image several times), and
+		channels for only media or only text.
+
 		Every action except *only log it* also deletes the message. Warnings, timeouts and kicks are cases: they show in
 		`/history` and count for `/escalation`. If a message breaks several rules, only the strongest action happens.
 
