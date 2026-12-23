@@ -180,3 +180,27 @@ What anti-nuke does at the limit for times that staff permissions are given to a
 
 ### ANTINUKE_RESPONSE_BOT_ADD
 What anti-nuke does at the limit for added bots: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### RAID_ENABLED
+Whether raid detection steps in: `ENABLED` or `DISABLED` (default). Set it with `/raid switch`.
+
+### RAID_JOINS
+How many joins within the seconds below count as a raid: 1 to 500, or 0 to not watch joins. If you never set it, 10. Set it with `/raid settings`.
+
+### RAID_JOIN_SECONDS
+The seconds for the joins above: 5 to 600. If you never set it, 30. Set it with `/raid settings`.
+
+### RAID_MESSAGES
+How many messages in the whole server within 10 seconds count as a raid: 1 to 1000, or 0 to not watch them. If you never set it, 100. Set it with `/raid settings`.
+
+### RAID_TIMEOUT_MINUTES
+How many minutes a new member who writes something during a raid is timed out: 1 to 1440, or 0 for no timeout. If you never set it, 60. Set it with `/raid settings`.
+
+### RAID_QUIET_MINUTES
+After how many quiet minutes raid protection ends by itself: 1 to 1440. If you never set it, 10. Set it with `/raid settings`.
+
+### RAID_PANIC
+Whether a raid also switches panic mode on: `ENABLED` or `DISABLED` (default). Set it with `/raid settings`.
+
+### RAID_CHANNELS
+The channels that are locked during a raid. Set them with `/raid channel`.

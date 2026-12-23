@@ -109,9 +109,18 @@ def register(get_guild: Callable[[int], discord.Guild | None]) -> None :
 			logging.warning(f"Panic mode in {action.guild_id} should end, but the server isn't available. Trying again later.")
 			Scheduler.schedule(action.guild_id, END, datetime.now(timezone.utc) + RETRY)
 			return
-		spawn(off(guild), "ending panic mode")  # not awaited: this runs in the queue
+		spawn(_end_or_retry(guild), "ending panic mode")  # not awaited: this runs in the queue
 
 	Scheduler.register(END, ended)
+
+
+async def _end_or_retry(guild: discord.Guild) -> None :
+	"""The booked end is gone once it ran, so a failure books a new one."""
+	try :
+		await off(guild)
+	except Exception as e :
+		logging.error(f"Panic mode in {guild.id} couldn't end, trying again later: {type(e).__name__}")
+		Scheduler.schedule(guild.id, END, datetime.now(timezone.utc) + RETRY)
 
 
 async def resume(guild: discord.Guild) -> None :

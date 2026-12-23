@@ -268,6 +268,10 @@ def antinuke(report: str) -> LogEntry :
 	return LogEntry(report)
 
 
+def raid(report: str) -> LogEntry :
+	return LogEntry(report)
+
+
 def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
 	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
 	                f"trusted list.")

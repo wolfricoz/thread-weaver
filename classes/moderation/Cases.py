@@ -132,9 +132,9 @@ def _setup_problem(guild_id: int, kind: CaseType, user: discord.abc.User, source
 async def open_case(guild: discord.Guild, kind: CaseType, user: discord.Member | discord.User, reason: str | None = None,
                     *, moderator: discord.Member | None = None, source: CaseSource = CaseSource.STAFF,
                     duration: timedelta | None = None, evidence: str | None = None,
-                    file: tuple[str, bytes] | None = None) -> CaseResult :
+                    file: tuple[str, bytes] | None = None, tell: bool = True) -> CaseResult :
 	"""Punishes the member and saves the case. See the top of this file. `file` (name, content) is kept in the
-	moderation log only; the case names it."""
+	moderation log only; the case names it. `tell=False`: no DM, for many members at once, such as in a raid."""
 	if (moderator is None) == (source == CaseSource.STAFF) :
 		raise ValueError("A staff case needs a moderator, and an automatic one a source")
 	if (duration is None) == (kind == CaseType.TIMEOUT) :
@@ -154,7 +154,7 @@ async def open_case(guild: discord.Guild, kind: CaseType, user: discord.Member |
 	dm = DmStatus.OFF
 	if kind == CaseType.KICK :
 		# First, because the bot can't reach someone it no longer shares a server with.
-		dm, message = await PunishmentDMs.send(guild, kind, user, reason)
+		dm, message = await PunishmentDMs.send(guild, kind, user, reason) if tell else (dm, None)
 		try :
 			await _punish(kind, user, None, audit_reason)
 		except CaseRefused :
@@ -163,7 +163,7 @@ async def open_case(guild: discord.Guild, kind: CaseType, user: discord.Member |
 	elif kind == CaseType.TIMEOUT :
 		user = await _punish(kind, user, until, audit_reason)
 	case = _save(guild.id, kind, columns)
-	if kind != CaseType.KICK :
+	if kind != CaseType.KICK and tell :
 		dm, _ = await PunishmentDMs.send(guild, kind, user, reason, duration, until)
 
 	logged = LogRouter.post(guild, LogCategory.MODERATION, entries.case_opened(case, file))

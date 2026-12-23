@@ -163,3 +163,65 @@ Permissions:
 
 ---
 
+### `switch`
+
+**Usage:** `/raid switch <state>`
+
+> Raid detection steps in when many members join, or many messages are posted, within seconds. It locks the channels
+you picked, pauses invites, times out new members who write something, and alerts you. It ends by itself after a
+quiet period and puts everything back. It's off until you switch it on, and it never bans: use Banwatch's `/mass_ban`
+for that.
+
+Permissions:
+- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+- The bot needs Manage Roles, Manage Channels, Manage Server and Timeout Members
+
+---
+
+### `status`
+
+**Usage:** `/raid status`
+
+> Shows when raid detection steps in and what it then does.
+
+Permissions:
+- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+
+---
+
+### `channel`
+
+**Usage:** `/raid channel <action> <channel>`
+
+> Pick the channels where new members can write. In a raid they become read-only, and afterwards they get their own
+permissions back.
+
+Permissions:
+- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+
+---
+
+### `settings`
+
+**Usage:** `/raid settings <joins> <seconds> <messages> <timeout> <quiet> <panic>`
+
+> Fill in only what you want to change. On a busy server, set `messages` well above what is normal within 10 seconds.
+New members are those who joined during the raid or in the hour before it.
+
+Permissions:
+- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+
+---
+
+### `end`
+
+**Usage:** `/raid end`
+
+> Opens the locked channels again, exactly as they were, and resumes the invites if I paused them. Members who were
+timed out stay timed out.
+
+Permissions:
+- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+
+---
+

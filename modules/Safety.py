@@ -1,7 +1,7 @@
-"""/safety, /panic and /antinuke. The work is done in classes/safety/.
+"""/safety, /panic, /antinuke and /raid. The work is done in classes/safety/.
 
-Only the server owner changes the settings: whoever takes over a staff account could otherwise switch the protection
-off first.
+Only the server owner changes the settings of anti-nuke and panic mode: whoever takes over a staff account could
+otherwise switch the protection off first. Raid detection is against people without power, so staff can change that.
 """
 import functools
 import logging
@@ -12,16 +12,17 @@ from discord.ext.commands import Bot, Cog
 from discord_py_utilities.permissions import check_missing_channel_permissions
 from sqlalchemy.exc import SQLAlchemyError
 
+from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Modules import ModuleCog, SAFETY
 from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import PANIC_MODE, RESTORE_ROLES, require_scope
 from classes.kernel.config.utils import ConfigUtils
 from classes.permissions.Roles import safe_name
-from classes.safety import Alerts, AntiNuke, Lockdown, Panic, Settings
+from classes.safety import Alerts, AntiNuke, Lockdown, Panic, RaidDetection, Settings
 from classes.safety.AntiNuke import AntiNukeError
 from classes.safety.Lockdown import CAUSES, ENDING, LockdownError
 from classes.support.PermissionNotice import humanize_permission
-from classes.support.Transformers import TextChannelOption
+from classes.support.Transformers import AnyChannelOption, TextChannelOption
 from classes.templating import fit
 from resources.configs.ConfigMapping import ConfigMapping
 
@@ -33,8 +34,10 @@ NEEDED = {
 	"manage_channels" : "lock channels",
 	"manage_guild"    : "pause invites",
 	"kick_members"    : "kick an attacker, if you choose that response",
+	"moderate_members" : "time out raiders",
 }
 ON_OFF = [app_commands.Choice(name="On", value="on"), app_commands.Choice(name="Off", value="off")]
+ADD_REMOVE = [app_commands.Choice(name="Add", value="add"), app_commands.Choice(name="Remove", value="remove")]
 THREATS = [app_commands.Choice(name=label, value=threat) for threat, (_, label, _) in AntiNuke.WATCHED.items()]
 RESPONSES = [app_commands.Choice(name=label.capitalize(), value=response) for response, label in
              AntiNuke.RESPONSES.items()]
@@ -94,11 +97,14 @@ class SafetyCommands(ModuleCog) :
 	                              guild_only=True)
 	panic = app_commands.Group(name="panic", description="Lock the whole server in an emergency", guild_only=True)
 
+	raid = app_commands.Group(name="raid", description="Notice a raid and lock the server's open channels", guild_only=True)
+
 	def __init__(self, bot: Bot) :
 		self.bot = bot
 		self._started = False
 		self._resumed: set[int] = set()
 		Panic.register(bot.get_guild)
+		RaidDetection.register(bot.get_guild)
 
 	@Cog.listener("on_ready")
 	async def finish_what_a_restart_interrupted(self) :
@@ -120,6 +126,7 @@ class SafetyCommands(ModuleCog) :
 		try :
 			await Lockdown.resume(guild)
 			await Panic.resume(guild)
+			await RaidDetection.resume(guild)
 		except Exception as e :
 			self._resumed.discard(guild.id)  # so it's tried again when the server comes back
 			logging.error(f"Safety: {guild.id} couldn't be resumed: {type(e).__name__}", exc_info=True)
@@ -139,7 +146,8 @@ class SafetyCommands(ModuleCog) :
 		guild = interaction.guild
 		antinuke = "on" if AntiNuke.is_on(guild.id) else "off"
 		await _say(interaction, "\n".join([
-			*self._alert_lines(guild), f"**Anti-nuke:** {antinuke}. More with `/antinuke status`", *self._panic_lines(guild),
+			*self._alert_lines(guild), f"**Anti-nuke:** {antinuke}. More with `/antinuke status`",
+			f"**Raid detection:** {'on' if RaidDetection.is_on(guild.id) else 'off'}. More with `/raid status`", *self._panic_lines(guild),
 			*self._missing(guild)]))
 
 	@staticmethod
@@ -400,6 +408,150 @@ class SafetyCommands(ModuleCog) :
 		"""
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		await _say(interaction, await AntiNuke.restore(interaction.guild, user.id, interaction.user))
+
+
+	# == /raid ==
+
+	@raid.command(name="switch", description="Switch raid detection on or off")
+	@app_commands.describe(state="On or off")
+	@app_commands.choices(state=ON_OFF)
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def raid_switch(self, interaction: discord.Interaction, state: app_commands.Choice[str]) :
+		"""
+		Raid detection steps in when many members join, or many messages are posted, within seconds. It locks the channels
+		you picked, pauses invites, times out new members who write something, and alerts you. It ends by itself after a
+		quiet period and puts everything back. It's off until you switch it on, and it never bans: use Banwatch's `/mass_ban`
+		for that.
+
+		Permissions:
+		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+		- The bot needs Manage Roles, Manage Channels, Manage Server and Timeout Members
+		"""
+		on = state.value == "on"
+		value = "ENABLED" if on else "DISABLED"
+		Settings.save(interaction.guild.id, ConfigMapping.RAID_ENABLED, value)
+		_log_change(interaction, {ConfigMapping.RAID_ENABLED : value})
+		await _say(interaction, "\n".join(["Raid detection is on.", *self._raid_gaps(interaction.guild)]) if on else
+		"Raid detection is off. A raid that is going on now still ends by itself, or with `/raid end`.")
+
+	@raid.command(name="status", description="See the limits, the channels, and whether a raid is going on")
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def raid_status(self, interaction: discord.Interaction) :
+		"""
+		Shows when raid detection steps in and what it then does.
+
+		Permissions:
+		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+		"""
+		guild = interaction.guild
+
+		def setting(key: str) -> int :
+			return RaidDetection.number(guild.id, key)
+
+		joins, messages = setting(ConfigMapping.RAID_JOINS), setting(ConfigMapping.RAID_MESSAGES)
+		minutes = setting(ConfigMapping.RAID_TIMEOUT_MINUTES)
+		chosen = RaidDetection.channels(guild)
+		lines = [
+			f"**Raid detection:** {'on' if RaidDetection.is_on(guild.id) else 'off'}",
+			f"- Joins: {f'{joins} within {setting(ConfigMapping.RAID_JOIN_SECONDS)} seconds' if joins else 'not watched'}",
+			f"- Messages in the whole server: "
+			f"{f'{messages} within {RaidDetection.MESSAGE_SECONDS} seconds' if messages else 'not watched'}",
+			f"- New members who write during a raid: {f'timed out for {minutes} minutes' if minutes else 'nothing happens'}",
+			f"- Ends after {setting(ConfigMapping.RAID_QUIET_MINUTES)} quiet minutes",
+			f"- Panic mode in a raid: {'yes' if Settings.switched_on(guild.id, ConfigMapping.RAID_PANIC) else 'no'}",
+			f"- Channels to lock: {', '.join(channel.mention for channel in chosen) or 'none'}"]
+		if RaidDetection.is_going_on(guild.id) or Lockdown.get(guild.id, Lockdown.RAID) :
+			lines.insert(0, "🚨 **A raid is going on.** End the protection with `/raid end`.")
+		await _say(interaction, "\n".join([*lines, *self._raid_gaps(guild)]))
+
+	@staticmethod
+	def _raid_gaps(guild: discord.Guild) -> list[str] :
+		"""What raid detection can't do on this server now."""
+		lines, held = [], guild.me.guild_permissions
+		if not RaidDetection.channels(guild) :
+			lines.append("⚠️ No channels are picked, so in a raid I only pause the invites. Pick them with `/raid channel`.")
+		if missing := [f"**{humanize_permission(name)}**" for name in ("manage_roles", "manage_channels", "manage_guild",
+		                                                               "moderate_members") if not getattr(held, name)] :
+			lines.append(f"⚠️ I'm missing {', '.join(missing)}. `/safety status` says what for.")
+		return lines
+
+	@raid.command(name="channel", description="Pick a channel to lock in a raid, or take it off the list")
+	@app_commands.describe(action="Add or remove", channel="A channel, or a category with the channels in it")
+	@app_commands.choices(action=ADD_REMOVE)
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def raid_channel(self, interaction: discord.Interaction, action: app_commands.Choice[str],
+	                       channel: AnyChannelOption) :
+		"""
+		Pick the channels where new members can write. In a raid they become read-only, and afterwards they get their own
+		permissions back.
+
+		Permissions:
+		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+		"""
+		guild_id, key = interaction.guild.id, ConfigMapping.RAID_CHANNELS
+		if action.value == "remove" :
+			if not ConfigData().remove_from_id_list(guild_id, key, channel.id) :
+				raise Refused(f"{channel.mention} isn't on the list.")
+		else :
+			if len(ConfigData().get_id_list(guild_id, key)) >= RaidDetection.MAX_CHANNELS :
+				raise Refused(f"The list can hold {RaidDetection.MAX_CHANNELS} channels. Pick a category instead.")
+			if not ConfigData().add_to_id_list(guild_id, key, channel.id) :
+				raise Refused(f"{channel.mention} is on the list already.")
+		_log_change(interaction, {key : f"{'removed' if action.value == 'remove' else 'added'} #{channel.name}"})
+		await _say(interaction, f"In a raid I {'no longer' if action.value == 'remove' else 'now'} lock {channel.mention}.")
+
+	@raid.command(name="settings", description="Change when raid detection steps in and what it does")
+	@app_commands.describe(joins="This many joins is a raid (default 10); 0 to not watch joins",
+	                       seconds="Within this many seconds (default 30)",
+	                       messages="This many messages within 10 seconds is a raid (default 100); 0 to not watch them",
+	                       timeout="Minutes of timeout for new members who write in a raid (default 60); 0 for none",
+	                       quiet="End after this many quiet minutes (default 10)",
+	                       panic="Switch panic mode on too")
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def raid_settings(self, interaction: discord.Interaction, joins: app_commands.Range[int, 0, 500] | None = None,
+	                        seconds: app_commands.Range[int, 5, 600] | None = None,
+	                        messages: app_commands.Range[int, 0, 1000] | None = None,
+	                        timeout: app_commands.Range[int, 0, 1440] | None = None,
+	                        quiet: app_commands.Range[int, 1, 1440] | None = None, panic: bool | None = None) :
+		"""
+		Fill in only what you want to change. On a busy server, set `messages` well above what is normal within 10 seconds.
+		New members are those who joined during the raid or in the hour before it.
+
+		Permissions:
+		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+		"""
+		given = {ConfigMapping.RAID_JOINS : joins, ConfigMapping.RAID_JOIN_SECONDS : seconds,
+		         ConfigMapping.RAID_MESSAGES : messages, ConfigMapping.RAID_TIMEOUT_MINUTES : timeout,
+		         ConfigMapping.RAID_QUIET_MINUTES : quiet,
+		         ConfigMapping.RAID_PANIC : None if panic is None else "ENABLED" if panic else "DISABLED"}
+		changes = {key : value for key, value in given.items() if value is not None}
+		if not changes :
+			raise Refused("Fill in at least one option. `/raid status` shows what is set now.")
+		for key, value in changes.items() :
+			Settings.save(interaction.guild.id, key, value)
+		_log_change(interaction, changes)
+		await _say(interaction, "Saved. `/raid status` shows everything.")
+
+	@raid.command(name="end", description="End raid protection now")
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def raid_end(self, interaction: discord.Interaction) :
+		"""
+		Opens the locked channels again, exactly as they were, and resumes the invites if I paused them. Members who were
+		timed out stay timed out.
+
+		Permissions:
+		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		text = await RaidDetection.end(interaction.guild, interaction.user.id)
+		if text is None :
+			raise Refused("There is no raid going on.")
+		await _say(interaction, text)
 
 
 async def setup(bot: Bot) :

@@ -18,6 +18,7 @@ from discord.ext.commands import Bot, Cog
 from classes.kernel import Modules
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
+from classes.safety import RaidDetection
 
 
 def log_join(member: discord.Member) -> None :
@@ -26,6 +27,7 @@ def log_join(member: discord.Member) -> None :
 
 
 ON_JOIN: list[Callable[[discord.Member], Awaitable[None] | None]] = [
+	RaidDetection.on_join,
 	log_join,
 ]
 
