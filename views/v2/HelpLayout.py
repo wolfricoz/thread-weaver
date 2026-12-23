@@ -27,6 +27,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"To let members pick roles, switch on the Roles module, then use `/rolepanel create`.\n"
 		"The Safety module has `/permissions`: copy, set and undo channel permissions in bulk.\n"
 		"Moderation: `/warn`, `/timeout`, `/kick`, `/note`, `/history`, `/case` and `/escalation`, once its module is on.\n"
+		"The Engagement module has `/counting`, `/suggestion` and `/starboard`.\n"
 		"The Utility module has `/afk`, `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo`.\n"
 		"Members can see or delete their own data with `/gdpr`.\n\n"
 		"### Forum posts\n"

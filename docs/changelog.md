@@ -58,6 +58,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Role panels.** `/rolepanel` makes a message with buttons or a dropdown where members pick their own roles, up to 25 per
   panel. A panel can allow one role, a number of roles, only adding or only removing, and can ask for a role first. Roles
   with staff permissions can't be on a panel. This is the new **Roles** module; switch it on with `/modules switch`.
+- **Counting.** `/counting setup` turns a channel into a counting game: members take turns posting the next number. A
+  mistake starts over at 1 or is only deleted, and you can give whoever made it a role for 24 hours. `/counting stats`
+  shows the record. This is part of the new **Engagement** module; switch it on with `/modules switch`.
+- **Suggestions.** `/suggestion setup` picks a forum where every new post gets voting buttons. Staff approve, deny or
+  implement a suggestion with a reason; the post gets the matching tag and its author a DM. Part of the Engagement module.
+- **Starboard.** `/starboard setup` picks a channel that messages with enough ⭐ are copied to. Forum posts are shown as a
+  whole, and a copy goes when its message is deleted. Part of the Engagement module.
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
   part of the new **Utility** module; switch it on with `/modules switch`.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
