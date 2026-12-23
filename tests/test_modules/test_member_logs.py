@@ -16,6 +16,7 @@ from classes.logging import AuditTrail
 from classes.logging.AuditTrail import Change
 from classes.logging.LogRouter import LogCategory
 from listeners import MemberJoins as joins
+from listeners.AuditLogListener import AuditLogListener
 from listeners.MemberLogs import MemberLogs
 from resources.configs.ConfigMapping import ConfigMapping
 from tests.test_modules import test_log_router as base
@@ -66,7 +67,7 @@ class MemberLogCase(base.LogTestCase) :
 			      "reason" : reason, "changes" : list(changes)})
 
 	async def audit(self, *args, **kwargs) :
-		await self.listener.on_audit_log_entry_create(self.entry(*args, **kwargs))
+		await AuditLogListener(None).on_audit_log_entry_create(self.entry(*args, **kwargs))
 
 	async def update(self, before, after, *entry, late=False, **kwargs) -> list[str] :
 		"""The change and its audit log entry, in either order. Returns what was logged."""

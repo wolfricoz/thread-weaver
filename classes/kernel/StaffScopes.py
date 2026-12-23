@@ -79,6 +79,7 @@ MANAGE_TAGS = "tags.manage"
 ROLE_PANELS = "roles.panels"
 CHANGE_PERMISSIONS = "permissions.change"
 PANIC_MODE = "safety.panic"
+RESTORE_ROLES = "safety.restore"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -100,6 +101,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope("cases.edit", "edit cases", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),
 	Scope("cases.delete", "delete cases", SENIORS_UP, ("manage_guild",), serverwide=True),
 	Scope(PANIC_MODE, "lock the whole server with panic mode", ADMINS, ("administrator",), serverwide=True),
+	Scope(RESTORE_ROLES, "give back roles that anti-nuke took", ADMINS, ("administrator",), serverwide=True),
 	Scope("cases.settings", "change the settings for cases and escalation", ADMINS, ("manage_guild",), serverwide=True),
 )}
 

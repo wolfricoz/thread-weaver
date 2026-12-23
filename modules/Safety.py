@@ -1,4 +1,4 @@
-"""/safety and /panic. The work is done in classes/safety/.
+"""/safety, /panic and /antinuke. The work is done in classes/safety/.
 
 Only the server owner changes the settings: whoever takes over a staff account could otherwise switch the protection
 off first.
@@ -14,9 +14,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from classes.kernel.Modules import ModuleCog, SAFETY
 from classes.kernel.Queue import Queue
-from classes.kernel.StaffScopes import PANIC_MODE, require_scope
+from classes.kernel.StaffScopes import PANIC_MODE, RESTORE_ROLES, require_scope
 from classes.kernel.config.utils import ConfigUtils
-from classes.safety import Alerts, Lockdown, Panic, Settings
+from classes.permissions.Roles import safe_name
+from classes.safety import Alerts, AntiNuke, Lockdown, Panic, Settings
+from classes.safety.AntiNuke import AntiNukeError
 from classes.safety.Lockdown import CAUSES, ENDING, LockdownError
 from classes.support.PermissionNotice import humanize_permission
 from classes.support.Transformers import TextChannelOption
@@ -26,10 +28,16 @@ from resources.configs.ConfigMapping import ConfigMapping
 NO_PINGS = discord.AllowedMentions.none()
 # What the bot needs on the server, and for what.
 NEEDED = {
-	"manage_roles"    : "lock channels",
+	"view_audit_log"  : "see who does what, for anti-nuke",
+	"manage_roles"    : "lock channels and take roles from an attacker",
 	"manage_channels" : "lock channels",
 	"manage_guild"    : "pause invites",
+	"kick_members"    : "kick an attacker, if you choose that response",
 }
+ON_OFF = [app_commands.Choice(name="On", value="on"), app_commands.Choice(name="Off", value="off")]
+THREATS = [app_commands.Choice(name=label, value=threat) for threat, (_, label, _) in AntiNuke.WATCHED.items()]
+RESPONSES = [app_commands.Choice(name=label.capitalize(), value=response) for response, label in
+             AntiNuke.RESPONSES.items()]
 
 
 class Refused(Exception) :
@@ -51,13 +59,19 @@ def _explained(command) :
 	async def run(self, interaction: discord.Interaction, *args, **options) :
 		try :
 			await command(self, interaction, *args, **options)
-		except (Refused, LockdownError) as refused :
+		except (Refused, LockdownError, AntiNukeError) as refused :
 			await _say(interaction, f"❌ {refused}")
 		except SQLAlchemyError as e :
 			logging.error(f"/{interaction.command.qualified_name} in {interaction.guild.id}: {type(e).__name__}")
 			await _say(interaction, "❌ I couldn't read or save that right now. Try again in a moment.")
 
 	return run
+
+
+def _first(roles_or_members: list, shown: int = 10) -> str :
+	"""The first names of a list."""
+	more = len(roles_or_members) - shown
+	return ", ".join(f"**{safe_name(one.name)}**" for one in roles_or_members[:shown]) + (f" and {more} more" if more > 0 else "")
 
 
 def _owner_only(interaction: discord.Interaction) -> None :
@@ -75,6 +89,8 @@ class SafetyCommands(ModuleCog) :
 	module = SAFETY
 
 	safety = app_commands.Group(name="safety", description="See how the server is protected", guild_only=True)
+	antinuke = app_commands.Group(name="antinuke", description="Stop a staff account or bot that takes the server apart",
+	                              guild_only=True)
 	panic = app_commands.Group(name="panic", description="Lock the whole server in an emergency", guild_only=True)
 
 	def __init__(self, bot: Bot) :
@@ -108,7 +124,10 @@ class SafetyCommands(ModuleCog) :
 		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
 		"""
 		guild = interaction.guild
-		await _say(interaction, "\n".join([*self._alert_lines(guild), *self._panic_lines(guild), *self._missing(guild)]))
+		antinuke = "on" if AntiNuke.is_on(guild.id) else "off"
+		await _say(interaction, "\n".join([
+			*self._alert_lines(guild), f"**Anti-nuke:** {antinuke}. More with `/antinuke status`", *self._panic_lines(guild),
+			*self._missing(guild)]))
 
 	@staticmethod
 	def _alert_lines(guild: discord.Guild) -> list[str] :
@@ -213,6 +232,161 @@ class SafetyCommands(ModuleCog) :
 		_log_change(interaction, {ConfigMapping.PANIC_MAX_HOURS : hours or None})
 		await _say(interaction, f"Panic mode now ends by itself after {hours} hour{'' if hours == 1 else 's'}." if hours else
 		"Panic mode now lasts until someone ends it.")
+
+
+	# == /antinuke ==
+
+	@antinuke.command(name="switch", description="Switch anti-nuke on or off")
+	@app_commands.describe(state="On or off")
+	@app_commands.choices(state=ON_OFF)
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def antinuke_switch(self, interaction: discord.Interaction, state: app_commands.Choice[str]) :
+		"""
+		Anti-nuke watches Discord's audit log for a staff account or bot that takes the server apart: deleting channels or
+		roles, kicking, banning or pruning members, making webhooks, handing out staff permissions, or adding bots. Past a
+		limit it takes all their roles and alerts you. It's off until you switch it on. It never bans.
+
+		It ignores you, me, and everyone on the trusted list. Put bots that kick or ban, such as Banwatch, on that list first.
+		I can only take roles that are below my own, so drag my role above your staff roles.
+
+		Permissions:
+		- Server owner
+		- The bot needs View Audit Log and Manage Roles, and Kick Members if it should kick
+		"""
+		_owner_only(interaction)
+		on = state.value == "on"
+		Settings.save(interaction.guild.id, ConfigMapping.ANTINUKE_ENABLED, "ENABLED" if on else "DISABLED")
+		_log_change(interaction, {ConfigMapping.ANTINUKE_ENABLED : "ENABLED" if on else "DISABLED"})
+		if not on :
+			await _say(interaction, "Anti-nuke is off.")
+			return
+		await _say(interaction, "\n".join(["Anti-nuke is on. See the limits with `/antinuke status`.",
+		                                   *self._weak_spots(interaction.guild)]))
+
+	@antinuke.command(name="status", description="See the limits, the trusted list, and who I can't stop")
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def antinuke_status(self, interaction: discord.Interaction) :
+		"""
+		Shows what anti-nuke watches, at which number it steps in and what it then does, who is trusted, and which staff roles
+		and bots it can't stop.
+
+		Permissions:
+		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+		"""
+		guild = interaction.guild
+		lines = [f"**Anti-nuke:** {'on' if AntiNuke.is_on(guild.id) else 'off'}. Counted per person, over "
+		         f"{AntiNuke.WINDOW // 60} minutes:"]
+		for threat, (_, label, _) in AntiNuke.WATCHED.items() :
+			limit = AntiNuke.limit_of(guild.id, threat)
+			what = f"at {limit}: {AntiNuke.RESPONSES[AntiNuke.response_to(guild.id, threat)]}" if limit else "not watched"
+			lines.append(f"- {label}: {what}")
+		trusted = AntiNuke.trusted(guild.id)
+		lines.append(f"**Trusted:** you, me{''.join(f', <@{user_id}>' for user_id in trusted)}" if
+		             interaction.user.id == guild.owner_id else
+		             f"**Trusted:** the server owner, me{''.join(f', <@{user_id}>' for user_id in trusted)}")
+		await _say(interaction, "\n".join([*lines, *self._weak_spots(guild)]))
+
+	@staticmethod
+	def _weak_spots(guild: discord.Guild) -> list[str] :
+		"""What anti-nuke can't do on this server now."""
+		lines = []
+		if not guild.me.guild_permissions.view_audit_log :
+			lines.append("⚠️ I need **View Audit Log**. Without it I see nothing, and anti-nuke does nothing.")
+		if not guild.me.guild_permissions.manage_roles :
+			lines.append("⚠️ I need **Manage Roles**. Without it I can only alert you.")
+		if roles := AntiNuke.out_of_reach(guild) :
+			lines.append(f"⚠️ I can't take these staff roles, because my own role isn't above them: {_first(roles)}. Drag my role "
+			             f"higher in **Server Settings → Roles**.")
+		if bots := AntiNuke.untrusted_bots(guild) :
+			lines.append(f"⚠️ These bots have staff permissions and aren't trusted: {_first(bots)}. Trust the ones that kick, "
+			             f"ban or change many things with `/antinuke trust`. I can't take a bot's own role away; I can only "
+			             f"kick it.")
+		return lines
+
+	@antinuke.command(name="trust", description="Let anti-nuke ignore a member or bot")
+	@app_commands.describe(user="The member or bot")
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def antinuke_trust(self, interaction: discord.Interaction, user: discord.User) :
+		"""
+		Anti-nuke ignores everything a trusted member or bot does, so keep this list short: if their account is stolen, it
+		won't step in.
+
+		Permissions:
+		- Server owner
+		"""
+		await _say(interaction, AntiNuke.trust(interaction.user, user))
+
+	@antinuke.command(name="untrust", description="Take a member or bot off the trusted list")
+	@app_commands.describe(user="The member or bot")
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def antinuke_untrust(self, interaction: discord.Interaction, user: discord.User) :
+		"""
+		Anti-nuke counts what they do again.
+
+		Permissions:
+		- Server owner
+		"""
+		await _say(interaction, AntiNuke.untrust(interaction.user, user.id))
+
+	@antinuke.command(name="limit", description="Change how many times is too many")
+	@app_commands.describe(threat="What to watch", number="Step in at this number within 10 minutes; 0 to not watch it")
+	@app_commands.choices(threat=THREATS)
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def antinuke_limit(self, interaction: discord.Interaction, threat: app_commands.Choice[str],
+	                         number: app_commands.Range[int, 0, AntiNuke.MAX_LIMIT]) :
+		"""
+		The defaults are 3 deleted channels, 3 deleted roles, 5 kicks, 5 bans and 5 new webhooks, and 1 for pruning, handing
+		out staff permissions and adding a bot.
+
+		Permissions:
+		- Server owner
+		"""
+		_owner_only(interaction)
+		key = AntiNuke.LIMIT_KEYS[AntiNuke.Threat(threat.value)]
+		Settings.save(interaction.guild.id, key, number)
+		_log_change(interaction, {key : number})
+		await _say(interaction, f"{threat.name}: " + (f"anti-nuke now steps in at {number}." if number else
+		                                              "anti-nuke no longer watches this."))
+
+	@antinuke.command(name="response", description="Change what happens at a limit")
+	@app_commands.describe(threat="For which limit", response="What to do")
+	@app_commands.choices(threat=THREATS, response=RESPONSES)
+	@require_scope(PANIC_MODE)
+	@_explained
+	async def antinuke_response(self, interaction: discord.Interaction, threat: app_commands.Choice[str],
+	                            response: app_commands.Choice[str]) :
+		"""
+		By default anti-nuke takes all their roles. You and the alert channel hear about it in every case, with a button to
+		give the roles back.
+
+		Permissions:
+		- Server owner
+		"""
+		_owner_only(interaction)
+		key = AntiNuke.RESPONSE_KEYS[AntiNuke.Threat(threat.value)]
+		Settings.save(interaction.guild.id, key, response.value.upper())
+		_log_change(interaction, {key : response.value.upper()})
+		await _say(interaction, f"{threat.name}, past the limit: {AntiNuke.RESPONSES[AntiNuke.Response(response.value)]}.")
+
+	@antinuke.command(name="restore", description="Give someone the roles back that anti-nuke took")
+	@app_commands.describe(user="Whose roles")
+	@require_scope(RESTORE_ROLES)
+	@_explained
+	async def antinuke_restore(self, interaction: discord.Interaction, user: discord.User) :
+		"""
+		The same as the button under the alert. Nobody can do this for themselves, and the roles must be below your own
+		highest role, unless you're the server owner.
+
+		Permissions:
+		- Server owner, or a staff group that may give roles back (Administrator while there are no staff groups)
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await _say(interaction, await AntiNuke.restore(interaction.guild, user.id, interaction.user))
 
 
 async def setup(bot: Bot) :

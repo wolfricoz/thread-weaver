@@ -58,7 +58,7 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module(ROLES, "Roles", "Role panels: members pick their own roles with buttons or a dropdown.",
 	       covers=("RolePanelCommands",)),
 	Module(SAFETY, "Safety",
-	       "Panic mode, and channel permissions: copy them, set many at once, use templates, and undo.",
+	       "Anti-nuke, panic mode, and channel permissions: copy, set many at once, use templates, undo.",
 	       covers=("PermissionCommands",
 	               "SafetyCommands")),
 	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.",

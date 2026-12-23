@@ -8,6 +8,11 @@ def number(guild_id: int, key: str, default: int) -> int :
 	return int(value) if value.isdecimal() else default
 
 
+def text(guild_id: int, key: str) -> str :
+	"""A setting that is a word; empty if it isn't set."""
+	return str(ConfigData().get_guild(guild_id).get(key, "")).strip()
+
+
 def switched_on(guild_id: int, key: str) -> bool :
 	"""A switch that is off until someone turns it on."""
 	return ConfigData().get_toggle(guild_id, key)

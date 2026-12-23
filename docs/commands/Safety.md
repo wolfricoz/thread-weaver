@@ -35,6 +35,94 @@ Permissions:
 
 ---
 
+### `switch`
+
+**Usage:** `/antinuke switch <state>`
+
+> Anti-nuke watches Discord's audit log for a staff account or bot that takes the server apart: deleting channels or
+roles, kicking, banning or pruning members, making webhooks, handing out staff permissions, or adding bots. Past a
+limit it takes all their roles and alerts you. It's off until you switch it on. It never bans.
+
+It ignores you, me, and everyone on the trusted list. Put bots that kick or ban, such as Banwatch, on that list first.
+I can only take roles that are below my own, so drag my role above your staff roles.
+
+Permissions:
+- Server owner
+- The bot needs View Audit Log and Manage Roles, and Kick Members if it should kick
+
+---
+
+### `status`
+
+**Usage:** `/antinuke status`
+
+> Shows what anti-nuke watches, at which number it steps in and what it then does, who is trusted, and which staff roles
+and bots it can't stop.
+
+Permissions:
+- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+
+---
+
+### `trust`
+
+**Usage:** `/antinuke trust <user>`
+
+> Anti-nuke ignores everything a trusted member or bot does, so keep this list short: if their account is stolen, it
+won't step in.
+
+Permissions:
+- Server owner
+
+---
+
+### `untrust`
+
+**Usage:** `/antinuke untrust <user>`
+
+> Anti-nuke counts what they do again.
+
+Permissions:
+- Server owner
+
+---
+
+### `limit`
+
+**Usage:** `/antinuke limit <threat> <number>`
+
+> The defaults are 3 deleted channels, 3 deleted roles, 5 kicks, 5 bans and 5 new webhooks, and 1 for pruning, handing
+out staff permissions and adding a bot.
+
+Permissions:
+- Server owner
+
+---
+
+### `response`
+
+**Usage:** `/antinuke response <threat> <response>`
+
+> By default anti-nuke takes all their roles. You and the alert channel hear about it in every case, with a button to
+give the roles back.
+
+Permissions:
+- Server owner
+
+---
+
+### `restore`
+
+**Usage:** `/antinuke restore <user>`
+
+> The same as the button under the alert. Nobody can do this for themselves, and the roles must be below your own
+highest role, unless you're the server owner.
+
+Permissions:
+- Server owner, or a staff group that may give roles back (Administrator while there are no staff groups)
+
+---
+
 ### `on`
 
 **Usage:** `/panic on`

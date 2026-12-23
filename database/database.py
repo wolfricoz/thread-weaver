@@ -474,6 +474,31 @@ class LockdownSnapshots(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class AntiNukeTrusted(Base) :
+	"""A member or bot that anti-nuke ignores (classes/safety/AntiNuke.py). Only the owner adds them."""
+	__tablename__ = "antinuke_trusted"
+	__table_args__ = (UniqueConstraint("server_id", "user_id", name="antinuke_trusted_user_unique"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	added_by: Mapped[int] = mapped_column(BigInteger)
+	added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AntiNukeQuarantine(Base) :
+	"""The roles anti-nuke took from someone, until staff give them back."""
+	__tablename__ = "antinuke_quarantine"
+	__table_args__ = (UniqueConstraint("server_id", "member_id", name="antinuke_quarantine_member_unique"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	member_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Role ids, with commas between them.
+	roles: Mapped[str] = mapped_column(Text)
+	# The threat, such as channel_delete.
+	reason: Mapped[str] = mapped_column(String(30))
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

@@ -263,5 +263,19 @@ def panic_off(run_by: int | None, report: str) -> LogEntry :
 	return LogEntry(f"🔓 **Panic mode ended** {_run_by(run_by, 'by itself')}. {report}")
 
 
+def antinuke(report: str) -> LogEntry :
+	"""The names in the report are escaped already."""
+	return LogEntry(report)
+
+
+def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
+	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
+	                f"trusted list.")
+
+
+def antinuke_restored(by: discord.Member, report: str) -> LogEntry :
+	return LogEntry(f"🛡️ {by.mention} undid anti-nuke's quarantine. {report}")
+
+
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")

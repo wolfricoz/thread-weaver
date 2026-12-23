@@ -13,9 +13,9 @@ from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.Cases import CaseType
-from database.database import AfkStatus, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
-	KeepAlive, LockdownSnapshots, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
-	Servers, Staff, Tags
+from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, ChannelSnapshots, Config, ForumSolveCredits, \
+	ForumThreads, GdprRemovals, KeepAlive, LockdownSnapshots, ModCaseEdits, ModCases, PermissionChanges, \
+	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -245,6 +245,31 @@ def _snapshots(user_id: int) -> list[Record] :
 register("Channel backups", _snapshots, None, tables=("channel_snapshots",),
          on_removal="They are deleted after 7 days by themselves. New ones only name you while a channel on Discord has "
                     "permissions set for you.")
+
+
+# == Anti-nuke (03) ==
+
+def _trusted(user_id: int) -> list[Record] :
+	return [Record(f"You {'are on' if row.user_id == user_id else 'added someone to'} anti-nuke's trusted list, "
+	               f"{day(row.added_at)}", row.server_id)
+	        for row in GdprTransactions().rows(select(AntiNukeTrusted).where(
+			or_(AntiNukeTrusted.user_id == user_id, AntiNukeTrusted.added_by == user_id)).order_by(AntiNukeTrusted.id))]
+
+
+register("Anti-nuke's trusted list", _trusted, lambda user_id : GdprTransactions().apply(
+	delete(AntiNukeTrusted).where(AntiNukeTrusted.user_id == user_id),
+	update(AntiNukeTrusted).where(AntiNukeTrusted.added_by == user_id).values(added_by=NOBODY)),
+         tables=("antinuke_trusted",),
+         on_removal="You are taken off the trusted lists. Where you added someone, only your ID is removed.")
+
+register("Roles taken by anti-nuke", lambda user_id : [
+	Record(f"{row.roles.count(',') + 1} role(s) were taken from you, {day(row.created_at)}: {row.reason.replace('_', ' ')}",
+	       row.server_id) for row in
+	GdprTransactions().rows(select(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id))],
+         lambda user_id : GdprTransactions().apply(
+	         delete(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id)),
+         tables=("antinuke_quarantine",),
+         on_removal="The list of your roles is deleted, so the bot can't give them back any more.")
 
 
 # == Locked channels (03) ==

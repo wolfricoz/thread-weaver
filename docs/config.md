@@ -129,3 +129,54 @@ Where staff get alerts from anti-nuke, raid detection and panic mode. The server
 
 ### PANIC_MAX_HOURS
 The most hours panic mode can last: 1 to 168. It then ends by itself. If you never set it, panic mode lasts until someone ends it. Set it with `/panic maximum`; only the server owner can.
+
+### ANTINUKE_ENABLED
+Whether anti-nuke steps in when a staff account or bot takes the server apart: `ENABLED` or `DISABLED` (default). Set it with `/antinuke switch`; only the server owner can.
+
+### ANTINUKE_LIMIT_CHANNEL_DELETE
+How many deleted channels by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_LIMIT_ROLE_DELETE
+How many deleted roles by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_LIMIT_KICK
+How many kicked members by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 5. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_LIMIT_BAN
+How many banned members by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 5. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_LIMIT_WEBHOOK
+How many new webhooks by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 5. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_LIMIT_PRUNE
+How many prunes of inactive members by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 1. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_LIMIT_GRANT
+How many times that staff permissions are given to a role or member by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 1. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_LIMIT_BOT_ADD
+How many added bots by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 1. Set it with `/antinuke limit`; only the server owner can.
+
+### ANTINUKE_RESPONSE_CHANNEL_DELETE
+What anti-nuke does at the limit for deleted channels: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### ANTINUKE_RESPONSE_ROLE_DELETE
+What anti-nuke does at the limit for deleted roles: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### ANTINUKE_RESPONSE_KICK
+What anti-nuke does at the limit for kicked members: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### ANTINUKE_RESPONSE_BAN
+What anti-nuke does at the limit for banned members: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### ANTINUKE_RESPONSE_WEBHOOK
+What anti-nuke does at the limit for new webhooks: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### ANTINUKE_RESPONSE_PRUNE
+What anti-nuke does at the limit for prunes of inactive members: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### ANTINUKE_RESPONSE_GRANT
+What anti-nuke does at the limit for times that staff permissions are given to a role or member: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
+
+### ANTINUKE_RESPONSE_BOT_ADD
+What anti-nuke does at the limit for added bots: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.
