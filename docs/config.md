@@ -126,3 +126,12 @@ How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalatio
 
 ### BOOST_PERK_ROLES
 Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.
+
+### BOOST_THANKS_CHANNEL
+Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.
+
+### BOOST_THANKS_TEXT
+The text that thanks a new booster. Change it with `/boost setup`.
+
+### BOOST_THANKS_EMBED
+The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.

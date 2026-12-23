@@ -59,6 +59,12 @@ def role_not_taken(member: discord.Member, role: discord.Role, reason: str) -> L
 	                member=member)
 
 
+def boost_channel_gone() -> LogEntry :
+	"""A new booster wasn't thanked (classes/boosts/ThankYou.py)."""
+	return LogEntry("⚠️ I couldn't thank a new booster: the channel for it was deleted. Pick another one with "
+	                "`/boost setup`.")
+
+
 def role_panel(text: str) -> LogEntry :
 	"""A change to a role panel, or a problem with one. No member, so the ignore lists never hide it."""
 	return LogEntry(text)

@@ -67,7 +67,7 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       covers=("StaffCommands", "ModerationCommands")),
 	Module(UTILITY, "Utility", "Details about members, roles and the server, and `/afk` for members who are away.",
 	       covers=("InfoCommands", "AfkCommands", "AfkListener")),
-	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, and gives boosters extra roles.",
+	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, gives boosters extra roles and thanks them.",
 	       covers=("BoostCommands", "BoostListener", "BoostTask")),
 )}
 

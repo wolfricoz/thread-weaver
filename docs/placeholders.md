@@ -6,8 +6,8 @@ nav_order: 3
 
 # Placeholders
 
-You can write these in saved embeds (`/embed`), autoresponders (`/autoresponder`) and tags (`/tags`). The bot replaces
-them when it posts the message.
+You can write these in saved embeds (`/embed`), autoresponders (`/autoresponder`), tags (`/tags`) and the
+thank-you message for boosters (`/boost setup`). The bot replaces them when it posts the message.
 
 | Placeholder | What it becomes |
 |-------------|-----------------|
@@ -17,10 +17,18 @@ them when it posts the message.
 | `{server}` | The server's name |
 | `{member_count}` | How many members the server has |
 
+Only in the thank-you message for boosters:
+
+| Placeholder | What it becomes |
+|-------------|-----------------|
+| `{boosts}` | How many boosts the server has |
+| `{level}` | The server's boost level |
+
 The member is:
 
 - in an autoresponder: whoever wrote the message that is answered;
 - in a tag: whoever used `/tag`;
+- in the thank-you message: the booster;
 - in an embed posted with `/embed post`: whoever posted it.
 
 Good to know:

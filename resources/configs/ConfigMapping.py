@@ -83,6 +83,10 @@ class ConfigMapping(StrEnum) :
 	# === Boosts (section 16; written by /boost setup) ===
 	# Comma-separated role IDs.
 	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
+	BOOST_THANKS_CHANNEL = "BOOST_THANKS_CHANNEL"
+	BOOST_THANKS_TEXT = "BOOST_THANKS_TEXT"
+	# The ID of a saved embed.
+	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
 
 
 channels = [
@@ -150,6 +154,9 @@ server_settings = [
 # Set with /boost setup, not /config.
 boost_settings = [
 	ConfigMapping.BOOST_PERK_ROLES,
+	ConfigMapping.BOOST_THANKS_CHANNEL,
+	ConfigMapping.BOOST_THANKS_TEXT,
+	ConfigMapping.BOOST_THANKS_EMBED,
 ]
 
 docs = {
@@ -213,5 +220,8 @@ docs = {
 
 	# === Boosts ===
 	ConfigMapping.BOOST_PERK_ROLES: "Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_TEXT: "The text that thanks a new booster. Change it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_EMBED: "The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.",
 
 }

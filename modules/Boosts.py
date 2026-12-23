@@ -1,4 +1,5 @@
-"""/boost: what boosters get. The perks are in classes/boosts/Perks.py; who boosts is in classes/boosts/Tracking.py."""
+"""/boost: what boosters get. The perks are in classes/boosts/Perks.py, the thank-you message in ThankYou.py and
+who boosts in Tracking.py."""
 from functools import partial
 
 import discord
@@ -23,7 +24,7 @@ class BoostCommands(ModuleCog, GroupCog, name="boost", description="Choose what 
 		self.bot = bot
 		Scheduler.register(Perks.KIND, partial(Perks.take_back, bot))
 
-	@app_commands.command(name="setup", description="Choose the extra roles boosters get")
+	@app_commands.command(name="setup", description="Choose the extra roles and the thank-you message for boosters")
 	@require_scope(MANAGE_BOOSTS)
 	async def setup_(self, interaction: discord.Interaction) :
 		"""
@@ -33,6 +34,12 @@ class BoostCommands(ModuleCog, GroupCog, name="boost", description="Choose what 
 		again. The bot can't give roles that are above its own highest role, that have staff permissions or that have a
 		staff group, and you can only pick roles below your own highest role. When you take a role off the list, boosters
 		lose it. If a role couldn't be given, solve what the bot says and press *Give missing roles*.
+
+		**Thank-you message.** Pick a channel and the bot thanks each new booster there, next to Discord's own message.
+		Write your own text, use a saved embed (`/embed create`), or both. You can use the placeholders `{user}`,
+		`{user_name}`, `{user_id}`, `{server}`, `{member_count}`, `{boosts}` (how many boosts the server has) and `{level}`
+		(its boost level). It pings only the booster. Discord doesn't tell the bot about a member's second boost, so only
+		the first is thanked, and a boost that stopped for less than 3 days isn't thanked again.
 
 		**Automod.** To let boosters post what an automod rule stops for others, such as GIFs, pick your server's Server
 		Booster role as an exemption in that rule.

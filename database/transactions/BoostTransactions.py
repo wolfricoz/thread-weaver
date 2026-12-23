@@ -25,6 +25,12 @@ class BoostTransactions(DatabaseTransactions) :
 				update(Boosts).where(Boosts.server_id == server_id, Boosts.member_id == member_id, Boosts.ended_at.is_(None))
 				.values(ended_at=func.now(), left_at=func.now() if has_left else None)).rowcount > 0
 
+	def ended_since(self, server_id: int, member_id: int, since: datetime) -> bool :
+		"""Whether an earlier boost of the member ended after this moment."""
+		with self.createsession() as session :
+			return session.scalar(select(Boosts.id).where(Boosts.server_id == server_id, Boosts.member_id == member_id,
+			                                              Boosts.ended_at > since).limit(1)) is not None
+
 	def open_for(self, server_id: int) -> dict[int, datetime] :
 		"""Who boosts the server according to us: member ID and since when."""
 		with self.createsession() as session :
