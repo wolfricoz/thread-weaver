@@ -307,7 +307,7 @@ class TestRestart(SafetyCase) :
 		self.server.state.http.edit_channel.side_effect = original
 
 	async def restart(self) :
-		self.cog._resumed = False
+		self.cog._resumed.clear()
 		await self.settled(self.cog.finish_what_a_restart_interrupted())
 
 	async def test_halfway_locking(self) :
@@ -337,6 +337,31 @@ class TestRestart(SafetyCase) :
 		self.assertTrue(self.allowed(OTHER, GENERAL).send_messages)
 		await self.settled(Panic.off(self.guild, ADMIN))
 		self.assert_as_before()
+
+	async def test_a_server_that_is_down_at_the_start(self) :
+		Panic.set_maximum(GUILD, 2)
+		await self.halfway(Panic.on(self.guild, ADMIN))
+		self.guild.unavailable = True
+		await self.restart()
+		self.assertEqual((Panic.state(GUILD).state, Panic.ends_at(GUILD)), (Lockdown.STARTING, None))
+		self.guild.unavailable = False
+		with patch.object(Lockdown, "resume", side_effect=LockdownError("down again")), self.assertLogs(level="ERROR") :
+			await self.settled(self.cog.finish_it_after_an_outage(self.guild))
+		await self.settled(self.cog.finish_it_after_an_outage(self.guild))
+		self.assert_locked(*CHANNELS)
+		self.assertEqual(Panic.state(GUILD).state, Lockdown.ON)
+		self.assertIsNotNone(Panic.ends_at(GUILD))
+		with patch.object(Lockdown, "resume") as again :
+			await self.settled(self.cog.finish_it_after_an_outage(self.guild))
+			await self.settled(self.cog.finish_what_a_restart_interrupted())
+		again.assert_not_called()
+		await self.settled(Panic.off(self.guild, ADMIN))
+		self.assert_as_before()
+
+	async def test_nothing_is_resumed_before_the_bot_is_ready(self) :
+		with patch.object(Lockdown, "resume") as resumed :
+			await self.cog.finish_it_after_an_outage(self.guild)
+		resumed.assert_not_called()
 
 	async def test_channel_locks(self) :
 		channel = self.server.channel(GENERAL)

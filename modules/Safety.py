@@ -71,7 +71,8 @@ def _explained(command) :
 def _first(roles_or_members: list, shown: int = 10) -> str :
 	"""The first names of a list."""
 	more = len(roles_or_members) - shown
-	return ", ".join(f"**{safe_name(one.name)}**" for one in roles_or_members[:shown]) + (f" and {more} more" if more > 0 else "")
+	names = ", ".join(f"**{safe_name(one.name)}**" for one in roles_or_members[:shown])
+	return names + (f" and {more} more" if more > 0 else "")
 
 
 def _owner_only(interaction: discord.Interaction) -> None :
@@ -95,21 +96,33 @@ class SafetyCommands(ModuleCog) :
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
-		self._resumed = False
+		self._started = False
+		self._resumed: set[int] = set()
 		Panic.register(bot.get_guild)
 
 	@Cog.listener("on_ready")
 	async def finish_what_a_restart_interrupted(self) :
-		"""Once per start. Also for servers that switched the module off: a locked channel must come back."""
-		if self._resumed :
+		"""Once per server per start. Also for servers that switched the module off: a locked channel must come back."""
+		self._started = True
+		for guild in list(self.bot.guilds) :
+			await self._resume(guild)
+
+	@Cog.listener("on_guild_available")
+	async def finish_it_after_an_outage(self, guild: discord.Guild) :
+		"""For a server that wasn't available at the start. Discord sends this at the start too: on_ready does those."""
+		if self._started :
+			await self._resume(guild)
+
+	async def _resume(self, guild: discord.Guild) -> None :
+		if guild.id in self._resumed or guild.unavailable :
 			return
-		self._resumed = True
-		for guild in self.bot.guilds :
-			try :
-				await Lockdown.resume(guild)
-				await Panic.resume(guild)
-			except Exception as e :
-				logging.error(f"Safety: {guild.id} couldn't be resumed: {type(e).__name__}", exc_info=True)
+		self._resumed.add(guild.id)
+		try :
+			await Lockdown.resume(guild)
+			await Panic.resume(guild)
+		except Exception as e :
+			self._resumed.discard(guild.id)  # so it's tried again when the server comes back
+			logging.error(f"Safety: {guild.id} couldn't be resumed: {type(e).__name__}", exc_info=True)
 
 	# == /safety ==
 

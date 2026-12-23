@@ -16,8 +16,9 @@ How a channel comes back exactly:
   can't be saved, nothing is locked.
 - A saved state is never replaced. Locking again only adds channels that aren't locked yet.
 - Reasons overlap: a channel that is locked by panic mode and a raid opens when the last of the two ends.
-- Channels that were read-only already are saved too. After restoring, all of them are looked at once more. Both because
-  Discord passes a category's change on to the channels in it that happen to look the same. A channel that couldn't be restored stays saved; unlocking again tries the rest.
+- Channels that were read-only already are saved too, and after restoring all of them are looked at once more. Both
+  because Discord passes a category's change on to the channels in it that happen to look the same.
+- A channel that couldn't be restored stays saved; unlocking again tries the rest.
 - After a restart resume() finishes what was going on: a lock that was halfway is completed, and so is an unlock.
 - One thing at a time per server: an unlock waits for the lock before it.
 
