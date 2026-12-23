@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import discord
 
 from classes.support import Durations
+from data.enums.AutoMod import Action, DONE_LABELS
 from data.enums.Cases import CASE_LABELS, SOURCE_LABELS
 from resources.configs.ConfigMapping import channels, log_channels, roles
 
@@ -254,3 +255,28 @@ def escalation_failed(member_id: int, points: int, action: str, problem: str) ->
 
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
+
+
+# == Automod hits (classes/automod/Engine.py). A hit that became a case is logged by the case. ==
+
+def automod_hit(member_id: int, channel_id: int, broken: list[tuple[str, str]], done) -> LogEntry :
+	"""The rules a message broke (label, detail) and what was done; never the message itself. No member is given, so
+	the ignore lists never hide a hit."""
+	lines = [f"🛡️ **Automod** · <@{member_id}> in <#{channel_id}>: {automod_done(done)}"]
+	lines += [f"-# {label}{f': {plain(detail, 200)}' if detail else ''}" for label, detail in broken]
+	return LogEntry("\n".join(lines))
+
+
+def automod_done(done) -> str :
+	"""What happened, in words: a classes/automod/rules Done."""
+	parts = []
+	if done.case :
+		length = f" for {Durations.describe(done.case.case.duration)}" if done.case.case.duration else ""
+		parts.append(f"{DONE_LABELS[done.action]}{length} (case #{done.case.case.number})")
+	if done.deleted :
+		parts.append(DONE_LABELS[Action.DELETE])
+	if done.repeat :
+		parts.append("already punished for this")
+	if done.problem :
+		parts.append(f"⚠️ {done.problem}")
+	return ", ".join(parts) or "only logged"

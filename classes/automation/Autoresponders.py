@@ -1,12 +1,7 @@
 """Autoresponders (section 06, runbook item 06-5): the bot answers messages that match what staff set.
 
-respond(message) is the one entry point, for a message that is allowed to stay. Whoever decides that calls it:
-
-- Forum automod (listeners/ThreadAutoMod.py) checks messages in the server's registered forums, and calls it for the
-  ones it lets through. waits_for_automod() says which messages those are.
-- listeners/Autoresponders.py calls it for every other message.
-- The automod engine (03-4) will check every message. It should then call respond() itself for what it lets through,
-  and listeners/Autoresponders.py and waits_for_automod() can go.
+respond(message) is the one entry point, for a message that is allowed to stay. listeners/AutoModListener.py calls it
+for every message that automod lets through, also on servers where the Automod module is off.
 
 A message gets at most one answer: from the oldest autoresponder that matches and isn't cooling down. Bots, webhooks
 and Discord's own messages never get one, so the bot can't answer itself or another bot. The answer pings at most the
@@ -24,7 +19,6 @@ from classes.automation import Actions, Embeds
 from classes.automation.Actions import Reply
 from classes.automation.Triggers import BadPattern, MatchType, Trigger, matching
 from classes.automation.common import Refused, clean_name
-from classes.discordcontrollers.forum.AutoMod import AutoMod
 from classes.kernel import Modules
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
@@ -70,12 +64,6 @@ def respond(message: discord.Message) -> bool :
 		Actions.run(message, [Reply(row.reply, row.embed_id)])
 		return True
 	return False
-
-
-def waits_for_automod(message: discord.Message) -> bool :
-	"""Whether forum automod checks this message, and so calls respond() for it if it may stay."""
-	return (message.guild is not None and Modules.is_enabled(message.guild.id, Modules.FORUMS)
-	        and not ConfigData().is_ignored(message.channel) and bool(AutoMod().is_enabled(message.channel)))
 
 
 def _triggers(guild_id: int) -> list[Trigger] :

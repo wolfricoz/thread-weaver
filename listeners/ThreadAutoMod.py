@@ -14,7 +14,7 @@ from views.forum import PostCompanion
 from classes.discordcontrollers.forum import TagRules, Templates
 from classes.discordcontrollers.forum import Similar  # noqa: F401  (adds its section to the companion message)
 from classes.kernel import Modules, Scheduler
-from classes.automation import Autoresponders
+from classes.automod import Engine
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ class ThreadAutoMod(Cog) :
    This only handles the ping. The starter message is NOT fetched here:
    THREAD_CREATE and MESSAGE_CREATE are separate gateway events with no
    ordering guarantee, so the starter message often does not exist yet
-   from the API's point of view (404 / error code 10008). AutoMod runs
+   from the API's point of view (404 / error code 10008). The post is handled
    from on_message instead, where the message is handed to us directly.
    """
    if thread.type != discord.ChannelType.public_thread :
@@ -68,7 +68,8 @@ class ThreadAutoMod(Cog) :
 
    For a forum post, the starter message has the same ID as the thread,
    so that is how we detect it. This replaces the old fetch_message()
-   race in on_thread_create.
+   race in on_thread_create. The automod engine decides whether the post
+   may stay (listeners/AutoModListener.py checks every other message).
    """
    if not Modules.is_enabled(message.guild.id if message.guild else None, Modules.FORUMS) :
     return
@@ -84,24 +85,20 @@ class ThreadAutoMod(Cog) :
    )
 
    if not is_thread_starter :
-    if await AutoMod().run(message) is not False and Autoresponders.waits_for_automod(message) :
-     Autoresponders.respond(message)
     return
 
    thread = message.channel
    if not isinstance(thread.parent, discord.ForumChannel) :
     return
 
-   result = await AutoMod().run(message)
-   # False: automod removed the post. None: the forum isn't set up, or a warning had no log channel to go to.
-   if result is False or not AutoMod().is_enabled(thread) :
+   verdict = await Engine.check(message)
+   if verdict.removed or not AutoMod().is_enabled(thread) :
     return
    Templates.begin(thread, message.author)  # before the companion message, which then carries the form's button
    Queue().add(PostCompanion.start(thread, message.author.id))
    Queue().add(TagRules.on_new_post(thread, message))
-   if result :
+   if verdict.forum :
     Queue().add(self.send_reminder(thread.parent, thread))
-   Autoresponders.respond(message)  # as waits_for_automod() promises
 
 
   @Cog.listener('on_message_edit')
@@ -111,9 +108,10 @@ class ThreadAutoMod(Cog) :
     return
    if ConfigData().is_ignored(after.channel) or getattr(after, "webhook_id", None) :
     return
-   result = await AutoMod().run(after)
    thread = after.channel
-   if result is False or not isinstance(thread, discord.Thread) or after.id != thread.id :
+   if not isinstance(thread, discord.Thread) or after.id != thread.id or not Engine.changed(before, after) :
+    return
+   if (await Engine.check(after)).removed :
     return
    if AutoMod().is_enabled(thread) :
     Queue().add(TagRules.on_first_message_edit(thread, after))

@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from enum import StrEnum
 from typing import Literal
 
@@ -76,8 +77,9 @@ class AutoMod(metaclass=Singleton) :
 
 	# future: Add a way for titles to be checked - not right now.
 
-	async def run(self, message: discord.Message) :
-		"""This function will run the auto moderation checks on the thread."""
+	async def run(self, message: discord.Message, report: Callable[[AutoModActions | None], None] | None = None) :
+		"""Runs the forum's checks on a message and carries out the result; see check_action() for the answer. The automod
+		engine calls it (classes/automod/rules/Forum.py). report gets the action that was decided on."""
 		# check if we should activate the automoderation for this message, if not, return early to save resources.
 		action: str | None = None
 		reason = ""
@@ -110,7 +112,8 @@ class AutoMod(metaclass=Singleton) :
 		if not action and premium_status:
 			action, reason = await self.check_duplicate(message, thread, forum)
 		# the final judgement
-		logging.info(f"final action: {action}, reason: {reason}")
+		if report is not None :
+			report(action)
 		return await self.check_action(message, thread, forum, action, reason)
 
 	def is_enabled(self, channel: discord.ForumChannel | discord.Thread) -> bool | ForumChannel :

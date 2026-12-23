@@ -445,6 +445,53 @@ class Tags(Base) :
 	__table_args__ = (UniqueConstraint("server_id", "name", name="tags_server_id_name_unique"),)
 
 
+class AutomodRules(Base) :
+	"""One automod rule of a server (classes/automod/Rules.py, section 03)."""
+	__tablename__ = "automod_rules"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# A kind from classes/automod/rules, and its settings as JSON.
+	rule_type: Mapped[str] = mapped_column(String(30))
+	settings: Mapped[str] = mapped_column(Text, default="{}")
+	# Action (data/enums/AutoMod.py), and a timeout's length in seconds.
+	action: Mapped[str] = mapped_column(String(20))
+	duration: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# Comma-separated ids the rule skips.
+	exempt_roles: Mapped[str] = mapped_column(Text, default="")
+	exempt_channels: Mapped[str] = mapped_column(Text, default="")
+	enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+	@property
+	def role_ids(self) -> list[int] :
+		return [int(i) for i in self.exempt_roles.split(",") if i]
+
+	@property
+	def channel_ids(self) -> list[int] :
+		return [int(i) for i in self.exempt_channels.split(",") if i]
+
+
+class AutomodInfractions(Base) :
+	"""A member broke an automod rule. Never what they wrote (classes/automod/Infractions.py, section 03)."""
+	__tablename__ = "automod_infractions"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	member_id: Mapped[int] = mapped_column(BigInteger)
+	# None for a forum's own checks, and once the rule is gone. The type stays.
+	rule_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("automod_rules.id", ondelete="SET NULL"),
+	                                            nullable=True, index=True)
+	rule_type: Mapped[str] = mapped_column(String(30))
+	# What was really done: Action (data/enums/AutoMod.py).
+	action: Mapped[str] = mapped_column(String(20))
+	channel_id: Mapped[int] = mapped_column(BigInteger)
+	# Kept for as long as the case, and gone with it.
+	case_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("mod_cases.id", ondelete="CASCADE"),
+	                                            nullable=True, index=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (Index("ix_automod_infractions_member_id_server_id", "member_id", "server_id"),
+	                  Index("ix_automod_infractions_server_id_created_at", "server_id", "created_at"))
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

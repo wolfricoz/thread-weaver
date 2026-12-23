@@ -45,6 +45,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_ROLES = "MODULE_ROLES"
 	MODULE_SAFETY = "MODULE_SAFETY"
 	MODULE_UTILITY = "MODULE_UTILITY"
+	MODULE_AUTOMOD = "MODULE_AUTOMOD"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -78,6 +79,9 @@ class ConfigMapping(StrEnum) :
 
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
+
+	# === Automod rules (section 03; written by /automod) ===
+	AUTOMOD_RETENTION_DAYS = "AUTOMOD_RETENTION_DAYS"
 
 
 channels = [
@@ -135,6 +139,11 @@ case_settings = [
 	ConfigMapping.POINTS_WARN,
 	ConfigMapping.POINTS_TIMEOUT,
 	ConfigMapping.POINTS_KICK
+]
+
+# Set with /automod, not /config.
+automod_settings = [
+	ConfigMapping.AUTOMOD_RETENTION_DAYS,
 ]
 
 # One value for the whole server, each with its own /config command.
@@ -200,5 +209,8 @@ docs = {
 
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
+
+	# === Automod rules ===
+	ConfigMapping.AUTOMOD_RETENTION_DAYS: "How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.",
 
 }
