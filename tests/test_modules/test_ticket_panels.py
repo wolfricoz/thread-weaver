@@ -26,7 +26,7 @@ from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Queue import Queue  # noqa: E402
 from classes.logging.LogRouter import LogRouter  # noqa: E402
 from classes.support.PermissionNotice import PermissionNotice  # noqa: E402
-from classes.tickets import Panels  # noqa: E402
+from classes.tickets import Panels, Tickets  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from database.transactions.TicketTransactions import TicketTransactions  # noqa: E402
 from modules.Tickets import TicketCommands, _panels, _types  # noqa: E402
@@ -160,13 +160,18 @@ class TicketCase(unittest.IsolatedAsyncioTestCase) :
 		self.server = Server()
 		self.guild = self.server.guild
 		self.sent, self.edits, self.deleted = [], [], []
-		self.fails = {}  # "send", "edit" or "delete": an error, for when Discord refuses
+		self.fails = {}  # "send", "edit", "delete" ...: an error, for when Discord refuses
+		self.threads, self.created = {}, []  # every thread Discord knows, and how it was asked for
+		self.added, self.history = [], {}
+		Tickets.reset()
 
 		async def send(channel, content=None, **message) :
 			if "send" in self.fails :
 				raise self.fails["send"]
 			self.sent.append((channel.id, {"content" : content, **message}))
-			return SimpleNamespace(id=9000 + len(self.sent), jump_url="link")
+			sent = SimpleNamespace(id=9000 + len(self.sent), jump_url="link")
+			sent.delete = AsyncMock(side_effect=lambda : self.deleted.append(sent.id))
+			return sent
 
 		async def edit(message, **changes) :
 			if "edit" in self.fails :
@@ -178,6 +183,47 @@ class TicketCase(unittest.IsolatedAsyncioTestCase) :
 				raise self.fails["delete"]
 			self.deleted.append(message.id)
 
+		async def create_thread(parent, *, name, content=None, type=None, **options) :
+			if "create" in self.fails :
+				raise self.fails["create"]
+			self.created.append({"name" : name, "type" : type, **options})
+			thread = self.thread(7000 + len(self.created), parent, name)
+			if not isinstance(parent, discord.ForumChannel) :
+				return thread
+			message = await send(thread, content, **{key : options[key] for key in ("view", "embed", "allowed_mentions")
+			                                         if key in options})
+			return SimpleNamespace(thread=thread, message=message)
+
+		async def edit_thread(thread, **changes) :
+			if "edit_thread" in self.fails :
+				raise self.fails["edit_thread"]
+			for name in ("archived", "locked") :
+				if name in changes :
+					setattr(thread, name, changes[name])
+			# discord.py only remembers threads that are open.
+			(self.guild._remove_thread if thread.archived else self.guild._add_thread)(thread)
+
+		async def delete_thread(thread, reason=None) :
+			self.gone(thread)
+
+		async def add_user(thread, user) :
+			self.added.append((thread.id, user.id))
+
+		async def history(thread, limit=None) :
+			for message in self.history.get(thread.id, []) :
+				yield message
+
+		async def fetch_channel(guild, channel_id) :
+			if channel_id not in self.threads :
+				raise http_error(404, discord.NotFound)
+			return self.threads[channel_id]
+
+		for cls in (discord.TextChannel, discord.ForumChannel) :
+			self.patch(patch.object(cls, "create_thread", create_thread))
+		for name, fake in (("send", send), ("edit", edit_thread), ("delete", delete_thread), ("add_user", add_user),
+		                   ("history", history)) :
+			self.patch(patch.object(discord.Thread, name, fake))
+		self.patch(patch.object(discord.Guild, "fetch_channel", fetch_channel))
 		module = {Modules.get(Modules.TICKETS).key : "ENABLED"}
 		self.patch(patch.dict(ConfigData().data, {str(GUILD) : dict(module)}))
 		self.patch(patch.object(discord.TextChannel, "send", send))
@@ -190,6 +236,21 @@ class TicketCase(unittest.IsolatedAsyncioTestCase) :
 		started = patcher.start()
 		self.addCleanup(patcher.stop)
 		return started
+
+	def thread(self, thread_id, parent, name="thread", owner_id=BOT) -> discord.Thread :
+		thread = discord.Thread(guild=self.guild, state=self.server.state, data={
+			"id" : thread_id, "parent_id" : parent.id, "owner_id" : owner_id, "name" : name,
+			"type" : 11 if isinstance(parent, discord.ForumChannel) else 12, "member_count" : 1, "message_count" : 1,
+			"thread_metadata" : {"archived" : False, "locked" : False, "auto_archive_duration" : 10080,
+			                     "archive_timestamp" : "2026-12-01T00:00:00+00:00"}})
+		self.guild._add_thread(thread)
+		self.threads[thread_id] = thread
+		return thread
+
+	def gone(self, thread) -> None :
+		"""Someone deletes a thread on Discord."""
+		del self.threads[thread.id]
+		self.guild._remove_thread(thread)
 
 	def by(self, user_id=OWNER) -> discord.Member :
 		return self.server.member(user_id)
@@ -282,8 +343,7 @@ class TestPanels(TicketCase) :
 		kind = self.type()
 		view = render(self.guild, self.rows.panel(kind.panel_id), [kind])["view"]
 		click = await self.press(view, "Help")
-		self.assertTrue(click.done)
-		self.assertNotIn("went wrong", click.answer)
+		self.assertIn("Your ticket is open", click.answer)
 
 	async def test_a_button_that_does_nothing_any_more(self) :
 		kind = self.type()

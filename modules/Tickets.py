@@ -1,6 +1,6 @@
-"""/ticket: staff set up ticket panels and types (section 07).
+"""/ticket: staff set up ticket panels and types, and everyone can close or reopen a ticket (section 07).
 
-The rules are in classes/tickets/Panels.py.
+The rules are in classes/tickets/Panels.py and classes/tickets/Tickets.py.
 """
 from contextlib import asynccontextmanager
 
@@ -16,9 +16,10 @@ from classes.kernel.StaffScopes import MANAGE_TICKETS, has_scope, require_scope
 from classes.permissions.Roles import safe_name
 from classes.roles.RolePicks import say
 from classes.support.Transformers import TextChannelOption, ThreadParentOption
-from classes.tickets import Panels
-from database.database import TicketPanels, TicketTypes
+from classes.tickets import Panels, Tickets
+from database.database import TicketPanels, Tickets as Ticket, TicketTypes
 from database.transactions.TicketTransactions import TicketTransactions
+from views.tickets.TicketControls import MAX_REASON
 from views.tickets.TypeModals import OpeningModal, QuestionsModal
 
 Text = app_commands.Range[str, 1, 2000]
@@ -53,6 +54,14 @@ def _type(interaction: discord.Interaction, name: str) -> TicketTypes :
 	if not has_scope(interaction.user, MANAGE_TICKETS, interaction.guild.get_channel(kind.parent_id)) :
 		raise Refused(f"You can't change ticket types in <#{kind.parent_id}>.")
 	return kind
+
+
+def _here(interaction: discord.Interaction) -> Ticket :
+	"""The ticket whose thread the command is used in."""
+	ticket = TicketTransactions().by_thread(interaction.channel_id)
+	if ticket is None or ticket.server_id != interaction.guild.id :
+		raise Refused("Use this in a ticket.")
+	return ticket
 
 
 def _may_ask(interaction: discord.Interaction) -> bool :
@@ -96,6 +105,40 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
+
+	# == Tickets ==
+
+	@app_commands.command(name="close", description="Close this ticket")
+	@app_commands.describe(reason="Why; everyone in the ticket sees it")
+	async def close(self, interaction: discord.Interaction, reason: app_commands.Range[str, 1, MAX_REASON] | None = None) :
+		"""
+		Closes the ticket you use it in, like its Close button. The thread is locked and archived, and stays on Discord. A
+		ticket where nobody writes for 3 days closes by itself.
+
+		Permissions:
+		- The member who opened the ticket
+		- The staff role of the ticket's type, Manage Messages, Manage Threads, or a staff group that can handle tickets
+		"""
+		async with refusals(interaction) :
+			ticket = _here(interaction)
+			await Tickets.answer(interaction, lambda : Tickets.close_by(ticket.id, interaction.guild, interaction.user, reason))
+
+	@app_commands.command(name="reopen", description="Reopen a closed ticket")
+	@app_commands.describe(number="The ticket's number (default: the ticket you're in)")
+	async def reopen(self, interaction: discord.Interaction, number: app_commands.Range[int, 1] | None = None) :
+		"""
+		Opens a closed ticket again, like its Reopen button. That works until 90 days after it closed, and not while the
+		member has another open ticket of the same kind.
+
+		Permissions:
+		- The member who opened the ticket
+		- The staff role of the ticket's type, Manage Messages, Manage Threads, or a staff group that can handle tickets
+		"""
+		async with refusals(interaction) :
+			ticket = _here(interaction) if number is None else TicketTransactions().by_number(interaction.guild.id, number)
+			if ticket is None :
+				raise Refused(f"I have no record of ticket #{number}.")
+			await Tickets.answer(interaction, lambda : Tickets.reopen_by(ticket.id, interaction.guild, interaction.user))
 
 	# == Panels ==
 

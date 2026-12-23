@@ -1,12 +1,19 @@
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
-from database.database import TicketPanels, TicketTypes
+from database.database import TicketCounters, TicketPanels, TicketTypes, Tickets
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 
 
+# A ticket that has no thread after this long never got one: the bot stopped halfway.
+UNFINISHED = timedelta(minutes=10)
+
+
 class TicketTransactions(DatabaseTransactions) :
-	"""Rows of ticket_panels and ticket_types. Change them through classes/tickets."""
+	"""Rows of ticket_panels, ticket_types and tickets. Change them through classes/tickets."""
 
 	def commit(self, session) :
 		"""Raises when the write fails, unlike the base class: staff must not be told that something was saved."""
@@ -87,3 +94,107 @@ class TicketTransactions(DatabaseTransactions) :
 		with self.createsession() as session :
 			session.execute(delete(TicketTypes).where(TicketTypes.id == type_id))
 			self.commit(session)
+
+	# == Tickets ==
+
+	def open(self, server_id: int, type_id: int, opener_id: int, source: str) -> Tickets | None :
+		"""Saves a new ticket with the server's next number. None if the member already has an open one of this type:
+		the database refuses the second, also when both come at the same moment."""
+		self.discard_unfinished()
+		with self.createsession() as session :
+			number = session.scalar(
+				insert(TicketCounters).values(server_id=server_id, last_number=1)
+				.on_conflict_do_update(index_elements=[TicketCounters.server_id],
+				                       set_={"last_number" : TicketCounters.last_number + 1})
+				.returning(TicketCounters.last_number))
+			ticket = Tickets(server_id=server_id, number=number, type_id=type_id, opener_id=opener_id, source=source)
+			session.add(ticket)
+			try :
+				self.commit(session)
+			except IntegrityError :
+				return None
+			return ticket
+
+	def discard(self, ticket_id: int) -> None :
+		"""Forgets a ticket whose thread couldn't be made."""
+		with self.createsession() as session :
+			session.execute(delete(Tickets).where(Tickets.id == ticket_id))
+			self.commit(session)
+
+	def discard_unfinished(self) -> int :
+		with self.createsession() as session :
+			result = session.execute(delete(Tickets).where(
+				Tickets.thread_id.is_(None), Tickets.closed_at.is_(None), Tickets.opened_at < func.now() - UNFINISHED))
+			self.commit(session)
+			return result.rowcount
+
+	def get(self, ticket_id: int) -> Tickets | None :
+		with self.createsession() as session :
+			return session.get(Tickets, ticket_id)
+
+	def by_thread(self, thread_id: int) -> Tickets | None :
+		with self.createsession() as session :
+			return session.scalar(select(Tickets).where(Tickets.thread_id == thread_id))
+
+	def by_number(self, server_id: int, number: int) -> Tickets | None :
+		with self.createsession() as session :
+			return session.scalar(select(Tickets).where(Tickets.server_id == server_id, Tickets.number == number))
+
+	def open_of(self, opener_id: int, type_id: int) -> Tickets | None :
+		"""The member's open ticket of this type."""
+		with self.createsession() as session :
+			return session.scalar(select(Tickets).where(
+				Tickets.opener_id == opener_id, Tickets.type_id == type_id, Tickets.closed_at.is_(None)))
+
+	def open_for(self, server_id: int) -> list[Tickets] :
+		"""The server's open tickets that have a thread, oldest first."""
+		with self.createsession() as session :
+			return list(session.scalars(select(Tickets).where(
+				Tickets.server_id == server_id, Tickets.closed_at.is_(None), Tickets.thread_id.is_not(None)).order_by(
+				Tickets.id)))
+
+	def count_open(self, type_id: int) -> int :
+		with self.createsession() as session :
+			return session.scalar(select(func.count()).select_from(Tickets).where(
+				Tickets.type_id == type_id, Tickets.closed_at.is_(None)))
+
+	def update(self, ticket_id: int, **columns) -> None :
+		with self.createsession() as session :
+			session.execute(update(Tickets).where(Tickets.id == ticket_id).values(**columns))
+			self.commit(session)
+
+	def touch(self, thread_id: int, at: datetime) -> bool :
+		"""Someone wrote in this thread: the ladder for quiet tickets starts over. False if it's no open ticket."""
+		with self.createsession() as session :
+			result = session.execute(update(Tickets).where(Tickets.thread_id == thread_id, Tickets.closed_at.is_(None))
+			                         .values(last_activity_at=at, nudge_stage=0, nudged_at=None))
+			self.commit(session)
+			return result.rowcount > 0
+
+	def close(self, ticket_id: int, closed_by: int | None, reason: str | None) -> bool :
+		"""False if it was closed already."""
+		with self.createsession() as session :
+			result = session.execute(update(Tickets).where(Tickets.id == ticket_id, Tickets.closed_at.is_(None)).values(
+				closed_at=func.now(), closed_by=closed_by, close_reason=reason))
+			self.commit(session)
+			return result.rowcount > 0
+
+	def reopen(self, ticket_id: int) -> bool :
+		"""False if the ticket isn't closed, or the member has another open one of the same type by now."""
+		with self.createsession() as session :
+			try :
+				result = session.execute(update(Tickets).where(Tickets.id == ticket_id, Tickets.closed_at.is_not(None)).values(
+					closed_at=None, closed_by=None, close_reason=None, last_activity_at=func.now(), nudge_stage=0,
+					nudged_at=None))
+				self.commit(session)
+			except IntegrityError :
+				return False
+			return result.rowcount > 0
+
+	def purge_closed(self, days: int) -> int :
+		"""Deletes the records of tickets that closed over `days` ago."""
+		with self.createsession() as session :
+			result = session.execute(delete(Tickets).where(
+				Tickets.closed_at < datetime.now(timezone.utc) - timedelta(days=days)))
+			self.commit(session)
+			return result.rowcount

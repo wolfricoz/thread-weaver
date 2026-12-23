@@ -75,6 +75,19 @@ def ticket_setting(text: str) -> LogEntry :
 	return LogEntry(text)
 
 
+def ticket(thread_id: int | None, number: int, kind: str, what: str, by: str | None = None, channel=None) -> LogEntry :
+	"""Something happened to a ticket: "opened", "closed". Never who opened it or what was said: more staff can read the
+	log than the ticket, and the ticket can be about one of them."""
+	where = f" (<#{thread_id}>)" if thread_id else ""
+	return LogEntry(f"🎫 Ticket #{number}{where}, {discord.utils.escape_markdown(one_line(kind))}: **{what}**"
+	                f"{f' {by}' if by else ''}.", channel=channel)
+
+
+def ticket_problem(kind: str, why: str) -> LogEntry :
+	"""A member couldn't open this kind of ticket, and staff can fix it."""
+	return LogEntry(f"⚠️ Members can't open the ticket **{discord.utils.escape_markdown(one_line(kind))}**. {why}")
+
+
 def permission_template(user_id: int, action: str, name: str) -> LogEntry :
 	"""A permission template that was created, changed or deleted (/permissions template)."""
 	shown = discord.utils.escape_markdown(one_line(name))

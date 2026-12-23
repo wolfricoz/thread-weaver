@@ -25,7 +25,7 @@ from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, Base, Boosts, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
 	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
 	SavedEmbeds, Tags, \
-	ScheduledActions, Staff  # noqa: E402
+	ScheduledActions, Staff, Tickets, TicketTypes  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
@@ -49,6 +49,7 @@ NOT_A_MEMBER = {
 	"member_count" : "a number of members",
 	"channel_id" : "a channel", "message_id" : "the bot's own message",
 	"staff_role_id" : "a role", "parent_id" : "a channel",
+	"type_id" : "a ticket type", "controls_id" : "the bot's own message",
 }
 # Tables that hold a member's ID but aren't registered, with the reason. Prefer registering without an erase function.
 NOT_REGISTERED: dict[str, str] = {}
@@ -91,6 +92,13 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    SavedEmbeds(server_id=HERE, name=f"e{offset}", embed="{}", created_by=member),
 	    Tags(server_id=HERE, name=f"t{offset}", text="Hi", created_by=member),
 	    Staff(uid=member, role="dev"))
+	kind = TicketTypes(server_id=HERE, name=f"Help {offset}", staff_role_id=1, mode="thread", parent_id=1)
+	add(kind)
+	add(Tickets(server_id=HERE, number=offset + 1, type_id=kind.id, opener_id=member, thread_id=thread, source="panel",
+	            claimed_by=other, closed_at=NOW, closed_by=other, close_reason="Solved"),
+	    Tickets(server_id=HERE, number=offset + 2, type_id=kind.id, opener_id=member, thread_id=thread + 1, source="panel"),
+	    Tickets(server_id=HERE, number=offset + 3, type_id=kind.id, opener_id=other, thread_id=thread + 2, source="panel",
+	            claimed_by=member, closed_at=NOW, closed_by=member))
 	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
 	                reason="spam")
 	note = ModCases(server_id=HERE, number=offset + 2, type="note", source="staff", member_id=member, moderator_id=other,
@@ -156,6 +164,12 @@ class TestExport(GdprCase) :
 		self.assertEqual([record.kept for record in found["Servers you own"]], [True, False])
 		self.assertEqual([record.kept for record in found["Server boosts"]], [False, True])
 
+	def test_tickets(self) :
+		closed, still_open, handled, ended = self.records(ME)["Tickets"]
+		self.assertIn("reason: Solved", closed.text)
+		self.assertEqual([record.kept for record in (closed, still_open, handled, ended)], [False, True, False, False])
+		self.assertEqual((handled.text, ended.text.split(",")[1]), ("Ticket 3, Help 0: you handled it", " Help 0: you closed it"))
+
 	def test_cases(self) :
 		about, note = self.records(ME)["Moderation cases"]
 		self.assertIn("about you: spam", about.text)
@@ -169,7 +183,7 @@ class TestExport(GdprCase) :
 		self.assertNotIn(str(OTHER), mine.replace(f"for <@{OTHER}>", ""), "only the summary ME wrote names OTHER")
 		found = {title : records for title, records in self.records(OTHER).items() if records}
 		self.assertEqual(set(found), {"Forum posts", "Solve credits", "Permission changes", "Moderation cases",
-		                              "Server settings that name you"})
+		                              "Server settings that name you", "Tickets"})
 		self.assertEqual(found["Permission changes"][0].text.split(", ", 1)[1], "run by staff: a change that names you")
 		self.assertFalse(any(self.records(777).values()))
 		self.assertFalse(any(self.records(int(str(ME)[:-1])).values()), "part of an ID is not the ID")

@@ -520,6 +520,47 @@ class TicketTypes(Base) :
 		return [(item["question"], item["required"]) for item in json.loads(self.form)]
 
 
+class TicketCounters(Base) :
+	"""The last ticket number a server used, so numbers are unique and never used twice (section 07)."""
+	__tablename__ = "ticket_counters"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	last_number: Mapped[int] = mapped_column(BigInteger)
+
+
+class Tickets(Base) :
+	"""A ticket's record, deleted 90 days after it closed. Not what was said in it (section 07)."""
+	__tablename__ = "tickets"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	# The number people see: #1, #2 ... per server.
+	number: Mapped[int] = mapped_column(BigInteger)
+	# None once the type was removed; that can't be done while it has open tickets.
+	type_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ticket_types.id", ondelete="SET NULL"), nullable=True)
+	opener_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# None for the moment between saving the ticket and making its thread.
+	thread_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+	# The message with the ticket's buttons.
+	controls_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# "panel" or "modmail" (classes/tickets/Tickets.py).
+	source: Mapped[str] = mapped_column(String(20))
+	claimed_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	# Empty while it's open. closed_by is None when it closed by itself.
+	closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	closed_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	close_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# For the nudge ladder (classes/discordcontrollers/forum/Nudge.py).
+	last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	nudge_stage: Mapped[int] = mapped_column(BigInteger, default=0)
+	nudged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+	__table_args__ = (UniqueConstraint("server_id", "number", name="tickets_server_id_number_unique"),
+	                  # One open ticket per member per type, also with two clicks at once.
+	                  Index("tickets_open_unique", "type_id", "opener_id", unique=True,
+	                        postgresql_where=text("closed_at IS NULL")))
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

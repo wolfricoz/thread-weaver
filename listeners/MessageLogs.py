@@ -5,6 +5,8 @@ there is logged as "content not available". Raw events, because the others aren'
 
 Message text goes into the log entry and nowhere else: nothing is stored, and an error here is logged by its type
 only, since an exception's own text can quote the message.
+
+What happens in a private ticket isn't logged: more people can read the log than the ticket.
 """
 import logging
 from datetime import datetime, timedelta, timezone
@@ -15,6 +17,7 @@ from discord.ext.commands import Bot, Cog
 from classes.kernel import Modules
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
+from classes.tickets.common import is_private_ticket
 
 # Discord also reports an update when it adds a link preview or someone pins the message. For a message the bot no
 # longer remembers, an edit is told apart by its time: it was made just now.
@@ -27,11 +30,12 @@ class MessageLogs(Cog) :
 	def __init__(self, bot: Bot) :
 		self.bot = bot
 
-	def _server(self, guild_id: int | None) -> discord.Guild | None :
-		"""The server, or None outside a server or when its Logging module is off."""
-		if guild_id is None or not Modules.is_enabled(guild_id, Modules.LOGGING) :
+	def _server(self, payload) -> discord.Guild | None :
+		"""The server, or None outside a server, when its Logging module is off, or in a private ticket."""
+		if payload.guild_id is None or not Modules.is_enabled(payload.guild_id, Modules.LOGGING) :
 			return None
-		return self.bot.get_guild(guild_id)
+		guild = self.bot.get_guild(payload.guild_id)
+		return None if guild is None or is_private_ticket(guild, payload.channel_id) else guild
 
 	@staticmethod
 	def _channel(guild: discord.Guild, channel_id: int) :
@@ -52,7 +56,7 @@ class MessageLogs(Cog) :
 
 	@Cog.listener("on_raw_message_delete")
 	async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) :
-		guild = self._server(payload.guild_id)
+		guild = self._server(payload)
 		if guild is None or (payload.cached_message and self._is_own(guild, payload.cached_message)) :
 			return
 		self._post(guild, entries.message_deleted, self._channel(guild, payload.channel_id), payload.cached_message)
@@ -60,7 +64,7 @@ class MessageLogs(Cog) :
 	@Cog.listener("on_raw_bulk_message_delete")
 	async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) :
 		"""One entry for all of them. Messages by members on an ignore list are left out of the file."""
-		guild = self._server(payload.guild_id)
+		guild = self._server(payload)
 		if guild is None :
 			return
 		shown = [message for message in payload.cached_messages
@@ -72,7 +76,7 @@ class MessageLogs(Cog) :
 
 	@Cog.listener("on_raw_message_edit")
 	async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) :
-		guild = self._server(payload.guild_id)
+		guild = self._server(payload)
 		if guild is None or self._is_own(guild, payload.message) :
 			return
 		before, after = payload.cached_message, payload.message

@@ -15,7 +15,7 @@ from classes.utility import Afk
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
 	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
-	Servers, Staff, Tags
+	Servers, Staff, Tags, Tickets, TicketTypes
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -215,6 +215,42 @@ register("Server boosts", _boosts, lambda user_id : GdprTransactions().apply(
 	delete(Boosts).where(Boosts.member_id == user_id, Boosts.ended_at.is_not(None))), tables=("boosts",),
          on_removal="Boosts that have ended are deleted. While you boost a server, I need to know that for the booster "
                     "perks. That goes 90 days after you stop.")
+
+
+# == Tickets (07) ==
+# Proposed for the GDPR review: closed tickets are deleted on request, an open one stays until it closes.
+
+def _tickets(user_id: int) -> list[Record] :
+	records = []
+	with DatabaseTransactions().createsession() as session :
+		rows = session.execute(select(Tickets, TicketTypes.name).join(TicketTypes, TicketTypes.id == Tickets.type_id, isouter=True)
+		                       .where(or_(Tickets.opener_id == user_id, Tickets.claimed_by == user_id,
+		                                  Tickets.closed_by == user_id)).order_by(Tickets.id)).all()
+	for ticket, kind in rows :
+		name = f"Ticket {ticket.number}{f', {kind}' if kind else ''}"
+		if ticket.opener_id == user_id :
+			records.append(Record(
+				f"{name}: yours ({ticket.source}), thread {ticket.thread_id}, opened {day(ticket.opened_at)}, last activity "
+				f"{day(ticket.last_activity_at)}, closed {day(ticket.closed_at)}, reason: {ticket.close_reason or '-'}",
+				ticket.server_id, kept=ticket.closed_at is None))
+		if ticket.claimed_by == user_id :
+			records.append(Record(f"{name}: you handled it", ticket.server_id))
+		if ticket.closed_by == user_id and ticket.opener_id != user_id :
+			records.append(Record(f"{name}: you closed it, {day(ticket.closed_at)}", ticket.server_id))
+	return records
+
+
+def _erase_tickets(user_id: int) -> int :
+	return GdprTransactions().apply(
+		delete(Tickets).where(Tickets.opener_id == user_id, Tickets.closed_at.is_not(None)),
+		update(Tickets).where(Tickets.claimed_by == user_id).values(claimed_by=None),
+		update(Tickets).where(Tickets.closed_by == user_id).values(closed_by=None))
+
+
+register("Tickets", _tickets, _erase_tickets, tables=("tickets",),
+         on_removal="The records of your closed tickets are deleted, and your name is taken off tickets you handled. A ticket "
+                    "that is still open needs its record; that goes 90 days after it closes. The threads themselves are on "
+                    "Discord: ask the server's staff about them.")
 
 
 # == Permission changes and channel snapshots (14, 11) ==

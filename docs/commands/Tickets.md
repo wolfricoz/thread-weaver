@@ -131,6 +131,32 @@ Permissions:
 
 ---
 
+### `close`
+
+**Usage:** `/ticket close <reason>`
+
+> Closes the ticket you use it in, like its Close button. The thread is locked and archived, and stays on Discord. A
+ticket where nobody writes for 3 days closes by itself.
+
+Permissions:
+- The member who opened the ticket
+- The staff role of the ticket's type, Manage Messages, Manage Threads, or a staff group that can handle tickets
+
+---
+
+### `reopen`
+
+**Usage:** `/ticket reopen <number>`
+
+> Opens a closed ticket again, like its Reopen button. That works until 90 days after it closed, and not while the
+member has another open ticket of the same kind.
+
+Permissions:
+- The member who opened the ticket
+- The staff role of the ticket's type, Manage Messages, Manage Threads, or a staff group that can handle tickets
+
+---
+
 ### `setup`
 
 **Usage:** `/ticket setup`

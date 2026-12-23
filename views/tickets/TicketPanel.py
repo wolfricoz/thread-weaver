@@ -9,6 +9,7 @@ import logging
 import discord
 
 from classes.automation import Embeds
+from classes.automation.common import Refused
 from classes.kernel import Modules
 from classes.roles.RolePicks import say
 from classes.templating import fit, render as fill
@@ -48,7 +49,11 @@ class TicketButton(discord.ui.DynamicItem[discord.ui.Button], template=TEMPLATE)
 
 	@staticmethod
 	async def _open(interaction: discord.Interaction, kind: TicketTypes) -> None :
-		await say(interaction, "Tickets can't be opened yet.")
+		from classes.tickets import Tickets  # here, because Tickets needs this file to load
+		try :
+			await Tickets.begin(interaction, kind)
+		except Refused as refused :
+			await say(interaction, str(refused))
 
 
 def render(guild: discord.Guild, panel: TicketPanels, types: list[TicketTypes]) -> dict :

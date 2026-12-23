@@ -380,3 +380,5 @@ def remove_type(by: discord.Member, kind: TicketTypes) -> None :
 
 def _check_unused(kind: TicketTypes) -> None :
 	"""Open tickets need their type: it says who the staff are."""
+	if count := TicketTransactions().count_open(kind.id) :
+		raise Refused(f"{name_of(kind)} still has {count} open ticket(s). Close them first.")
