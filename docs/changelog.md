@@ -72,6 +72,10 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   part of the new **Utility** module; switch it on with `/modules switch`.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
   Staff can show `[AFK]` in nicknames with `/config toggles`. Also part of the Utility module.
+- **Boosts.** `/boost setup` gives boosters extra roles, which they keep until 3 days after their boost ends, and thanks
+  new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
+  `/modules switch`. To let boosters post what automod stops for others, pick your Server Booster role as an exemption
+  in the automod rule.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.

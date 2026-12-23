@@ -115,6 +115,11 @@ class TestErasing(RemovalCase) :
 		self.assertEqual((ServerTransactions().get(HERE).owner_id, ServerTransactions().get(HERE).owner), (ME, "owner_name"))
 		self.assertEqual((ServerTransactions().get(LEFT).owner_id, ServerTransactions().get(LEFT).owner), (None, ""))
 
+	async def test_a_boost_that_is_still_going_stays(self) :
+		Registry.erase(ME)
+		self.assertEqual([record.kept for record in self.records(ME)["Server boosts"]], [True])
+		self.assertEqual(len(self.records(OTHER)["Server boosts"]), 2)
+
 	async def test_a_failure_is_tried_again_and_does_not_stop_the_rest(self) :
 		def broken(user_id) :
 			raise SQLAlchemyError("locked")

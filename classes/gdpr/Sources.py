@@ -14,9 +14,10 @@ from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.Cases import CaseType
-from database.database import AfkStatus, ChannelSnapshots, Config, CountingChannels, ForumSolveCredits, ForumThreads, GdprRemovals, \
-	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
-	Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags
+from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
+	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
+	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
+	SuggestionVotes, Suggestions, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -200,6 +201,22 @@ register("AFK status", lambda user_id : [
 	Record(f"Away since {day(row.since)}: {row.message or 'no message'}. {len(json.loads(row.missed))} missed mention(s)",
 	       row.server_id) for row in _away(user_id)], _erase_away, tables=("afk_status",),
          on_removal="You're no longer AFK then.")
+
+
+# == Boosts (16) ==
+
+def _boosts(user_id: int) -> list[Record] :
+	return [Record(f"You boosted this server from {day(row.started_at)} " + (
+		"and still do" if row.ended_at is None else f"to {day(row.ended_at)}{', when you left' if row.left_at else ''}"),
+	               row.server_id, kept=row.ended_at is None)
+	        for row in GdprTransactions().rows(select(Boosts).where(Boosts.member_id == user_id).order_by(Boosts.started_at))]
+
+
+# A boost that is still going stays: the hourly comparison would write it back.
+register("Server boosts", _boosts, lambda user_id : GdprTransactions().apply(
+	delete(Boosts).where(Boosts.member_id == user_id, Boosts.ended_at.is_not(None))), tables=("boosts",),
+         on_removal="Boosts that have ended are deleted. While you boost a server, I need to know that for the booster "
+                    "perks. That goes 90 days after you stop.")
 
 
 # == Permission changes and channel snapshots (14, 11) ==

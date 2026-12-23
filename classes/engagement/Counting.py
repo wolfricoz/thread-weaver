@@ -22,7 +22,7 @@ import discord
 from classes.kernel import Modules, Scheduler
 from classes.kernel.Queue import Queue
 from classes.logging.LogRouter import LogCategory, LogRouter
-from classes.logging.entries import role_not_given, role_not_taken
+from classes.logging.entries import role_not_given, temporary_role_stuck
 from classes.permissions.Roles import cannot_give, safe_name
 from classes.roles.RolePicks import panel_problem
 from classes.support.PermissionNotice import PermissionNotice
@@ -212,7 +212,7 @@ async def end_role(bot: discord.Client, action: Scheduler.Action) -> None :
 			why = f"Discord answered with error {e.status}."
 	tries = action.details.get("tries", 0) + 1
 	if tries == 1 :
-		LogRouter.post(guild, LogCategory.BOT_SETTINGS, role_not_taken(action.target_id, why))
+		LogRouter.post(guild, LogCategory.BOT_SETTINGS, temporary_role_stuck(action.target_id, why))
 	if tries < MAX_TRIES :
 		Scheduler.schedule(guild.id, RUINED_KIND, datetime.now(timezone.utc) + RETRY, target_id=action.target_id,
 		                   details={**action.details, "tries" : tries})

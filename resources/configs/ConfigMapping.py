@@ -46,6 +46,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_SAFETY = "MODULE_SAFETY"
 	MODULE_UTILITY = "MODULE_UTILITY"
 	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
+	MODULE_BOOSTS = "MODULE_BOOSTS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -85,6 +86,13 @@ class ConfigMapping(StrEnum) :
 	STARBOARD_CHANNEL = "STARBOARD_CHANNEL"
 	STARBOARD_THRESHOLD = "STARBOARD_THRESHOLD"
 	STARBOARD_EMOJI = "STARBOARD_EMOJI"
+	# === Boosts (section 16; written by /boost setup) ===
+	# Comma-separated role IDs.
+	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
+	BOOST_THANKS_CHANNEL = "BOOST_THANKS_CHANNEL"
+	BOOST_THANKS_TEXT = "BOOST_THANKS_TEXT"
+	# The ID of a saved embed.
+	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
 
 
 channels = [
@@ -157,6 +165,14 @@ engagement_settings = [
 	ConfigMapping.STARBOARD_EMOJI,
 ]
 
+# Set with /boost setup, not /config.
+boost_settings = [
+	ConfigMapping.BOOST_PERK_ROLES,
+	ConfigMapping.BOOST_THANKS_CHANNEL,
+	ConfigMapping.BOOST_THANKS_TEXT,
+	ConfigMapping.BOOST_THANKS_EMBED,
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -221,5 +237,10 @@ docs = {
 	ConfigMapping.STARBOARD_CHANNEL: "The channel that messages with enough stars are copied to. Set it with `/starboard setup`.",
 	ConfigMapping.STARBOARD_THRESHOLD: "How many stars a message needs for the starboard, 3 by default. The author's own star doesn't count. Set it with `/starboard setup`.",
 	ConfigMapping.STARBOARD_EMOJI: "The reaction that counts as a star, ⭐ by default. Set it with `/starboard setup`.",
+	# === Boosts ===
+	ConfigMapping.BOOST_PERK_ROLES: "Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_TEXT: "The text that thanks a new booster. Change it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_EMBED: "The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.",
 
 }

@@ -12,7 +12,7 @@ The third argument adds a feature's own placeholders to the shared ones (classes
   says {user}. If the message was deleted in the meantime, nothing is posted.
 - React adds an emoji, AddRole gives the author a role, Delete removes the message. With Delete in the list, Reply
   posts in the channel without quoting the message.
-- AddRole asks role_problem() when it's saved and again when it runs: a role can get dangerous permissions, or move
+- AddRole asks automatic_role_problem() when it's saved and again when it runs: a role can become a staff role, or move
   above the bot, in between. It is then not given, and the moderation log says why. Whether the person who saves it
   could give that role themselves is up to the feature.
 - Deleting uses the queue's high lane, everything else the normal one. Missing permissions are reported to staff by
@@ -32,7 +32,7 @@ from classes.automation.context import member_context, member_mentions
 from classes.kernel.Queue import Queue
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import role_not_given
-from classes.permissions.Roles import role_problem
+from classes.permissions.Roles import automatic_role_problem
 from classes.support.PermissionNotice import PermissionNotice
 from classes.templating import fit, render
 from resources.configs.Limits import DISCORD_MESSAGE_LIMIT
@@ -90,7 +90,7 @@ def check(guild: discord.Guild, action: Action) -> None :
 				raise Refused("Pick a normal emoji, or one of this server's own.")
 		case AddRole(role_id=role_id) :
 			role = guild.get_role(role_id)
-			if problem := "That role doesn't exist." if role is None else role_problem(role) :
+			if problem := "That role doesn't exist." if role is None else automatic_role_problem(role) :
 				raise Refused(problem)
 
 
@@ -179,7 +179,7 @@ async def _add_role(message: discord.Message, action: AddRole) -> None :
 	member, role = guild.get_member(message.author.id), guild.get_role(action.role_id)
 	if member is None or role in member.roles :
 		return
-	problem = "The role was deleted." if role is None else role_problem(role)
+	problem = "The role was deleted." if role is None else automatic_role_problem(role)
 	if problem :
 		LogRouter.post(guild, LogCategory.MODERATION, role_not_given(member, problem))
 		return

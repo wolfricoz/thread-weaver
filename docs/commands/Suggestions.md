@@ -2,7 +2,7 @@
 layout: default
 title: Suggestions
 parent: Commands
-nav_order: 25
+nav_order: 26
 ---
 
 <h1>Suggestions</h1>

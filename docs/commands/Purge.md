@@ -2,7 +2,7 @@
 layout: default
 title: Purge
 parent: Commands
-nav_order: 20
+nav_order: 21
 ---
 
 <h1>Purge</h1>

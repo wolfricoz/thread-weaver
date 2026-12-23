@@ -53,9 +53,21 @@ def role_not_given(member: discord.Member, reason: str) -> LogEntry :
 	return LogEntry(f"⚠️ {member.mention} didn't get an automatic role. {reason}", member=member)
 
 
-def role_not_taken(user_id: int, reason: str) -> LogEntry :
+def temporary_role_stuck(user_id: int, reason: str) -> LogEntry :
 	"""A temporary role the bot can't take off. No member, so the ignore lists never hide it."""
 	return LogEntry(f"⚠️ I can't take a temporary role off <@{user_id}>, and will keep trying. {reason}")
+
+
+def role_not_taken(member: discord.Member, role: discord.Role, reason: str) -> LogEntry :
+	"""A role that should have ended but that the bot couldn't take away (classes/boosts/Perks.py)."""
+	return LogEntry(f"⚠️ I couldn't take {role.mention} from {member.mention}, so please do it yourself. {reason}",
+	                member=member)
+
+
+def boost_channel_gone() -> LogEntry :
+	"""A new booster wasn't thanked (classes/boosts/ThankYou.py)."""
+	return LogEntry("⚠️ I couldn't thank a new booster: the channel for it was deleted. Pick another one with "
+	                "`/boost setup`.")
 
 
 def role_panel(text: str) -> LogEntry :

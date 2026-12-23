@@ -20,8 +20,10 @@ from database.database import create_bot_database, drop_bot_database
 create_bot_database()
 
 from classes.automation.context import MESSAGE_PLACEHOLDERS  # noqa: E402
+from classes.boosts import ThankYou  # noqa: E402
 from project.data import CACHE  # noqa: E402
 from resources.configs.ConfigMapping import (  # noqa: E402
+	boost_settings,
 	case_settings,
 	channel_lists,
 	channels,
@@ -87,13 +89,14 @@ class TestDocs(unittest.TestCase) :
 	def test_every_setting_is_documented(self) :
 		page = read("docs", "config.md")
 		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists + server_settings + case_settings \
-				+ engagement_settings :
+				+ engagement_settings \
+				+ boost_settings :
 			self.assertIn(f"### {key}\n", page)
 			self.assertIn(key, docs)
 
 	def test_every_placeholder_is_documented(self) :
 		page = read("docs", "placeholders.md")
-		for name, text in MESSAGE_PLACEHOLDERS.items() :
+		for name, text in (MESSAGE_PLACEHOLDERS | ThankYou.PLACEHOLDERS).items() :
 			self.assertIn(f"| `{{{name}}}` | {text} |", page)
 
 
