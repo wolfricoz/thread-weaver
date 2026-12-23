@@ -137,6 +137,12 @@ def messages_deleted(channel, messages: list[discord.Message], total: int) -> Lo
 	return LogEntry(text, channel=channel, file=("deleted-messages.txt", "\n\n".join(blocks).encode()))
 
 
+def purged(by, channel, total: int, filters: str) -> LogEntry :
+	"""A finished /purge. `filters` says which messages it was limited to; it can't ping and quotes no message."""
+	only = f"\n-# Only messages {filters}" if filters else ""
+	return LogEntry(f"🧹 {who(by)} deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> with `/purge`.{only}")
+
+
 def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :
 	"""An edited message; `before` is None when the bot no longer had it in memory."""
 	lines = [f"✏️ **Message edited** in <#{channel.id}> by {who(after.author)}: {after.jump_url}", "**Before**",
