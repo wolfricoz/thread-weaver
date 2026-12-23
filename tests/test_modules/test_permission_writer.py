@@ -125,6 +125,9 @@ class WriterTestCase(unittest.IsolatedAsyncioTestCase) :
 		self.server = Server()
 		self.guild = self.server.guild
 		Queue().clear()
+		# Changes that earlier tests left unfinished: the new database gives out the same ids again.
+		Writer._jobs.clear()
+		Writer._running.clear()
 		log = patch.object(Writer.LogRouter, "post")
 		self.log = log.start()
 		self.addCleanup(log.stop)
