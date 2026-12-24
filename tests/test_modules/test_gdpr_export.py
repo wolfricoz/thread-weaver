@@ -43,6 +43,7 @@ NOT_A_MEMBER = {
 	"role_id" : "a role", "alert_role" : "a role",
 	"solved_tag_id" : "a forum tag", "stale_tag_id" : "a forum tag",
 	"companion_message_id" : "the bot's own message",
+	"last_message_id" : "a message",
 	"snapshot_id" : "a row in channel_snapshots",
 	"panel_id" : "a role panel",
 	"embed_id" : "a saved embed",

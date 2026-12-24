@@ -16,6 +16,7 @@ from classes.kernel import Modules
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.moderation import Purge
+from classes.utility import Sticky
 
 # Discord also reports an update when it adds a link preview or someone pins the message. For a message the bot no
 # longer remembers, an edit is told apart by its time: it was made just now.
@@ -54,6 +55,8 @@ class MessageLogs(Cog) :
 	@Cog.listener("on_raw_message_delete")
 	async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) :
 		if Purge.is_purged(payload.message_id) :  # these get one entry together
+			return
+		if Sticky.is_own_copy(payload.message_id) :
 			return
 		guild = self._server(payload.guild_id)
 		if guild is None or (payload.cached_message and self._is_own(guild, payload.cached_message)) :

@@ -638,6 +638,24 @@ class AntiNukeQuarantine(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class StickyMessages(Base) :
+	"""A message that stays at the bottom of a channel (classes/utility/Sticky.py). One per channel."""
+	__tablename__ = "sticky_messages"
+	channel_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	text: Mapped[str] = mapped_column(Text, default="")
+	embed_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("saved_embeds.id", ondelete="SET NULL"),
+	                                             nullable=True)
+	# Premium. JSON: [label, link] per button.
+	buttons: Mapped[str | None] = mapped_column(Text, nullable=True)
+	# The copy in the channel. Empty while there is none, or while a new one is on its way.
+	last_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	posting_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# The oldest ones keep working without premium.
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
