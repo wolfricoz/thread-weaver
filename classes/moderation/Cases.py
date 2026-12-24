@@ -32,6 +32,7 @@ from datetime import datetime, timedelta
 import discord
 from sqlalchemy.exc import SQLAlchemyError
 
+from classes.analytics import Counters
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.logging import entries
@@ -163,6 +164,7 @@ async def open_case(guild: discord.Guild, kind: CaseType, user: discord.Member |
 	elif kind == CaseType.TIMEOUT :
 		user = await _punish(kind, user, until, audit_reason)
 	case = _save(guild.id, kind, columns)
+	Counters.bump(guild.id, Counters.Metric.CASES)
 	if kind != CaseType.KICK :
 		dm, _ = await PunishmentDMs.send(guild, kind, user, reason, duration, until)
 

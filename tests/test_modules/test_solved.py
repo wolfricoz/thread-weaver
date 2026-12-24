@@ -135,8 +135,10 @@ class TestSolve(SolvedTestCase) :
 		PostCompanion.refresh.assert_awaited_with(thread)
 
 	def test_already_solved(self) :
-		run(Solved.solve(make_thread(), self.post(), member(OWNER), []))
-		again = run(Solved.solve(make_thread(), self.post(), member(OWNER), []))
+		with patch.object(Solved.Counters, "bump") as bump :
+			run(Solved.solve(make_thread(), self.post(), member(OWNER), []))
+			again = run(Solved.solve(make_thread(), self.post(), member(OWNER), []))
+		bump.assert_called_once_with(GUILD, Solved.Counters.Metric.SOLVED_POSTS)
 		self.assertFalse(again.done)
 		self.assertEqual(len(Scheduler.pending(GUILD, Solved.CLOSE_KIND)), 1)
 

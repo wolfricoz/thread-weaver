@@ -5,10 +5,12 @@ Counting something is one line where it happens, in any event, command or task:
 	Counters.bump(guild.id, Metric.JOINS)
 	Counters.bump(message.guild.id, Metric.MESSAGES, message.channel.id)
 
-Not everything in Metric is counted yet (items 09-2 and 16-1). A new kind of number is one line there. Reading them back: CounterTransactions().for_server().
+A new kind of number is one line in Metric. Reading them back: CounterTransactions(). The tickets are counted by section 07.
 
 - Numbers only: never pass a member's ID. The dimension is what a number is split by: a channel, or an hour of the
   week. Every server is counted, whichever modules it has switched on, so later reports have history.
+- People only: what bots and webhooks do doesn't count. A message that automod removed counts as an automod hit, not
+  as a message: a spam wave isn't activity.
 - Days are in UTC, and the day is the one on which bump() was called.
 - bump() only adds to a buffer in memory. tasks/AnalyticsTask.py writes the buffer once a minute, and once more when
   the bot shuts down, so only a crash loses counts: at most a minute of them.
@@ -27,9 +29,9 @@ class Metric(StrEnum) :
 	JOINS = "joins"
 	LEAVES = "leaves"
 	EARLY_LEAVES = "early_leaves"  # within 7 days of joining
-	MESSAGES = "messages"  # per channel
+	MESSAGES = "messages"  # per channel; a thread or post counts for the channel it's in
 	MESSAGE_HOURS = "message_hours"  # per hour of the week, in UTC: 0 is Monday 00:00
-	CASES = "cases"
+	CASES = "cases"  # every kind, also the ones the bot opened itself
 	AUTOMOD_HITS = "automod_hits"
 	TICKETS_OPENED = "tickets_opened"
 	TICKETS_CLOSED = "tickets_closed"
@@ -49,6 +51,12 @@ def reset() -> None :
 
 def _today() -> date :
 	return datetime.now(timezone.utc).date()
+
+
+def hour_of_week() -> int :
+	"""The dimension of MESSAGE_HOURS, now."""
+	now = datetime.now(timezone.utc)
+	return now.weekday() * 24 + now.hour
 
 
 def bump(server_id: int, metric: Metric, dimension: int | None = None) -> None :

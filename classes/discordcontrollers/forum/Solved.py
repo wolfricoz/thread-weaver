@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 from discord_py_utilities.messages import send_message
 
+from classes.analytics import Counters
 from classes.discordcontrollers.forum.AutoMod import AutoMod
 from classes.discordcontrollers.forum.PostThreads import bot_locks, close_post, expect_lock_change, fetch_thread
 from classes.kernel import Scheduler
@@ -91,6 +92,7 @@ async def solve(thread: discord.Thread, post: ForumThreads, by: discord.Member,
 	outcome = Outcome(True)
 	now = datetime.now(timezone.utc)
 	ForumThreadTransactions().update(thread.id, solved_at=now, solved_by=by.id, nudge_stage=0, nudged_at=None)
+	Counters.bump(thread.guild.id, Counters.Metric.SOLVED_POSTS)
 	credited = creditable(helpers, by, post)
 	ForumCreditTransactions().add(thread.guild.id, thread.id, [h.id for h in credited], by.id)
 	skipped = len(helpers) - len(credited)
