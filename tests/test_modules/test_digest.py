@@ -351,8 +351,7 @@ class TestCommands(DigestCase) :
 		super().setUp()
 		self.cog = DigestCommands(None)
 		self.change = patch("modules.Analytics.log_change").start()
-		patch("modules.Analytics.check_missing_channel_permissions", self.missing).start()
-		self.respond = patch("modules.Analytics.PermissionNotice.respond", AsyncMock()).start()
+		self.respond = patch.object(Digest.PermissionNotice, "respond", AsyncMock()).start()
 		self.allowed = patch("modules.Analytics.StaffScopes.has_scope", return_value=True).start()
 
 	async def run_command(self, command, *arguments) -> str | None :

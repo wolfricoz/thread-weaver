@@ -124,6 +124,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
+- **Ready for the dashboard.** The bot now lets the dashboard set up every module, with the same rules as the commands
+  about who may change what.
 
 **New for premium servers**
 

@@ -2,14 +2,13 @@
 import discord
 from discord import app_commands
 from discord.ext.commands import Bot, GroupCog
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.analytics import Digest
-from classes.automation.common import log_change
+from classes.automation.common import Refused, log_change
 from classes.kernel import ServerTime, StaffScopes
 from classes.kernel.Modules import ANALYTICS, ModuleCog
 from classes.roles.RolePicks import say
-from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import tell
 from classes.support.Transformers import TextChannelOption
 from resources.configs.ConfigMapping import ConfigMapping
 
@@ -56,11 +55,10 @@ class DigestCommands(ModuleCog, GroupCog, name="digest", description="The server
 				log_change(interaction, ConfigMapping.DIGEST_CHANNEL, None)
 			await say(interaction, "The weekly digest is off." if before is None else "The weekly digest has stopped.")
 			return
-		if not StaffScopes.has_scope(interaction.user, SCOPE, channel) :
-			await say(interaction, f"You can't set up the digest in {channel.mention}.")
-			return
-		if missing := check_missing_channel_permissions(channel, Digest.PERMISSIONS) :
-			await PermissionNotice.respond(interaction, missing=missing, channel=channel, purpose="post the weekly digest")
+		try :
+			Digest.check_channel(interaction.user, channel)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
 		Digest.set_channel(guild.id, channel)
 		log_change(interaction, ConfigMapping.DIGEST_CHANNEL, channel.mention)

@@ -190,7 +190,7 @@ class TestPanel(ThanksCase) :
 
 	async def test_a_staff_group_that_doesnt_work_in_that_channel(self) :
 		ThankYou.set_channel(self.guild, None)
-		with patch("views.boosts.BoostPanel.has_scope", return_value=False) :
+		with patch.object(ThankYou, "has_scope", return_value=False) :
 			await self.pick(SimpleNamespace(id=CHANNEL))
 		self.assertIsNone(ThankYou.channel_id(GUILD))
 

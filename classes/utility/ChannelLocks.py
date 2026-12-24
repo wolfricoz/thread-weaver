@@ -24,7 +24,10 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
+from classes.automation.common import Refused
+from classes.automod import Engine
 from classes.kernel import Scheduler
+from classes.kernel.StaffScopes import LOCK_CHANNELS, has_scope
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.permissions.Overrides import with_inside
@@ -39,6 +42,32 @@ END = "lock_end"  # the timed action
 MIN_TIME, MAX_TIME = timedelta(minutes=1), timedelta(days=365)
 RETRY, MAX_TRIES = timedelta(minutes=5), 12
 MAX_REASON = 200
+MAX_MESSAGE = 1000
+
+
+# == Who may ==
+
+def may_lock(member: discord.Member, target: Channel | None) -> bool :
+	"""Whether they can lock this channel, or every channel in this category."""
+	return target is not None and not _closed_to(member, target)
+
+
+def _closed_to(member: discord.Member, target: Channel) -> list[Channel] :
+	return [one for one in with_inside([target], True) if not has_scope(member, LOCK_CHANNELS, one)]
+
+
+def check_target(member: discord.Member, target: Channel) -> None :
+	"""Refuses unless the member has the scope in the channel, and for a category in every channel in it."""
+	if closed := _closed_to(member, target) :
+		names = ", ".join(one.mention for one in closed[:SHOWN]) + ("…" if len(closed) > SHOWN else "")
+		raise Refused(f"You can't lock or unlock {names}. Nothing was changed.")
+
+
+async def check_messages(member: discord.Member, *texts: str | None) -> None :
+	"""Refuses a text that automod wouldn't let the member post themselves."""
+	for text in filter(None, texts) :
+		if problem := await Engine.text_problem(member, text) :
+			raise Refused(f"I can't post that message: {problem[0].lower()}{problem[1 :]}")
 
 
 # == Locking and unlocking ==

@@ -98,7 +98,8 @@ def channel(guild, kind, channel_id, **extra) :
 	made.type = {discord.TextChannel : discord.ChannelType.text, discord.ForumChannel : discord.ChannelType.forum,
 	             discord.VoiceChannel : discord.ChannelType.voice, discord.CategoryChannel : discord.ChannelType.category,
 	             discord.Thread : discord.ChannelType.public_thread}[kind]
-	made.permissions_for = lambda who : discord.Permissions.all() if who.id == BOT else who.guild_permissions
+	made.permissions_for = lambda who : discord.Permissions.all() if who.id == BOT else getattr(
+		who, "guild_permissions", discord.Permissions.none())
 	for name, value in extra.items() :
 		setattr(made, name, value)
 	(guild.threads if kind is discord.Thread else guild.channels).append(made)
