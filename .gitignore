@@ -1,6 +1,7 @@
 /.idea/
 /.env
 /error.txt
+/.env.test
 tests/.env.test
 tests/test_modules/.env.test
 /playground/
