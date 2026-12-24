@@ -18,7 +18,7 @@ from classes.kernel import Modules, Scheduler
 from classes.kernel.ConfigData import ConfigData
 from classes.permissions.Overrides import bits
 from classes.safety import AntiNuke, Panic, ServerSnapshots
-from classes.staffmode import Approvals, Role, Sessions, Settings, Setup, Watch
+from classes.staffmode import Approvals, ApproverGuards, Givers, Role, Sessions, Settings, Setup, Watch
 from classes.staffmode.Settings import StaffModeError
 from classes.support import RetentionPolicy
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -39,10 +39,10 @@ class SessionCase(base.StaffModeCase) :
 
 	def setUp(self) :
 		super().setUp()
-		for store in (Sessions.reset, ServerSnapshots.reset) :
+		for store in (Sessions.reset, ServerSnapshots.reset, ApproverGuards.reset, Givers.reset) :
 			store()
 			self.addCleanup(store)
-		who = patch.object(Sessions, "WHO", 0)
+		who = patch.object(Givers, "WAIT", 0)
 		who.start()
 		self.addCleanup(who.stop)
 		self.addCleanup(Scheduler._handlers.pop, Sessions.END_KIND, None)
@@ -80,6 +80,8 @@ class SessionCase(base.StaffModeCase) :
 		self.forget()
 		Sessions.reset()
 		Settings.reset()
+		ApproverGuards.reset()
+		Givers.reset()
 
 	async def due(self, when) :
 		"""The minute's check of timed actions."""

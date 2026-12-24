@@ -43,6 +43,7 @@ from classes.permissions.Roles import cannot_give, safe_name
 from classes.permissions.Writer import is_own_change
 from classes.safety import Alerts, Lockdown, Panic, ServerSnapshots, Settings, Snapshots
 from classes.safety.Background import spawn, urgent
+from classes.staffmode import Settings as StaffMode
 from classes.support.PermissionNotice import humanize_permission
 from data.enums.Cases import CaseSource, CaseType
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -213,8 +214,10 @@ def threat_in(entry: discord.AuditLogEntry) -> tuple[Threat, str] | None :
 		return threat, f"The bot is <@{target_id}>." if threat == Threat.BOT_ADD and target_id else ""
 	me, own_role = entry.guild.me, entry.guild.self_role
 	if entry.action == AuditLogAction.member_role_update :
+		# The Staff mode role, and the role that approves staff mode (17), are power too, whatever their permissions are.
+		watched = StaffMode.watched(entry.guild.id)
 		given = [role for role in getattr(entry.changes.after, "roles", None) or ()
-		         if isinstance(role, discord.Role) and is_dangerous(role)]
+		         if isinstance(role, discord.Role) and (is_dangerous(role) or role.id in watched)]
 		member_id = getattr(entry.target, "id", None)
 		if given and member_id and not (me and member_id == me.id) :
 			return Threat.GRANT, f"They gave <@{member_id}> {_names(given)}."

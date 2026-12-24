@@ -22,7 +22,7 @@ from classes.moderation.PunishmentDMs import DISCORD_ERRORS
 from classes.permissions.Roles import safe_name
 from classes.safety import Alerts
 from classes.safety.Background import queued
-from classes.staffmode import Sessions, Settings, Setup
+from classes.staffmode import ApproverGuards, Sessions, Settings, Setup
 from classes.staffmode.Sessions import length, log, now, quoted
 from classes.staffmode.Settings import StaffModeError
 from classes.templating import fit
@@ -53,11 +53,7 @@ def cant_approve(guild: discord.Guild, member: discord.Member | None) -> str | N
 		return None
 	if member.is_timed_out() or AntiNukeTransactions().quarantined(guild.id, member.id) is not None :
 		return "You can't do that while you are timed out, or while anti-nuke has your roles."
-	if member.id in Settings.approvers(guild.id) :
-		grant = StaffModeTransactions().grant(guild.id, member.id, Setup.NAMED)
-		if grant is not None and grant.got_at is None :
-			return None
-	return "You can't approve staff mode. The server owner chooses who can."
+	return ApproverGuards.why_not(member)
 
 
 def refusal(guild: discord.Guild, member: discord.Member | None, row: StaffModeSessions) -> str | None :
@@ -71,7 +67,8 @@ async def people(guild: discord.Guild, row: StaffModeSessions) -> list[discord.M
 	"""Everyone who can answer it, the owner first."""
 	owner = await Alerts.owner_of(guild)
 	found = {owner.id : owner} if owner else {}
-	for member in [guild.get_member(user_id) for user_id in sorted(Settings.approvers(guild.id))] :
+	named, by_role = [guild.get_member(user_id) for user_id in sorted(Settings.approvers(guild.id))], ApproverGuards.role(guild)
+	for member in [*named, *(by_role.members if by_role else ())] :
 		if member is not None and len(found) < MAX_DMS and refusal(guild, member, row) is None :
 			found[member.id] = member
 	found.pop(row.member_id, None)

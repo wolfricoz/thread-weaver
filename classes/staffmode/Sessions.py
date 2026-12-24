@@ -33,7 +33,7 @@ from classes.moderation.PunishmentDMs import DISCORD_ERRORS
 from classes.permissions.Roles import safe_name
 from classes.safety import Alerts, Panic, ServerSnapshots, Snapshots
 from classes.safety.Background import queued, spawn, urgent
-from classes.staffmode import Role, Settings
+from classes.staffmode import Givers, Role, Settings
 from classes.staffmode.Settings import StaffModeError
 from database.database import StaffModeSessions
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -44,8 +44,7 @@ END_KIND = "staffmode_end"
 MIN_REASON, MAX_REASON = 5, 300
 # Discord tells a moment later that a role was given or taken. Seconds in which the bot doesn't conclude anything from it.
 SETTLE = 60
-# Seconds to wait for the audit log to say who gave the role.
-WHO = 3
+
 # Seconds before the owner hears again that the role can't be taken from someone.
 QUIET = 3600
 
@@ -54,7 +53,7 @@ _turns: weakref.WeakValueDictionary[Member, asyncio.Lock] = weakref.WeakValueDic
 _running: dict[int, dict[int, StaffModeSessions]] = {}
 _took: dict[Member, float] = {}
 _told: dict[Member, float] = {}
-_givers: dict[Member, tuple[float, int]] = {}
+
 
 
 def now() -> datetime :
@@ -63,7 +62,7 @@ def now() -> datetime :
 
 def reset() -> None :
 	"""Forgets what is in memory, as a restart does. For tests."""
-	for store in (_running, _took, _told, _givers) :
+	for store in (_running, _took, _told) :
 		store.clear()
 
 
@@ -401,27 +400,15 @@ async def _unexpected(member: discord.Member) -> None :
 async def _report(guild: discord.Guild, member_id: int, recent: bool) -> None :
 	"""Tells about a role that was taken off, with who gave it. `recent`: the bot had just taken it, so it's only news if
 	someone gave it again."""
-	await asyncio.sleep(WHO)
-	when, giver = _givers.pop((guild.id, member_id), (0, None))
+	giver = await Givers.who(guild.id, member_id, Settings.role_id(guild.id) or 0)
 	if giver is None and recent :
 		return
-	by = f" from <@{giver}>" if giver and time.monotonic() - when < SETTLE else ""
+	by = f" from <@{giver}>" if giver else ""
 	text = (f"<@{member_id}> had the Staff mode role{by} without a staff mode session, so I took it off. Only "
 	        f"`/staffmode request` gives that role.")
 	log(guild, f"⚠️ {text}")
 	Alerts.send(guild, f"⚠️ **Staff mode:** {text}")
 
-
-def on_entry(entry: discord.AuditLogEntry) -> None :
-	"""From the audit log: remembers who gave someone the role by hand."""
-	if entry.action != discord.AuditLogAction.member_role_update or entry.user_id == getattr(entry.guild.me, "id", None) :
-		return
-	given = {getattr(role, "id", None) for role in getattr(entry.changes.after, "roles", None) or ()}
-	member_id = getattr(entry.target, "id", None)
-	if member_id and entry.user_id and Settings.role_id(entry.guild.id) in given :
-		for key in [key for key, (when, _) in _givers.items() if time.monotonic() - when > SETTLE] :
-			del _givers[key]
-		_givers[entry.guild.id, member_id] = time.monotonic(), entry.user_id
 
 
 def on_join(member: discord.Member) -> None :

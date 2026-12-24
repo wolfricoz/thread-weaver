@@ -8,7 +8,7 @@ import logging
 import discord
 from discord.ext.commands import Bot, Cog
 
-from classes.staffmode import Sessions
+from classes.staffmode import ApproverGuards, Sessions
 
 
 class MemberRoles(Cog) :
@@ -22,6 +22,7 @@ class MemberRoles(Cog) :
 		if before.roles == after.roles and before.timed_out_until == after.timed_out_until :
 			return
 		try :
+			ApproverGuards.on_change(before, after)
 			await Sessions.check_member(after)
 		except Exception as e :
 			logging.error(f"Staff mode: a member in {after.guild.id} couldn't be checked: {type(e).__name__}", exc_info=True)
@@ -33,6 +34,7 @@ class MemberRoles(Cog) :
 			return
 		try :
 			await Sessions.left(guild, payload.user.id)
+			ApproverGuards.sync(guild)
 		except Exception as e :
 			logging.error(f"Staff mode: a leave in {guild.id} couldn't be handled: {type(e).__name__}", exc_info=True)
 

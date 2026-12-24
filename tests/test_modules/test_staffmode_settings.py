@@ -199,7 +199,7 @@ class TestApprovers(StaffModeCase) :
 	def test_the_list(self) :
 		self.assertIn("can now approve", Setup.add_approver(self.owner, self.member(APPROVER)))
 		self.assertEqual(Settings.approvers(GUILD), {APPROVER})
-		self.assertIsNone(StaffModeTransactions().grant(GUILD, APPROVER, Setup.NAMED).got_at)
+		self.assertIsNone(StaffModeTransactions().grant(GUILD, APPROVER, Settings.NAMED).got_at)
 		self.assertIn("put <@70> on the list", self.logged())
 		with self.assertRaises(StaffModeError) :
 			Setup.add_approver(self.owner, self.owner)

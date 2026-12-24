@@ -17,13 +17,11 @@ from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.permissions import Overrides, Templates
 from classes.permissions.Templates import TemplateError
-from classes.staffmode import Role, Settings
-from classes.staffmode.Settings import StaffModeError
+from classes.staffmode import ApproverGuards, Role, Settings
+from classes.staffmode.Settings import NAMED, StaffModeError
 from classes.support.PermissionNotice import humanize_permission
 from database.transactions.StaffModeTransactions import StaffModeTransactions
 from resources.configs.ConfigMapping import ConfigMapping
-
-NAMED = 0  # staff_mode_approver_grants.role_id for a member the owner named
 
 
 def owner_only(by: discord.Member) -> None :
@@ -181,10 +179,15 @@ def set_approver_role(by: discord.Member, role: discord.Role | None) -> str :
 	if role is None :
 		_log(by, "removed the approver role of staff mode.")
 		return "There is no approver role any more. You and the approvers you named can still approve."
+	ApproverGuards.adopt(by.guild)
 	_log(by, f"made {role.mention} the approver role of staff mode.")
 	hours = Settings.waiting_hours(by.guild.id)
-	return (f"Members with {role.mention} can approve staff mode once they have had the role for {hours} hours. For who has it "
+	text = (f"Members with {role.mention} can approve staff mode once they have had the role for {hours} hours. For who has it "
 	        f"now, that starts now. To let someone approve at once, name them with `/staffmode approver`.")
+	if risky := ApproverGuards.can_hand_out(by.guild) :
+		text += (f"\n⚠️ Members with {', '.join(found.mention for found in risky[:10])} can give that role to someone. To prevent "
+		         f"that, drag {role.mention} above those roles in **Server Settings → Roles**.")
+	return text
 
 
 def set_waiting(by: discord.Member, hours: int) -> str :

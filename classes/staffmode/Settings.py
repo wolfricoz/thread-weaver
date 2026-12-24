@@ -36,6 +36,7 @@ DEFAULT_CAP, MAX_CAP = 2, 10
 DEFAULT_WINDOW, MIN_WINDOW, MAX_WINDOW = 10, 5, 1440
 MIN_WAITING, MAX_WAITING = 24, 720
 MAX_REQUESTERS, MAX_APPROVERS, MAX_PROTECTED = 10, 10, 50
+NAMED = 0  # staff_mode_approver_grants.role_id for a member on the list, instead of someone with the approver role
 
 # What the Staff mode role can do. A server's own permission template (/permissions template) can be used too.
 PRESETS = {
