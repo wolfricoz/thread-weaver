@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 import discord
 from sqlalchemy.exc import SQLAlchemyError
 
-from classes.staffmode import Approvals, ApproverGuards, Sessions
+from classes.staffmode import Approvals, ApproverGuards, Protected, Sessions
 from database.transactions.StaffModeTransactions import StaffModeTransactions
 
 # In this order: first whoever has too much, then the rest.
@@ -14,6 +14,7 @@ CHECKS: list[Callable[[discord.Guild], Awaitable[None]]] = [
 	Sessions.sweep,
 	ApproverGuards.sweep,
 	Approvals.sweep,
+	Protected.sweep,
 ]
 
 

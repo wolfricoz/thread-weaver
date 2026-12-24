@@ -16,8 +16,10 @@ from classes.kernel.config.utils import ConfigUtils
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.permissions import Overrides, Templates
+from classes.permissions.Overrides import with_inside
 from classes.permissions.Templates import TemplateError
-from classes.staffmode import ApproverGuards, Role, Settings
+from classes.safety import Lockdown
+from classes.staffmode import ApproverGuards, Protected, Role, Settings
 from classes.staffmode.Settings import NAMED, StaffModeError
 from classes.support.PermissionNotice import humanize_permission
 from database.transactions.StaffModeTransactions import StaffModeTransactions
@@ -82,6 +84,7 @@ async def switch(by: discord.Member, on: bool) -> str :
 	if not Settings.requesters(guild.id) :
 		raise StaffModeError("Nobody could ask for it yet. Choose who can with `/staffmode setup`.")
 	made = await Role.ready(guild)
+	await Protected.ensure(guild)
 	_save(by, ConfigMapping.STAFFMODE_ENABLED, "ENABLED")
 	_log(by, "switched staff mode on.")
 	return f"Staff mode is on, with the role {made.mention}: {describe_permissions(guild.id)}."
@@ -257,6 +260,51 @@ def from_template(guild_id: int, name: str) -> int :
 	if not value & Settings.ALLOWED :
 		raise StaffModeError("That template allows nothing, so staff mode would do nothing. Pick another one.")
 	return value & Settings.ALLOWED
+
+
+# == Protected channels ==
+
+async def protect(by: discord.Member, channel: discord.abc.GuildChannel) -> str :
+	owner_only(by)
+	guild = by.guild
+	found = {picked.id for picked in Protected.picked(guild)}
+	if channel.id in found :
+		raise StaffModeError(f"{channel.mention} is protected already.")
+	if len(found) >= Settings.MAX_PROTECTED :
+		raise StaffModeError(f"You can pick {Settings.MAX_PROTECTED} channels. Pick a category to protect every channel in it.")
+	if why := Lockdown.refusal(guild.id, with_inside([channel], True)) :
+		raise StaffModeError(why)
+	_save_ids(by, ConfigMapping.STAFFMODE_PROTECTED, found | {channel.id})
+	_log(by, f"protected {channel.mention} from staff mode.")
+	inside = ", with every channel in it," if isinstance(channel, discord.CategoryChannel) else ""
+	text = f"{channel.mention}{inside} is now protected: nobody in staff mode can change or delete it."
+	if failed := await Protected.add(guild, channel, by.id) :
+		return f"{_not_done('protect', failed)} Until that's fixed, nobody gets staff mode. I keep trying."
+	return text
+
+
+async def unprotect(by: discord.Member, channel: discord.abc.GuildChannel) -> str :
+	owner_only(by)
+	guild = by.guild
+	found = {picked.id for picked in Protected.picked(guild)}
+	if channel.id not in found and channel in Protected.channels(guild) :
+		raise StaffModeError(f"{channel.mention} is protected because its category is. Unpick {channel.category.mention}, or move "
+		                     f"the channel out of it.")
+	if why := Lockdown.refusal(guild.id, with_inside([channel], True)) :
+		raise StaffModeError(why)
+	if channel.id in found :
+		_save_ids(by, ConfigMapping.STAFFMODE_PROTECTED, found - {channel.id})
+		_log(by, f"no longer protects {channel.mention} from staff mode.")
+	if failed := await Protected.take_off(guild, channel, by.id) :
+		return f"{_not_done('unprotect', failed)} Run this again to try once more."
+	if channel in Protected.channels(guild) :
+		return f"You unpicked {channel.mention}, but it stays protected because its category is."
+	return f"{channel.mention} is not protected from staff mode."
+
+
+def _not_done(what: str, failed: list[tuple]) -> str :
+	shown = ", ".join(f"{channel.mention} ({reason})" for channel, reason in failed[:5])
+	return f"❗ I couldn't {what} {shown}{f' and {len(failed) - 5} more' if len(failed) > 5 else ''}."
 
 
 async def set_strict(by: discord.Member, on: bool) -> str :

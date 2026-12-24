@@ -11,9 +11,9 @@ from discord.ext.commands import Bot, Cog
 from sqlalchemy.exc import SQLAlchemyError
 
 from classes.kernel.Modules import ModuleCog, SAFETY, is_enabled
-from classes.staffmode import Approvals, Role, Sessions, Settings, Setup, Watch
+from classes.staffmode import Approvals, Protected, Role, Sessions, Settings, Setup, Watch
 from classes.staffmode.Settings import StaffModeError
-from classes.support.Transformers import TextChannelOption
+from classes.support.Transformers import AnyChannelOption, TextChannelOption
 from classes.templating import fit
 from project.data import BOT_NAME
 
@@ -286,6 +286,26 @@ class StaffModeCommands(ModuleCog) :
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		await say(interaction, await Setup.set_permissions(interaction.user, choice))
 
+	@staffmode.command(name="protect", description="Protect a channel or category from staff mode")
+	@app_commands.describe(action="Add or remove", channel="The channel, or a category for every channel in it")
+	@app_commands.choices(action=ADD_REMOVE)
+	@explained
+	async def protect(self, interaction: discord.Interaction, action: app_commands.Choice[str], channel: AnyChannelOption) :
+		"""
+		Nobody in staff mode can change or delete a protected channel: Discord itself blocks it. Good for your rules,
+		announcements and logs. New channels in a protected category are protected too.
+
+		It doesn't take away what someone can do through their other roles.
+
+		Permissions:
+		- Server owner
+		- The bot needs Manage Channels and Manage Permissions in the channel
+		"""
+		Setup.owner_only(interaction.user)
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		work = Setup.protect if action.value == "add" else Setup.unprotect
+		await say(interaction, await work(interaction.user, channel))
+
 	# == Looking ==
 
 	@staffmode.command(name="status", description="See how staff mode is set up")
@@ -317,7 +337,8 @@ class StaffModeCommands(ModuleCog) :
 			f"**Requests:** by DM{f' and in {channel.mention}' if channel else ''}",
 			f"**Lasts:** {Settings.DURATIONS[Settings.maximum(guild_id)]} at most",
 			f"**Allows:** {Setup.describe_permissions(guild_id)}",
-			f"**Delete cap:** {Setup.describe_cap(guild_id)}"]
+			f"**Delete cap:** {Setup.describe_cap(guild_id)}",
+			f"**Protected:** {', '.join(channel.mention for channel in Protected.picked(guild)) or 'no channels yet'}"]
 		if why := Role.problem(guild) :
 			lines.append(f"❗ {why}")
 		if not guild.me.guild_permissions.view_audit_log :

@@ -33,7 +33,7 @@ from classes.moderation.PunishmentDMs import DISCORD_ERRORS
 from classes.permissions.Roles import safe_name
 from classes.safety import Alerts, Panic, ServerSnapshots, Snapshots
 from classes.safety.Background import queued, spawn, urgent
-from classes.staffmode import Givers, Role, Settings
+from classes.staffmode import Givers, Protected, Role, Settings
 from classes.staffmode.Settings import StaffModeError
 from database.database import StaffModeSessions
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -53,7 +53,6 @@ _turns: weakref.WeakValueDictionary[Member, asyncio.Lock] = weakref.WeakValueDic
 _running: dict[int, dict[int, StaffModeSessions]] = {}
 _took: dict[Member, float] = {}
 _told: dict[Member, float] = {}
-
 
 
 def now() -> datetime :
@@ -193,6 +192,7 @@ async def _give(guild: discord.Guild, row_id: int, member_id: int, ends: datetim
 	if why := problem(member) or _cant_start(guild) :
 		raise StaffModeError(why)
 	role = await Role.ready(guild)
+	await Protected.ensure(guild)
 	snapshot_id = ServerSnapshots.before_acting(guild, Snapshots.STAFF_MODE)
 	if snapshot_id is None :
 		raise StaffModeError("I couldn't save the channels first, and without that I can't bring deleted ones back.")
@@ -408,7 +408,6 @@ async def _report(guild: discord.Guild, member_id: int, recent: bool) -> None :
 	        f"`/staffmode request` gives that role.")
 	log(guild, f"⚠️ {text}")
 	Alerts.send(guild, f"⚠️ **Staff mode:** {text}")
-
 
 
 def on_join(member: discord.Member) -> None :

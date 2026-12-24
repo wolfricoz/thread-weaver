@@ -4,7 +4,7 @@ from collections.abc import Iterator
 import discord
 
 from classes.kernel.PermissionChecks import ERROR, ROLE, Check, server, setting
-from classes.staffmode import ApproverGuards, Role, Settings
+from classes.staffmode import ApproverGuards, Protected, Role, Settings
 from resources.configs.ConfigMapping import ConfigMapping
 
 POST = ["view_channel", "send_messages"]
@@ -20,6 +20,10 @@ def checks(guild: discord.Guild) -> Iterator[Check] :
 	why = Role.problem(guild)
 	yield Check(ROLE, TITLE, ERROR, why, role=found) if why else Check(ROLE, TITLE, text=f"{found.mention} is ready", role=found)
 	yield from _approver_role(guild)
+	for channel in Protected.missing(guild)[:5] :
+		yield Check(ROLE, TITLE, ERROR, f"{channel.mention} is protected, but the Staff mode role isn't blocked there, so nobody "
+		                                f"gets staff mode. I need **Manage Channels** and **Manage Permissions** in that channel.",
+		            role=found)
 	for role_id in Settings.requesters(guild.id) :
 		if guild.get_role(role_id) is None :
 			yield Check(ROLE, TITLE, ERROR, "A role that could ask for staff mode was deleted. Take it off with `/staffmode "
