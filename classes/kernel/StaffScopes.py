@@ -81,6 +81,7 @@ ROLE_PANELS = "roles.panels"
 CHANGE_PERMISSIONS = "permissions.change"
 PANIC_MODE = "safety.panic"
 RESTORE_ROLES = "safety.restore"
+RESTORE_CHANNELS = "safety.channels"
 MANAGE_AUTOMOD = "automod.manage"
 AUTOMOD_EXEMPT = "automod.exempt"
 MANAGE_ENGAGEMENT = "engagement.manage"
@@ -121,6 +122,9 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope("cases.delete", "delete cases", SENIORS_UP, ("manage_guild",), serverwide=True),
 	Scope(PANIC_MODE, "lock the whole server with panic mode", ADMINS, ("administrator",), serverwide=True),
 	Scope(RESTORE_ROLES, "give back roles that anti-nuke took", ADMINS, ("administrator",), serverwide=True),
+	# It shows the names of private channels too, so only for who can manage them all.
+	Scope(RESTORE_CHANNELS, "see and restore deleted channels, private ones too", NOBODY, ("administrator",),
+	      serverwide=True, administrators=True),
 	Scope("cases.settings", "change the settings for cases and escalation", ADMINS, ("manage_guild",), serverwide=True),
 	Scope(MANAGE_AUTOMOD, "manage automod rules", ADMINS, ("manage_guild",), serverwide=True),
 	Scope(AUTOMOD_EXEMPT, "post without automod rules", MODERATORS_UP,

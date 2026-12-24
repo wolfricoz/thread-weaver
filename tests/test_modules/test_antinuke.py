@@ -389,6 +389,11 @@ class TestCommands(AntiNukeCase) :
 		await self.run_command("antinuke switch", SimpleNamespace(value="off"), user_id=OWNER)
 		self.assertFalse(AntiNuke.is_on(GUILD))
 
+	async def test_switching_it_on_lists_the_roles_that_can_do_damage(self) :
+		text = (await self.run_command("antinuke switch", SimpleNamespace(value="on"), user_id=OWNER)).replies[0]
+		count = len(self.guild.get_role(ADMINS).members)
+		self.assertIn(f"<@&{ADMINS}>: Administrator ({count} member{'' if count == 1 else 's'})", text)
+
 	async def test_status_shows_what_it_cannot_do(self) :
 		self.guild.get_role(HIGH)._permissions = 8
 		self.server.add_member(OTHER, [HIGH])

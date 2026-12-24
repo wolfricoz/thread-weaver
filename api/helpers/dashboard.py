@@ -1,20 +1,17 @@
 """What the dashboard routes do inside the bot, kept apart from the routes so later items can replace the parts
 AgeVerifier has and this bot doesn't have yet:
 
-- `audit_permissions()` and `queue_permission_check()` become the full permission check in item 11-2. Until then they
-  look at the bot's server-wide permissions only, and the audit says what it did not check.
+- `queue_permission_check()` posts the permission check in Discord (classes/configsetup.py, item 11-2).
 - `start_auto_setup()` becomes the guided setup in item 11-4. Until then it refuses: nothing is set up.
 - `queue_change_log()` moves to the bot-settings log in item 04-6.
 """
 import discord
 from discord.ext import commands
-from discord_py_utilities.permissions import check_missing_guild_permissions
 from fastapi import HTTPException, Request
 
+from classes import configsetup
 from classes.kernel.Queue import Queue
 from classes.kernel.config.utils import ConfigUtils
-from classes.support.PermissionNotice import CORE_GUILD_PERMISSIONS, DISCORD_PERMISSIONS_DOCS, PERMISSIONS_DOCS, \
-	PermissionNotice, describe_permission
 
 
 def find_guild(request: Request, guild_id: int) -> discord.Guild | None :
@@ -30,23 +27,10 @@ def require_guild_data(guild: discord.Guild) -> None :
 		                    detail="Discord hasn't sent this server's data yet, please try again in a few minutes")
 
 
-def audit_permissions(guild: discord.Guild) -> dict :
-	"""The permission check as data. There is no overall "ok" while channels and roles aren't checked (item 11-2)."""
-	missing = check_missing_guild_permissions(guild, CORE_GUILD_PERMISSIONS)
-	return {
-		"guild"       : {"id" : str(guild.id), "name" : guild.name},
-		"complete"    : False,
-		"not_checked" : ["channels", "roles"],
-		"server"      : {"ok" : not missing, "missing" : [describe_permission(perm) for perm in missing]},
-		"docs"        : {"forummanager" : PERMISSIONS_DOCS, "discord" : DISCORD_PERMISSIONS_DOCS},
-	}
-
-
 def queue_permission_check(guild: discord.Guild) -> str :
 	"""Queues the check that posts in Discord, and returns what the dashboard may say about it."""
-	Queue().add(PermissionNotice.check_guild(guild, throttle=False), priority=2)
-	return (f"Permission check for {guild.name} queued. It covers the bot's server-wide permissions, not its channels "
-	        f"and roles, and posts in Discord only if something is missing")
+	Queue().add(configsetup.check_and_report(guild), priority=2)
+	return f"Permission check for {guild.name} queued. It is posted in the moderation log, or sent to the server owner"
 
 
 def start_auto_setup(guild: discord.Guild) -> dict :

@@ -8,6 +8,9 @@ per person, in memory, what they did in the last 10 minutes. At a limit it respo
 - kick  : strip, then kick, as a case. There is no ban: bans belong to Banwatch.
 - panic : strip, then lock the whole server with panic mode.
 
+Every response also saves a snapshot of the channels, with those that were just deleted (ServerSnapshots.py). The alert
+gets a button to restore them.
+
 It is off until the owner switches it on (/antinuke switch), and only the owner changes it. It never acts on:
 - the owner, the trusted list (antinuke_trusted: members and bots), and this bot itself;
 - anyone, if it can't read the trusted list or can't save the roles first. It then only tells.
@@ -38,7 +41,7 @@ from classes.moderation.PunishmentDMs import DISCORD_ERRORS
 from classes.permissions.Dangerous import dangerous_in, is_dangerous, newly_dangerous
 from classes.permissions.Roles import cannot_give, safe_name
 from classes.permissions.Writer import is_own_change
-from classes.safety import Alerts, Lockdown, Panic, Settings
+from classes.safety import Alerts, Lockdown, Panic, ServerSnapshots, Settings, Snapshots
 from classes.safety.Background import spawn, urgent
 from classes.support.PermissionNotice import humanize_permission
 from data.enums.Cases import CaseSource, CaseType
@@ -285,10 +288,17 @@ async def respond(guild: discord.Guild, actor_id: int, threat: Threat, count: in
 				lines += _strip_lines(stripped)
 				if response == Response.KICK :
 					lines.append(await _kick(guild, member, threat))
+		# After the roles are gone, so it can't hold that up. It has the channels that were just deleted too, and it comes
+		# before panic mode changes any.
+		snapshot_id = ServerSnapshots.before_acting(guild, Snapshots.ANTI_NUKE)
 		if response == Response.PANIC and Panic.state(guild.id) is None :
 			spawn(Panic.on(guild, cause=Lockdown.ANTI_NUKE), "panic mode")
 			lines.append("I'm switching panic mode on.")
-		_tell(guild, actor_id, member, threat, count, details, lines, stripped)
+		if threat != Threat.CHANNEL_DELETE and not ServerSnapshots.recently_deleted(guild) :
+			snapshot_id = None  # nothing to restore
+		elif snapshot_id is None :
+			lines.append("I couldn't save which channels are gone. `/snapshot restore` may have them in an older copy.")
+		_tell(guild, actor_id, member, threat, count, details, lines, stripped, snapshot_id)
 
 
 async def _find(guild: discord.Guild, member_id: int) -> discord.Member | None :
@@ -356,7 +366,7 @@ async def _kick(guild: discord.Guild, member: discord.Member, threat: Threat) ->
 
 
 def _tell(guild: discord.Guild, actor_id: int, member: discord.Member | None, threat: Threat, count: int, details: str,
-          lines: list[str], stripped: Stripped) -> None :
+          lines: list[str], stripped: Stripped, snapshot_id: int | None = None) -> None :
 	key, now = (guild.id, actor_id, threat), time.monotonic()
 	if not stripped.taken and now - _told.get(key, -QUIET) < QUIET :
 		return
@@ -366,12 +376,11 @@ def _tell(guild: discord.Guild, actor_id: int, member: discord.Member | None, th
 	text = "\n".join([f"🚨 **Anti-nuke:** {who} {did} within {WINDOW // 60} minutes.", *([details] if details else []), *lines])
 	LogRouter.post(guild, LogCategory.MODERATION, entries.antinuke(text))
 	view = None
-	if stripped.row_id is not None :
-		from views.moderation.QuarantineAlert import quarantine_view  # it uses restore() below
-		row_id = stripped.row_id
+	if stripped.row_id is not None or snapshot_id is not None :
+		from views.moderation.QuarantineAlert import alert_view  # it uses restore() below
 
 		def view() :
-			return quarantine_view(row_id)
+			return alert_view(guild.id, stripped.row_id, snapshot_id)
 	Alerts.send(guild, text, view)
 
 

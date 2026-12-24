@@ -6,6 +6,7 @@ from discord.app_commands import Choice
 from discord.ext.commands import GroupCog, Bot
 from discord_py_utilities.messages import send_response
 
+from classes import configsetup
 from classes.kernel import ServerTime
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.config.utils import ConfigUtils
@@ -116,6 +117,25 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 
 		Queue().add(ConfigUtils.log_change(interaction.guild, {key : change}, user_name=interaction.user.mention))
 		return await send_response(interaction, message, ephemeral=True)
+
+	@app_commands.command(name="permissioncheck", description="Check that I have the permissions and roles I need")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@app_commands.guild_only()
+	async def permissioncheck(self, interaction: discord.Interaction) :
+		"""
+		Checks everything the modules that are on need: my permissions on the server and in the channels you picked, the roles
+		I hand out, and settings that point to something that was deleted. You see what is wrong and how to fix it. Only you
+		see the answer; problems in channels that you can't see yourself are only counted.
+
+		It also lists the roles with dangerous permissions, such as Administrator or Manage Roles, and how many members have
+		each.
+
+		**Permissions:**
+		- `Manage Server`
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		for embed in configsetup.embeds(configsetup.audit(interaction.guild, [interaction.user])) :
+			await interaction.followup.send(embed=embed, ephemeral=True, allowed_mentions=configsetup.NO_PINGS)
 
 	@app_commands.command(name="timezone", description="Set the server's time zone, or see what it is")
 	@app_commands.describe(zone="Type a city, such as Amsterdam (leave empty to see the time zone now)")

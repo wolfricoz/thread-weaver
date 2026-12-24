@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from database.database import ChannelSnapshots
 from database.exceptions.CommitError import CommitError
@@ -25,6 +25,19 @@ class SnapshotTransactions(DatabaseTransactions) :
 		with self.createsession() as session :
 			return session.scalar(select(ChannelSnapshots).where(ChannelSnapshots.id == snapshot_id,
 			                                                     ChannelSnapshots.server_id == server_id))
+
+	def for_server(self, server_id: int, reasons: list[str], limit: int = 25) -> list[ChannelSnapshots] :
+		"""The newest snapshots of these kinds, newest first."""
+		with self.createsession() as session :
+			return list(session.scalars(select(ChannelSnapshots).where(
+				ChannelSnapshots.server_id == server_id, ChannelSnapshots.reason.in_(reasons)).order_by(
+				ChannelSnapshots.taken_at.desc(), ChannelSnapshots.id.desc()).limit(limit)))
+
+	def last_taken(self, reason: str) -> dict[int, datetime] :
+		"""When each server's last snapshot of this kind was taken."""
+		with self.createsession() as session :
+			return dict(session.execute(select(ChannelSnapshots.server_id, func.max(ChannelSnapshots.taken_at)).where(
+				ChannelSnapshots.reason == reason).group_by(ChannelSnapshots.server_id)).tuples().all())
 
 	def purge_older_than(self, days: int) -> int :
 		cutoff = datetime.now(timezone.utc) - timedelta(days=days)

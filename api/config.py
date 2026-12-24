@@ -2,15 +2,16 @@
 
 The dashboard writes settings straight to the `config` table and then calls these, so the bot reloads its cache.
 Differences: the /example route is left out, the change log goes through the queue, and what this bot doesn't have yet
-(automatic setup, the channel and role checks) says so; see api/helpers/dashboard.py.
+(automatic setup) says so; see api/helpers/dashboard.py.
 """
 import logging
 
 from fastapi import APIRouter, HTTPException, Request
 
 from api.auth.auth import Auth
-from api.helpers.dashboard import audit_permissions, find_guild, queue_change_log, queue_permission_check, \
-	require_guild_data, start_auto_setup
+from api.helpers.dashboard import find_guild, queue_change_log, queue_permission_check, require_guild_data, \
+	start_auto_setup
+from classes import configsetup
 from classes.kernel.ConfigData import ConfigData
 
 router = APIRouter()
@@ -59,8 +60,9 @@ async def permission_check(request: Request, guildid: int) :
 
 
 @router.get("/config/{guildid}/permissions")
-async def permission_audit(request: Request, guildid: int) :
-	"""The same check as /permissioncheck, returned to the dashboard instead of posted in Discord."""
+async def permission_audit(request: Request, guildid: int, user_id: int | None = None) :
+	"""The same check as /permissioncheck, returned to the dashboard instead of posted in Discord. With `user_id`, the
+	Discord user who is looking, it has every channel they can see; without it, only those that all of its users can see."""
 	if not await Auth(request).verify() :
 		# the error is usually raised in the verify function, but this is just a final catch.
 		raise HTTPException(status_code=403)
@@ -69,7 +71,7 @@ async def permission_audit(request: Request, guildid: int) :
 	if not guild :
 		raise HTTPException(status_code=404, detail="Guild not found")
 	require_guild_data(guild)
-	return audit_permissions(guild)
+	return configsetup.audit_permissions(guild, user_id)
 
 
 @router.post("/config/{guildid}/changes/log")

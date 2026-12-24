@@ -19,6 +19,8 @@ How a channel comes back exactly:
 - Channels that were read-only already are saved too, and after restoring all of them are looked at once more. Both
   because Discord passes a category's change on to the channels in it that happen to look the same.
 - A channel that couldn't be restored stays saved; unlocking again tries the rest.
+- A channel made in a locked category starts as a copy of it, so locked. It opens with its category (NewChannels.py). When
+  another lock is added it gets rows of its own: "following" for the category's reasons, which end with the category's.
 - After a restart resume() finishes what was going on: a lock that was halfway is completed, and so is an unlock.
 - One thing at a time per server: an unlock waits for the lock before it.
 
@@ -26,10 +28,9 @@ Locking uses the read-only template (14-2), through the permission writer (14-1)
 are left out where possible, so it locks what it can; still_open() names them. Administrators can always write.
 """
 import asyncio
-import json
 import logging
 import weakref
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass
 
 import discord
@@ -37,12 +38,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from classes.moderation.PunishmentDMs import DISCORD_ERRORS
 from classes.permissions import Overrides, Templates
-from classes.permissions.Overrides import ChannelOverrides, Override, Target, with_inside
+from classes.permissions.Overrides import ChannelOverrides, with_inside
 from classes.permissions.Writer import ChangeRefused, LOCK as LOCK_KIND, Outcome, PANIC as PANIC_KIND, \
 	PermissionWriter, Progress, changes_to_match
+from classes.safety import NewChannels
 from classes.safety.Background import urgent
 from classes.support.PermissionNotice import humanize_permission
-from database.database import Lockdowns
+from database.database import Lockdowns, LockdownSnapshots
 from database.exceptions.CommitError import CommitError
 from database.transactions.LockdownTransactions import LockdownTransactions
 from project.data import BOT_NAME
@@ -55,6 +57,7 @@ CAUSES = {STAFF : "by staff", ANTI_NUKE : "by anti-nuke", RAID_DETECTION : "by r
 
 STARTING, ON, ENDING = "starting", "on", "ending"
 LOCKING, LOCKED, RELEASING = "locking", "locked", "releasing"
+FOLLOWING = "following"  # locked only because its category is
 
 # What a locked channel is called, and how to end it, for whoever wants to change its permissions.
 NAMES = {
@@ -114,13 +117,52 @@ def reasons(guild_id: int) -> dict[int, set[str]] :
 	return found
 
 
+def open_state(guild: discord.Guild, deleted: Iterable[discord.abc.GuildChannel] = ()) -> dict[int, ChannelOverrides] :
+	"""What each locked channel looks like when it's open, for a snapshot that has to outlive the lock. `deleted` are
+	channels that are gone already, in case they were made in a locked category."""
+	rows = LockdownTransactions().channels(guild.id)
+	found = {row.channel_id : NewChannels.load(row.overwrites) for row in rows}
+	found |= {channel_id : overrides for channel_id, (overrides, _) in NewChannels.find(guild, rows).items()}
+	categories = {category.id : category for category in NewChannels.locked_categories(guild, rows)}
+	for channel in deleted :
+		category = categories.get(channel.category_id)
+		if category and channel.id not in found and (overrides := NewChannels.opened(channel, category)) is not None :
+			found[channel.id] = overrides
+	return found
+
+
+def adopt(guild: discord.Guild, channels: Iterable[discord.abc.GuildChannel]) -> None :
+	"""Saves which of these channels were made in a locked category, so that they can be opened by themselves. Only right
+	before that: what staff change in such a channel until then stays. Raises LockdownError."""
+	try :
+		_adopt(guild, {channel.id for channel in channels})
+	except SQLAlchemyError as e :
+		logging.error(f"The new channels of {guild.id} can't be saved: {type(e).__name__}")
+		raise LockdownError("I couldn't save the channels' permissions, so nothing was changed.") from None
+
+
+def _adopt(guild: discord.Guild, channel_ids: Collection[int]) -> None :
+	made = NewChannels.find(guild, LockdownTransactions().channels(guild.id))
+	_save_made(guild, {channel_id : found for channel_id, found in made.items() if channel_id in channel_ids}, FOLLOWING)
+
+
+def _save_made(guild: discord.Guild, made: NewChannels.Copies, state: str) -> None :
+	if made :
+		LockdownTransactions().add(guild.id, {channel_id : (NewChannels.dump(overrides), reasons)
+		                                      for channel_id, (overrides, reasons) in made.items()}, state)
+
+
 def refusal(guild_id: int, channels: Iterable[discord.abc.GuildChannel]) -> str | None :
 	"""Why these channels' permissions can't be changed now, or None. A change would open a locked channel, and would be
 	lost when the channel is put back."""
 	reasons: dict[int, str] = {}
-	for row in LockdownTransactions().channels(guild_id) :
+	rows, channels = LockdownTransactions().channels(guild_id), list(channels)
+	for row in rows :
 		if reasons.get(row.channel_id) != PANIC :
 			reasons[row.channel_id] = row.reason
+	if rows and channels :
+		for channel_id, (_, why) in NewChannels.find(channels[0].guild, rows).items() :
+			reasons[channel_id] = PANIC if PANIC in why else min(why)
 	locked = [channel for channel in channels if channel.id in reasons]
 	if not locked :
 		return None
@@ -181,9 +223,10 @@ async def _lock(guild: discord.Guild, reason: str, channels: Iterable[discord.ab
 	blocked = {problem.channel.id for problem in writer.problems()}
 	to_change = {channel.id for channel in writer.channels + writer.followers()} - blocked
 	# Also the ones that are read-only already: they can change along with their category when that is restored.
-	current = {channel.id : _dump(Overrides.read(channel)) for channel in wanted + writer.followers()
+	current = {channel.id : NewChannels.dump(Overrides.read(channel)) for channel in wanted + writer.followers()
 	           if channel.id not in blocked}
 	try :
+		_adopt(guild, current)
 		added = LockdownTransactions().hold(guild.id, reason, current, to_change, LOCKING, LOCKED)
 	except SQLAlchemyError as e :
 		logging.error(f"The channels of {guild.id} can't be saved before a lock: {type(e).__name__}")
@@ -201,18 +244,29 @@ async def _lock(guild: discord.Guild, reason: str, channels: Iterable[discord.ab
 async def _unlock(guild: discord.Guild, reason: str, only: set[int] | None, run_by: int | None, summary: str,
                   progress: Progress | None = None) -> Outcome :
 	_loaded(guild)
-	rows = LockdownTransactions().channels(guild.id)
-	mine = [row for row in rows if row.reason == reason and (only is None or row.channel_id in only)]
 	total = Outcome(summary, 0)
+	rows = LockdownTransactions().channels(guild.id)
+	# What the lock did to the categories that open now. Worked out before anything changes: channels made in them open too.
+	opening = [category for category in NewChannels.locked_categories(guild, rows)
+	           if category.reasons == {reason} and (only is None or category.id in only)]
+	made = NewChannels.copies(guild, opening, {row.channel_id for row in rows})
+	mine = _to_release(guild, rows, reason, only) | set(made)
 	if not mine :
 		return total
-	LockdownTransactions().set_state(guild.id, reason, [row.channel_id for row in mine], RELEASING)
+	_save_made(guild, made, RELEASING)
+	LockdownTransactions().set_state(guild.id, reason, mine, RELEASING)
 	# Still locked, for another reason or because only some channels open: they are restored later, from the same saved
 	# state. Here they only have to stay as they are, also when their category changes.
-	held = {row.channel_id for row in rows if row.reason != reason or (only is not None and row.channel_id not in only)}
-	saved = {row.channel_id : _load(row.overwrites) for row in mine if row.channel_id not in held}
+	held = {row.channel_id for row in rows if row.reason != reason or row.channel_id not in mine}
+	saved = {row.channel_id : NewChannels.load(row.overwrites) for row in rows if row.channel_id not in held}
 	saved |= {channel_id : Overrides.read(channel) for channel_id in held if (channel := guild.get_channel(channel_id))}
+	saved |= {channel_id : overrides for channel_id, (overrides, _) in made.items()}
 	for attempt in range(2) :
+		if attempt :  # channels made while the others were being opened
+			made = NewChannels.copies(guild, opening, saved)
+			_save_made(guild, made, RELEASING)
+			mine |= set(made)
+			saved |= {channel_id : overrides for channel_id, (overrides, _) in made.items()}
 		changes = [item for channel_id, before in saved.items() if (channel := guild.get_channel(channel_id))
 		           for item in changes_to_match(channel, before)]
 		total.failed = []
@@ -226,8 +280,18 @@ async def _unlock(guild: discord.Guild, reason: str, only: set[int] | None, run_
 	left = {channel.id for channel, _ in total.failed}
 	total.changed = [channel_id for channel_id in total.changed if channel_id not in left]
 	total.total = len(total.changed) + len(left)
-	LockdownTransactions().remove(guild.id, reason, [row.channel_id for row in mine if row.channel_id not in left])
+	LockdownTransactions().remove(guild.id, reason, mine - left)
 	return total
+
+
+def _to_release(guild: discord.Guild, rows: list[LockdownSnapshots], reason: str, only: set[int] | None) -> set[int] :
+	"""The saved channels that this reason lets go of: the ones asked for, and those that only follow their category."""
+	mine = [row for row in rows if row.reason == reason]
+	if only is None :
+		return {row.channel_id for row in mine}
+	stays = {row.channel_id for row in mine} - only
+	return {row.channel_id for row in mine if row.channel_id in only or row.state == FOLLOWING and (
+			(channel := guild.get_channel(row.channel_id)) is None or channel.category_id not in stays)}
 
 
 async def _write(writer: PermissionWriter, reason: str, progress: Progress | None) -> Outcome :
@@ -242,15 +306,6 @@ async def _write(writer: PermissionWriter, reason: str, progress: Progress | Non
 
 def _kind(reason: str) -> str :
 	return PANIC_KIND if reason == PANIC else LOCK_KIND
-
-
-def _dump(overrides: ChannelOverrides) -> str :
-	return json.dumps(Overrides.payload(overrides), separators=(",", ":"))
-
-
-def _load(text: str) -> ChannelOverrides :
-	return {Target(item["type"], int(item["id"])) : Override(int(item["allow"]), int(item["deny"]))
-	        for item in json.loads(text)}
 
 
 # == Emergencies: channels and invites, for the whole server ==

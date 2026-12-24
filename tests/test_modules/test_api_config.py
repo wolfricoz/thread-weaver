@@ -14,11 +14,12 @@ from fastapi import FastAPI
 
 import api
 from api.auth.auth import Auth
+from classes import configsetup
 from classes.kernel import Modules
 from classes.kernel.config.utils import ConfigUtils
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
-from classes.support.PermissionNotice import CORE_GUILD_PERMISSIONS, PermissionNotice
+from classes.support.PermissionNotice import CORE_GUILD_PERMISSIONS
 from database.database import create_bot_database, drop_bot_database
 from database.transactions.ConfigTransactions import ConfigTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
@@ -48,8 +49,10 @@ class ApiTestCase(unittest.TestCase) :
 		create_bot_database()
 		ServerTransactions().add(GUILD, "Owner", "Test server", 10, "")
 		self.permissions = SimpleNamespace(**{perm : True for perm in CORE_GUILD_PERMISSIONS})
-		self.guild = SimpleNamespace(id=GUILD, name="Test server", unavailable=False,
-		                             me=SimpleNamespace(guild_permissions=self.permissions))
+		self.permissions.manage_roles = True
+		self.guild = SimpleNamespace(id=GUILD, name="Test server", unavailable=False, roles=[], owner=None, self_role=None,
+		                             me=SimpleNamespace(guild_permissions=self.permissions,
+		                                                top_role=SimpleNamespace(id=9, name="Bot")))
 		self.app = FastAPI()
 		for name in api.__all__ :
 			self.app.include_router(getattr(api, name))
@@ -173,22 +176,25 @@ class TestPermissions(ApiTestCase) :
 		self.assertFalse(answer["server"]["ok"])
 		self.assertEqual([perm["label"] for perm in answer["server"]["missing"]], ["Manage Threads"])
 
-	def test_audit_never_claims_the_unchecked_parts(self) :
+	def test_audit_is_the_whole_check(self) :
 		_, answer = self.call("GET", f"/config/{GUILD}/permissions")
-		self.assertTrue(answer["server"]["ok"])
-		self.assertFalse(answer["complete"])
-		self.assertEqual(answer["not_checked"], ["channels", "roles"])
-		for claim in ("ok", "channels", "roles") :
-			self.assertNotIn(claim, answer)
+		self.assertTrue(answer["complete"] and answer["ok"] and answer["server"]["ok"])
+		self.assertTrue(answer["channels"]["ok"] and answer["roles"]["ok"])
+
+	def test_audit_is_for_whoever_is_looking(self) :
+		with patch.object(configsetup, "audit_permissions", return_value={}) as audit :
+			self.call("GET", f"/config/{GUILD}/permissions", query="user_id=77")
+			self.call("GET", f"/config/{GUILD}/permissions")
+		self.assertEqual([call.args for call in audit.call_args_list], [(self.guild, 77), (self.guild, None)])
 
 	def test_check_is_queued(self) :
-		with patch.object(PermissionNotice, "check_guild", AsyncMock(return_value=[])) as check :
+		with patch.object(configsetup, "check_and_report", AsyncMock(return_value=True)) as check :
 			status, answer = self.call("POST", f"/config/{GUILD}/permissioncheck")
 			self.assertEqual(status, 200)
-			self.assertIn("not its channels and roles", answer["message"])
+			self.assertIn("queued", answer["message"])
 			self.assertEqual(len(Queue().high_priority_queue), 1)
 			asyncio.run(Queue().start())
-		check.assert_awaited_once_with(self.guild, throttle=False)
+		check.assert_awaited_once_with(self.guild)
 
 	def test_unknown_server(self) :
 		self.assertEqual(self.call("GET", f"/config/{ELSEWHERE}/permissions")[0], 404)

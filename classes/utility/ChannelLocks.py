@@ -93,7 +93,9 @@ async def lock(guild: discord.Guild, target: Channel, run_by: int | None, *, unt
 
 async def unlock(guild: discord.Guild, target: Channel, run_by: int | None, message: str = "") -> str :
 	"""Opens the channel, or every channel in the category, that was locked by hand or by a schedule."""
-	channels, closed = with_inside([target], True), Lockdown.reasons(guild.id)
+	channels = with_inside([target], True)
+	Lockdown.adopt(guild, channels)  # a channel made in a locked category can be opened by itself too
+	closed = Lockdown.reasons(guild.id)
 	mine = [channel for channel in channels if closed.get(channel.id, set()) & {LOCK, SCHEDULE}]
 	if not mine :
 		return "\n".join([f"{target.mention} isn't locked.", *_still_closed(guild, channels)])
