@@ -4,11 +4,12 @@ import discord
 from discord import RawThreadDeleteEvent, RawThreadUpdateEvent
 from discord.ext.commands import Bot, Cog
 
-from classes.discordcontrollers.forum import Nudge, PostControls, TagRules
+from classes.discordcontrollers.forum import KeepAlive, Nudge, PostControls, TagRules
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
+from database.transactions.KeepAliveTransactions import KeepAliveTransactions
 
 
 class ForumThreads(Cog) :
@@ -19,12 +20,17 @@ class ForumThreads(Cog) :
 	@Cog.listener("on_raw_thread_delete")
 	async def on_raw_thread_delete(self, payload: RawThreadDeleteEvent) :
 		ForumThreadTransactions().delete(payload.thread_id)
+		KeepAliveTransactions().remove(payload.thread_id)
 
 	@Cog.listener("on_raw_thread_update")
 	async def on_raw_thread_update(self, payload: RawThreadUpdateEvent) :
-		"""A post that was closed on purpose is open again. The raw event, because discord.py has archived threads
-		out of its cache and sends no on_thread_update for them."""
-		if payload.data.get("thread_metadata", {}).get("archived") is False :
+		"""A thread was archived (kept-alive ones open again), or a post that was closed on purpose is open again. The
+		raw event, because discord.py has archived threads out of its cache and sends no on_thread_update for them."""
+		archived = payload.data.get("thread_metadata", {}).get("archived")
+		if archived and Modules.is_enabled(payload.guild_id, Modules.FORUMS) :
+			if KeepAlive.Kept(payload.guild_id).covers(payload.thread_id, payload.parent_id) :
+				Queue().add(KeepAlive.on_archived(self.bot, payload.guild_id, payload.thread_id, payload.parent_id))
+		elif archived is False :
 			if ForumThreadTransactions().clear_closed(payload.thread_id) :
 				Queue().add(Nudge.on_reopened(self.bot, payload.thread_id))
 

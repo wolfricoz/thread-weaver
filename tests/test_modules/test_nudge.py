@@ -72,6 +72,7 @@ class NudgeTestCase(unittest.TestCase) :
 		Queue().clear()
 		self.forum = MagicMock(spec=discord.ForumChannel, id=FORUM, mention="#help")
 		self.forum.available_tags = [STALE_TAG, BUG_TAG]
+		self.forum.guild = SimpleNamespace(id=GUILD)
 		self.forum.get_tag = lambda i : next((t for t in self.forum.available_tags if t.id == i), None)
 		self.history = []
 		self.thread = self.make_thread()
@@ -265,7 +266,7 @@ class TestReset(NudgeTestCase) :
 		self.hourly(15)
 		self.assertTrue(self.thread.archived)
 		bot = SimpleNamespace(get_channel=lambda i : self.thread)
-		event = SimpleNamespace(thread_id=THREAD, data={"thread_metadata" : {"archived" : False}})
+		event = SimpleNamespace(thread_id=THREAD, guild_id=GUILD, parent_id=FORUM, data={"thread_metadata" : {"archived" : False}})
 		run(ForumThreads(bot).on_raw_thread_update(event))
 		drain()
 		self.assertEqual(self.stage(), 0)

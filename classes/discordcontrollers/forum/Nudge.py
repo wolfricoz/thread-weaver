@@ -10,7 +10,7 @@ Any reply by a member, or Keep open, starts over. Each step counts from the step
 through two steps at once, also not when the bot was down or the ladder was just turned on. Before a step, the
 post's own history is checked, so a reply that came in while the bot was down counts.
 
-Left alone: solved posts, pinned posts, locked posts (nobody could reply) and posts that are already archived.
+Left alone: solved and kept-alive posts, pinned posts, locked posts (nobody could reply) and posts that are already archived.
 Runs beside the clean-up types, which delete.
 """
 import logging
@@ -20,6 +20,7 @@ import discord
 from discord_py_utilities.messages import send_message, send_response
 
 from classes.discordcontrollers.forum import Solved
+from classes.discordcontrollers.forum.KeepAlive import Kept
 from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread
 from classes.kernel.Queue import Queue
 from database.database import Forums, ForumThreads
@@ -63,12 +64,15 @@ def check_forum(forum: discord.ForumChannel, settings: Forums) -> int :
 	if not settings.nudge_enabled :
 		return 0
 	now = datetime.now(timezone.utc)
+	kept = Kept(forum.guild.id)
+	if forum.id in kept.channels :
+		return 0
 	posts = ForumThreadTransactions().for_forum(forum.id)
 	queued = 0
 	for thread in forum.threads :
 		if queued >= MAX_PER_RUN :
 			break
-		if _skipped(thread) :
+		if _skipped(thread) or thread.id in kept.threads :
 			continue
 		post = posts.get(thread.id) or _track(thread)
 		if post is not None and is_due(post, settings, now) :

@@ -43,8 +43,9 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module("CORE", "Core", "Setup, help, the health check and this switch. Always on.",
 	       covers=("Config", "General", "ModuleSwitch"), core=True),
 	Module(FORUMS, "Forums",
-	       "Forum automod, patterns, reminders, thread pings, clean-up and archive recovery.",
-	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts", "PostCommands")),
+	       "Forum automod, patterns, reminders, thread pings, keep-alive, clean-up and archive recovery.",
+	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts", "PostCommands",
+	               "KeepAliveCommands")),
 )}
 
 

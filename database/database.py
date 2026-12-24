@@ -173,6 +173,16 @@ class ForumTemplates(Base) :
 	required: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class KeepAlive(Base) :
+	"""A thread, or a channel with all its threads, that the bot keeps open (section 02)."""
+	__tablename__ = "keep_alive"
+	target_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	is_channel: Mapped[bool] = mapped_column(Boolean, default=False)
+	added_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"

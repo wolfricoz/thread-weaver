@@ -22,7 +22,6 @@ from classes.discordcontrollers.forum import PostControls  # noqa: E402
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask  # noqa: E402
 from classes.discordcontrollers.forum.PostThreads import close_post  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
-from classes.kernel.Queue import Queue  # noqa: E402
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions  # noqa: E402
 from database.transactions.ForumTransactions import ForumTransactions  # noqa: E402
 from listeners.ForumThreads import ForumThreads  # noqa: E402
@@ -54,7 +53,6 @@ class TestClosedPosts(unittest.TestCase) :
 		self.cache.start()
 
 	def tearDown(self) :
-		Queue().clear()  # closes the coroutines the listener queued
 		self.cache.stop()
 		drop_bot_database()
 
@@ -83,10 +81,11 @@ class TestClosedPosts(unittest.TestCase) :
 	def test_opening_it_again_clears_the_mark(self) :
 		run(close_post(make_thread(CLOSED), "test"))
 		listener = ForumThreads(MagicMock())
-		event = lambda archived : SimpleNamespace(thread_id=CLOSED, data={"thread_metadata" : {"archived" : archived}})
+		event = lambda archived : SimpleNamespace(thread_id=CLOSED, guild_id=GUILD, parent_id=FORUM, data={"thread_metadata" : {"archived" : archived}})
 		run(listener.on_raw_thread_update(event(True)))
 		self.assertIsNotNone(self.posts.get(CLOSED).closed_at, "the event of the closing itself")
-		run(listener.on_raw_thread_update(event(False)))
+		with patch("listeners.ForumThreads.Queue"), patch("listeners.ForumThreads.Nudge.on_reopened", new=MagicMock()) :
+			run(listener.on_raw_thread_update(event(False)))
 		self.assertIsNone(self.posts.get(CLOSED).closed_at)
 		self.assertEqual(self.restored(), [CLOSED, QUIET])
 
