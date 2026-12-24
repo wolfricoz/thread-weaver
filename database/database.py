@@ -657,7 +657,7 @@ class StickyMessages(Base) :
 
 
 class LockSchedules(Base) :
-	"""Hours at which a channel, or every channel in a category, is locked (classes/utility/LockSchedules.py)."""
+	"""Hours at which a channel or category is locked (classes/utility/LockSchedules.py)."""
 	__tablename__ = "lock_schedules"
 	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
 	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)

@@ -9,7 +9,7 @@ from database.transactions.DatabaseTransactions import DatabaseTransactions
 
 
 class LockScheduleTransactions(DatabaseTransactions) :
-	"""Rows of lock_schedules. Writes raise when they fail. Use classes/utility/LockSchedules.py instead of this."""
+	"""Rows of lock_schedules. Writes raise when they fail. Use LockSchedules.py instead of this."""
 
 	def for_server(self, server_id: int) -> list[LockSchedules] :
 		"""Oldest first."""
