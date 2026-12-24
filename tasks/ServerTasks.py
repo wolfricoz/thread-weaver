@@ -8,7 +8,7 @@ from discord_py_utilities.invites import check_guild_invites
 from classes.dashboard.Servers import Servers
 from classes.kernel.AccessControl import AccessControl
 from classes.support.PermissionNotice import PermissionNotice
-from classes.support.RetentionPolicy import enforce_data_retention_policy
+from classes.support import RetentionPolicy
 from database.transactions.ServerTransactions import ServerTransactions
 
 
@@ -77,13 +77,13 @@ class ServerTasks(Cog) :
 
 
 
-	# Enforces the retention window published in the privacy policy. Runs daily;
-	# soft-deleted servers older than the window are removed permanently.
+	# Runs every feature's registered purge (classes/support/RetentionPolicy.py) with the period the privacy
+	# policy states. Runs daily, the first time right after start-up.
 	@tasks.loop(hours=24)
 	async def enforce_retention(self) :
 		logging.info("Enforcing data retention policy...")
 		try :
-			enforce_data_retention_policy()
+			RetentionPolicy.run_all()
 		except Exception as e :
 			logging.error(f"Failed to enforce data retention policy: {e}", exc_info=True)
 

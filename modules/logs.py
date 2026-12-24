@@ -2,7 +2,8 @@
 
 This module:
 - Configures Python logging (file + console).
-- Rotates old log files (removes files older than 7 days). (currently not automatically)
+- Writes logs/log.txt, rotated at midnight with 6 days of history, so no log line is kept over the 7 days the
+  privacy policy promises (the daily retention runner also deletes dated log files as a backstop).
 - Uses a SafeFormatter to avoid issues when log messages mix %-style formatting.
 - Applies a GatewayPreFormatFilter to work around known discord.gateway formatting mismatches.
 - Provides a Logging Cog that centralizes error handling and logs command usage.
@@ -12,7 +13,7 @@ This module:
 Notes for new programmers:
 - The bot's DEVCHANNEL (public #status) and AUDIT (staff-only) channel IDs are expected in the environment.
   Error reports name the server and user, so they go to AUDIT (classes/support/devroom.py).
-- The log filename uses the current date and resides in the 'logs' folder.
+- Rotated log files are logs/log.txt.MM-DD-YYYY.
 - We purposely do not raise errors in the cog error handlers — they are intended to report to the AUDIT channel and inform users.
 """
 import io
@@ -20,7 +21,7 @@ import logging
 import os
 import time
 import traceback
-from datetime import datetime, timedelta
+from logging.handlers import TimedRotatingFileHandler
 from sys import platform
 
 import discord.utils
@@ -52,26 +53,11 @@ os.environ['TZ'] = 'America/New_York'
 if platform == "linux" or platform == "linux2" :
 	time.tzset()
 
-# Build a per-day logfile name.
-logfile = f"logs/log-{time.strftime('%m-%d-%Y')}.txt"
-# Remove log files older than 7 days.
-removeafter = datetime.now() + timedelta(days=-7)
-
-
-def extract_datetime_from_logfile(filename) :
-	"""Parse a logfile filename into a datetime.
-
-	Expected filename format: log-MM-DD-YYYY.txt (or similar with dashes).
-	Returns a datetime for the date found in the filename, or None on failure.
-	This is used to decide which old log files to remove.
-	"""
-	# Split the filename by '-'
-	parts = filename.split('-')
-	if len(parts) >= 3 :
-		# Extract the date part
-		date_part = parts[1] + '-' + parts[2] + '-' + parts[3].split('.')[0]
-		return datetime.strptime(date_part, '%m-%d-%Y')
-	return None
+LOG_DIR = "logs"
+LOG_FILE = os.path.join(LOG_DIR, "log.txt")
+# Rotated at midnight. Keeping 6 old files means the oldest line is at most 7 days old when its file is deleted,
+# which is what the privacy policy promises (the sister bots keep 7).
+LOG_BACKUP_DAYS = 6
 
 
 class SafeFormatter(logging.Formatter) :
@@ -116,31 +102,21 @@ class GatewayPreFormatFilter(logging.Filter) :
 		return True
 
 
-# Ensure logs directory exists before creating files inside it.
-if not os.path.exists('logs') :
-	os.mkdir('logs')
+os.makedirs(LOG_DIR, exist_ok=True)
 
-# Create today's file if it doesn't exist yet and log that logging has started.
-if not os.path.exists(logfile) :
-	with open(logfile, 'w') as f :
-		f.write("logging started")
 
-# Rotate old logs: iterate files in logs and remove those older than removeafter.
-for file in os.listdir('logs') :
-	date = extract_datetime_from_logfile(file)
-	if date is not None and date < removeafter :
-		logging.info(f"Removing old log file: {file}")
-		os.remove(f'logs/{file}')
+def make_file_handler(path: str = LOG_FILE) -> TimedRotatingFileHandler :
+	"""The log file handler: a new file at midnight, LOG_BACKUP_DAYS old files kept, older ones deleted by the
+	handler itself (also when the bot runs for weeks without a restart)."""
+	handler = TimedRotatingFileHandler(path, when="midnight", backupCount=LOG_BACKUP_DAYS, encoding="utf-8",
+	                                   delay=True)
+	handler.suffix = "%m-%d-%Y"
+	return handler
 
-# Write a startup header to the logfile with a timestamp.
-with open(logfile, 'a') as f :
-	f.write(f"\n\n----------------------------------------------------"
-	        f"\nbot started at: {time.strftime('%c %Z')}\n"
-	        f"----------------------------------------------------\n\n")
 
-# Set up handlers: a file handler for persistent logs and a stream handler for console.
+# Set up handlers: a rotating file handler for persistent logs and a stream handler for console.
 handlers = [
-	logging.FileHandler(filename=logfile, encoding='utf-8', mode='a'),
+	make_file_handler(),
 	logging.StreamHandler()
 ]
 
@@ -156,6 +132,10 @@ logging.basicConfig(handlers=handlers, level=logging.INFO, force=True)
 
 # Root level loggers configuration (silence or set levels for noisy libraries).
 logging.getLogger().setLevel(logging.INFO)
+
+logging.info("\n----------------------------------------------------"
+             "\nbot started at: %s\n"
+             "----------------------------------------------------", time.strftime('%c %Z'))
 
 # Optional base URL to build a clickable Sentry link from an event id, e.g. https://your-org.sentry.io/issues/?query=
 SENTRY_URL = env("SENTRY_URL")
@@ -398,13 +378,6 @@ class Logging(commands.Cog) :
 		logging.debug(f'\n{location}: {user}({user.id}) issued appcommand: `{name}` with arguments: '
 		              f'{self._format_options(interaction)}')
 		sentry_sdk.add_breadcrumb(category="command", level="info", message=f"{name} by {user.id} in {location}")
-
-
-# @app_commands.command(name="getlog")
-# async def getlog(self, interaction: Interaction) :
-# 	"""gets the log file"""
-# 	with open(logfile, 'rb') as file :
-# 		await send_response(interaction, "Here's the log file.", file=discord.File(file.name, "log.txt"))
 
 
 async def setup(bot) :
