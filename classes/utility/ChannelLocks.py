@@ -15,31 +15,30 @@ How long a lock lasts:
 - Unlocking by hand takes the channels out of the timers.
 - A channel that can't be opened at its time is tried again every RETRY, MAX_TRIES times. Then the log says so.
 
-A channel that panic mode or raid protection keeps closed too opens when that ends; the answer says so.
+A channel that panic mode or raid protection keeps closed too opens when that ends; the answer says so. /unlock also opens
+what a schedule locked, until its next hours begin (LockSchedules.py).
 """
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection
 from datetime import datetime, timedelta, timezone
 
 import discord
 
 from classes.kernel import Scheduler
-from classes.kernel.Queue import Queue
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.permissions.Overrides import with_inside
 from classes.permissions.Roles import safe_name
 from classes.safety import Lockdown
 from classes.safety.Background import spawn
-from classes.safety.Lockdown import LOCK
+from classes.safety.Lockdown import LOCK, SCHEDULE
+from classes.utility import LockSchedules
+from classes.utility.LockTexts import Channel, SHOWN, announce, failures, name_of
 
 END = "lock_end"  # the timed action
 MIN_TIME, MAX_TIME = timedelta(minutes=1), timedelta(days=365)
 RETRY, MAX_TRIES = timedelta(minutes=5), 12
-SHOWN = 5
 MAX_REASON = 200
-
-Channel = discord.abc.GuildChannel
 
 
 # == Locking and unlocking ==
@@ -52,34 +51,42 @@ async def lock(guild: discord.Guild, target: Channel, run_by: int | None, *, unt
 	ends = {channel.id : until if channel.id == target.id or LOCK not in closed.get(channel.id, ())
 	        else _later(old.get(channel.id), until) for channel in channels}
 	_set_ends(guild.id, ends)
-	summary = f"Locked {_name(target)}" + (f" (reason: {safe_name(' '.join(reason.split())[:MAX_REASON])})" if reason else "")
+	summary = f"Locked {name_of(target)}" + (f" (reason: {safe_name(' '.join(reason.split())[:MAX_REASON])})" if reason else "")
 	try :
 		outcome = await Lockdown.lock(guild, LOCK, channels, run_by, summary=summary)
 	except Exception :
 		_set_ends(guild.id, {channel.id : old.get(channel.id) for channel in channels})
 		raise
 	failed = {channel.id for channel, _ in outcome.failed}
-	_announce([channel for channel in channels if channel.id not in failed and channel.id not in closed], message)
+	announce([channel for channel in channels if channel.id not in failed and channel.id not in closed], message)
 	return _locked_text(guild, target, channels, outcome.failed, until, closed)
 
 
 async def unlock(guild: discord.Guild, target: Channel, run_by: int | None, message: str = "") -> str :
-	"""Opens the channel, or every channel in the category, that was locked by hand."""
+	"""Opens the channel, or every channel in the category, that was locked by hand or by a schedule."""
 	channels, closed = with_inside([target], True), Lockdown.reasons(guild.id)
-	mine = [channel for channel in channels if LOCK in closed.get(channel.id, ())]
+	mine = [channel for channel in channels if closed.get(channel.id, set()) & {LOCK, SCHEDULE}]
 	if not mine :
 		return "\n".join([f"{target.mention} isn't locked.", *_still_closed(guild, channels)])
-	outcome = await Lockdown.unlock(guild, LOCK, channels, run_by, summary=f"Unlocked {_name(target)}", inside=False)
-	failed = {channel.id for channel, _ in outcome.failed}
-	_set_ends(guild.id, {channel.id : None for channel in mine if channel.id not in failed})
+	summary, failed = f"Unlocked {name_of(target)}", []
+	scheduled = [channel for channel in mine if SCHEDULE in closed[channel.id]]
+	if scheduled :
+		failed += (await LockSchedules.open_now(guild, scheduled, run_by, summary=summary)).failed
+	by_hand = [channel for channel in mine if LOCK in closed[channel.id]]
+	if by_hand :
+		failed += (await Lockdown.unlock(guild, LOCK, by_hand, run_by, summary=summary, inside=False)).failed
+	left = {channel.id for channel, _ in failed}
+	_set_ends(guild.id, {channel.id : None for channel in by_hand if channel.id not in left})
 	after = Lockdown.reasons(guild.id)
 	opened = [channel for channel in mine if channel.id not in after]
-	_announce(opened, message)
+	announce(opened, message)
 	lines = []
 	if opened :
 		some = "" if len(opened) == len(mine) else f" ({len(opened)} of {len(mine)} channels)"
 		lines.append(f"🔓 {target.mention} is open again{some}.")
-	return "\n".join([*lines, *_failures(outcome.failed, "open"), *_still_closed(guild, channels)])
+	if scheduled and (again := LockSchedules.next_lock_of(guild, {channel.id for channel in scheduled})) :
+		lines.append(f"Its schedule locks it again {discord.utils.format_dt(again, 'f')}.")
+	return "\n".join([*lines, *failures(failed, "open"), *_still_closed(guild, channels)])
 
 
 def _locked_text(guild: discord.Guild, target: Channel, channels: list[Channel], failed: list, until: datetime | None,
@@ -92,41 +99,21 @@ def _locked_text(guild: discord.Guild, target: Channel, channels: list[Channel],
 		if open_still := Lockdown.still_open(guild) :
 			lines.append(f"⚠️ Members can still do this, because I don't have the permission myself: {', '.join(open_still)}.")
 	if any(closed.get(channel.id, set()) - {LOCK} for channel in channels) :
-		lines += _still_closed(guild, channels, "was closed already")
-	return "\n".join([*lines, *_failures(failed, "lock")])
+		lines += _still_closed(guild, channels, (Lockdown.PANIC, Lockdown.RAID, SCHEDULE), "was closed already")
+	return "\n".join([*lines, *failures(failed, "lock")])
 
 
-def _failures(failed: list[tuple[Channel, str]], verb: str) -> list[str] :
-	lines = [f"❌ I couldn't {verb} {channel.mention}: {reason}." for channel, reason in failed[:SHOWN]]
-	return lines + ([f"❌ And {len(failed) - SHOWN} more channels."] if len(failed) > SHOWN else [])
-
-
-def _still_closed(guild: discord.Guild, channels: list[Channel], how: str = "stays closed for now") -> list[str] :
-	"""What else keeps these channels closed: panic mode or raid protection."""
+def _still_closed(guild: discord.Guild, channels: list[Channel],
+                  others: Collection[str] = (Lockdown.PANIC, Lockdown.RAID), how: str = "stays closed for now") -> list[str] :
+	"""What else keeps these channels closed."""
 	closed, lines = Lockdown.reasons(guild.id), []
-	for reason in (Lockdown.PANIC, Lockdown.RAID) :
+	for reason in others :
 		held = [channel for channel in channels if reason in closed.get(channel.id, ())]
 		if held :
 			names = ", ".join(channel.mention for channel in held[:SHOWN])
 			more = f" and {len(held) - SHOWN} more" if len(held) > SHOWN else ""
 			lines.append(f"⚠️ {names}{more} {how}: {Lockdown.NAMES[reason]}.")
 	return lines
-
-
-def _name(channel: Channel) -> str :
-	return safe_name(channel.name) if isinstance(channel, discord.CategoryChannel) else f"#{safe_name(channel.name)}"
-
-
-def _announce(channels: Iterable[Channel], text: str) -> None :
-	"""Posts staff's message in the text channels among these. The bot can still write in a channel it locked."""
-	if text.strip() :
-		for channel in channels :
-			if isinstance(channel, discord.TextChannel) :
-				Queue().add(_post(channel, text))
-
-
-async def _post(channel: discord.TextChannel, text: str) -> None :
-	await channel.send(text, allowed_mentions=discord.AllowedMentions.none())
 
 
 # == How long ==

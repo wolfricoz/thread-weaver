@@ -1,11 +1,11 @@
 # python
 import json
 import os
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import List
 
 import pymysql
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, Time, UniqueConstraint, VARCHAR, \
 	create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
@@ -605,7 +605,7 @@ class LockdownSnapshots(Base) :
 	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
 	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
 	channel_id: Mapped[int] = mapped_column(BigInteger)
-	# panic, raid or lock. A channel locked for two reasons has two rows with the same overrides.
+	# panic, raid, lock or schedule. A channel locked for two reasons has two rows with the same overrides.
 	reason: Mapped[str] = mapped_column(String(20))
 	state: Mapped[str] = mapped_column(String(10))
 	# JSON, as Discord takes them. Overrides can name single members.
@@ -654,6 +654,26 @@ class StickyMessages(Base) :
 	# The oldest ones keep working without premium.
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class LockSchedules(Base) :
+	"""Hours at which a channel, or every channel in a category, is locked (classes/utility/LockSchedules.py)."""
+	__tablename__ = "lock_schedules"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	channel_id: Mapped[int] = mapped_column(BigInteger)
+	# On the server's clock. An unlock time that isn't after the lock time is on the next day.
+	lock_time: Mapped[time] = mapped_column(Time)
+	unlock_time: Mapped[time] = mapped_column(Time)
+	# The days it locks on, such as 0,1,4. 0 is Monday.
+	days: Mapped[str] = mapped_column(String(20))
+	lock_message: Mapped[str] = mapped_column(Text, default="")
+	unlock_message: Mapped[str] = mapped_column(Text, default="")
+	enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+	# The day whose hours are being kept, and the channels that staff opened during them (a JSON list).
+	window_day: Mapped[date | None] = mapped_column(Date, nullable=True)
+	opened: Mapped[str] = mapped_column(Text, default="[]")
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Staff(Base) :

@@ -34,6 +34,7 @@ class LockCase(SafetyCase) :
 		self.bot = SimpleNamespace(guilds=[self.guild], get_guild=lambda i : self.guild)
 		self.locks = LockCommands(self.bot)
 		self.addCleanup(Scheduler._handlers.pop, ChannelLocks.END, None)
+		self.addCleanup(Scheduler._queued.clear)
 		self.posts = []
 		posts = self.posts
 

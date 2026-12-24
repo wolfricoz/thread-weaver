@@ -13,11 +13,12 @@ When the clock changes, a clock time still comes round once on its day:
   hour, or one in it and one after it, never swap places.
 - A time that happens twice (02:30 when 03:00 becomes 02:00) is the first of the two.
 
-A booked time doesn't move when the server picks another zone: a feature that books times books them again then.
+A booked time doesn't move when the server picks another zone: a feature that books times adds a function to
+ON_ZONE_CHANGE, and books them again there.
 """
 import logging
 import zoneinfo
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import datetime, time, timedelta, timezone, tzinfo
 from functools import cache
 
@@ -26,6 +27,8 @@ from resources.configs.ConfigMapping import ConfigMapping
 
 UTC = "UTC"
 EVERY_DAY = range(7)
+# Called with the server's id after its zone was saved. Not awaited: a function that has more to do books it.
+ON_ZONE_CHANGE: list[Callable[[int], None]] = []
 
 
 # == The server's zone ==
@@ -59,6 +62,11 @@ def set_zone(guild_id: int, text: str) -> str | None :
 	name = find(text)
 	if name is not None :
 		ConfigData().add_key(guild_id, ConfigMapping.TIMEZONE, name, overwrite=True)
+		for changed in ON_ZONE_CHANGE :
+			try :
+				changed(guild_id)
+			except Exception as e :  # the zone is saved, and the other functions still have to know
+				logging.error(f"Time zone change in {guild_id}: {changed.__module__} failed: {type(e).__name__}", exc_info=True)
 	return name
 
 

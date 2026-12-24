@@ -48,7 +48,7 @@ from database.transactions.LockdownTransactions import LockdownTransactions
 from project.data import BOT_NAME
 
 # Why a channel is locked (at most 20 characters).
-PANIC, RAID, LOCK = "panic", "raid", "lock"
+PANIC, RAID, LOCK, SCHEDULE = "panic", "raid", "lock", "schedule"
 # What switched on panic mode or raid protection.
 STAFF, ANTI_NUKE, RAID_DETECTION = "staff", "anti-nuke", "raid detection"
 CAUSES = {STAFF : "by staff", ANTI_NUKE : "by anti-nuke", RAID_DETECTION : "by raid detection"}
@@ -61,6 +61,7 @@ NAMES = {
 	PANIC : "panic mode is on (`/panic off` ends it)",
 	RAID  : "raid protection is on (`/raid end` ends it)",
 	LOCK  : "it's locked (`/unlock` opens it)",
+	SCHEDULE : "it's locked by a schedule (`/unlock` opens it)",
 }
 INVITES_DISABLED = "INVITES_DISABLED"
 # Seconds to wait for Discord's own events before checking that every channel came back.
@@ -136,6 +137,12 @@ def still_open(guild: discord.Guild) -> list[str] :
 	if held.administrator :
 		return []
 	return [humanize_permission(name) for name in Overrides.names_of((Templates.WRITE | Templates.TALK) & ~held.value)]
+
+
+def problems(guild: discord.Guild, channels: Iterable[discord.abc.GuildChannel]) -> list[tuple] :
+	"""Which of these channels, and those in the categories among them, the bot couldn't lock now: (channel, why)."""
+	plan = Templates.plan(guild, Templates.READ_ONLY, with_inside(channels, True), fitted=True)
+	return [(problem.channel, problem.reason) for problem in PermissionWriter(guild, plan, LOCK_KIND, None, "").problems()]
 
 
 def _loaded(guild: discord.Guild) -> None :
@@ -226,7 +233,7 @@ async def _unlock(guild: discord.Guild, reason: str, only: set[int] | None, run_
 async def _write(writer: PermissionWriter, reason: str, progress: Progress | None) -> Outcome :
 	"""Carries out the change, as far as the bot can."""
 	try :
-		job = writer.start(urgent=reason != LOCK, skip_blocked=True, progress=progress)
+		job = writer.start(urgent=reason in (PANIC, RAID), skip_blocked=True, progress=progress)
 	except ChangeRefused as refused :
 		return Outcome(writer.summary, len(writer.plan), failed=[(problem.channel, problem.reason)
 		                                                         for problem in refused.problems])
@@ -350,7 +357,8 @@ async def resume(guild: discord.Guild) -> None :
 			await stop(guild, reason, summary=f"Finished ending {reason} after a restart")
 		elif state == STARTING and reason in _starters :
 			await _starters[reason](guild)
-	rows = [row for row in LockdownTransactions().channels(guild.id) if row.reason not in emergencies]
+	# Scheduled locks work out by themselves what has to be locked now (classes/utility/LockSchedules.py).
+	rows = [row for row in LockdownTransactions().channels(guild.id) if row.reason not in (*emergencies, SCHEDULE)]
 	for reason in dict.fromkeys(row.reason for row in rows) :
 		for state, finish in ((LOCKING, lock), (RELEASING, unlock)) :
 			channels = [channel for row in rows if row.reason == reason and row.state == state

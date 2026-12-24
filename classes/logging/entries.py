@@ -412,6 +412,14 @@ def lock_stuck(failed: list) -> LogEntry :
 	return LogEntry(f"⚠️ I can't open these locked channels, and stopped trying: {names}. Fix that, then use `/unlock`.")
 
 
+def schedule_stuck(locking: list, opening: list) -> LogEntry :
+	"""Channels that a schedule couldn't lock or open: (channel, reason) pairs."""
+	parts = [f"{verb} {', '.join(f'<#{channel.id}> ({reason})' for channel, reason in failed[:10])}"
+	         for verb, failed in (("lock", locking), ("open", opening)) if failed]
+	return LogEntry(f"⚠️ Scheduled locks: I can't {' or '.join(parts)}. I'll try again when the next scheduled hours begin or "
+	                f"end.")
+
+
 def panic_on(run_by: int | None, cause: str, fresh: bool, report: str) -> LogEntry :
 	"""`cause` is "by anti-nuke" and the like, for when nobody ran it. The report's names are escaped already."""
 	return LogEntry(f"🚨 **Panic mode {'switched on' if fresh else 'run again'}** {_run_by(run_by, cause)}. {report}")

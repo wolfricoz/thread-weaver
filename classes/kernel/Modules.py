@@ -75,7 +75,7 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       "Sticky messages, channel locks, details about members, roles and the server, and `/afk` for members who are away.",
 	       covers=("InfoCommands", "AfkCommands", "AfkListener",
 	               "StickyCommands", "StickyListener",
-	               "LockCommands")),
+	               "LockCommands", "ScheduleCommands")),
 	Module(AUTOMOD, "Automod", "Checks messages against your rules, and forum posts against the settings in `/forum`.",
 	       covers=("AutoModCommands", "AutoModListener", "PhishingFeedTask")),
 	Module(ENGAGEMENT, "Engagement", "Counting channels, voting on suggestions in a forum, and a starboard.",
