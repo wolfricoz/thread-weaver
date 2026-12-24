@@ -116,6 +116,12 @@ def check_settings(guild_id: int, kind: str, settings: dict, rule_id: int | None
 	_check(kind, settings, [row for row in AutoModRuleTransactions().for_server(guild_id) if row.id != rule_id])
 
 
+def check_duration(kind: str, action: str | None, duration: timedelta | None) -> None :
+	"""Refuses a length for a new rule that doesn't time out. Without an action it's the type's own."""
+	if duration is not None and (action or _type(kind).action) != Action.TIMEOUT :
+		raise Refused("Only a timeout has a duration.")
+
+
 def add(guild_id: int, kind: str, settings: dict | None = None, action: str | None = None,
         duration: timedelta | None = None) -> AutomodRules :
 	"""Makes a rule. Without an action or duration it gets the type's own."""

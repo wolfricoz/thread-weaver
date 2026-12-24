@@ -7,7 +7,7 @@ highest role and who owns the server. Without user_id nothing is read or changed
 the server or isn't allowed to, neither (403). The dashboard must take the ID from its own login session, never from
 something the browser sent.
 
-A route starts with `by: discord.Member = asks(MODULE, scope=... or permission=...)`. That checks the token, the
+A route starts with `by: discord.Member = asks(MODULE, scope=..., permission=... or owner=True)`. That checks the token, the
 server, the member, the module (changes need it on, as the commands do; reading doesn't) and the permission. A staff
 group that is limited to channels gets through if it has the scope somewhere, just as those members can use the command
 somewhere; the channel a change is about is then checked by the route or the function it calls.
@@ -34,14 +34,16 @@ from api.helpers.dashboard import find_guild, require_guild_data
 from classes.automation.common import Refused, log_change_by
 from classes.kernel import Modules
 from classes.kernel.StaffScopes import StaffGroupError, has_scope_somewhere
+from classes.moderation.Cases import CaseError
 from classes.roles.RolePanels import PanelError
+from classes.safety.AntiNuke import AntiNukeError
 
 # The largest number a BIGINT column holds. Discord's IDs stay below it.
 MAX_ID = 2 ** 63 - 1
 Id = Annotated[int, Field(gt=0, le=MAX_ID)]
 
 # What the shared functions raise when they refuse. The text is written for whoever asked.
-REFUSALS = (Refused, PanelError, StaffGroupError)
+REFUSALS = (Refused, PanelError, StaffGroupError, CaseError, AntiNukeError)
 _MENTION = re.compile(r"<(#|@&)(\d+)>")
 
 
@@ -108,8 +110,9 @@ def must_be_saved(result) :
 
 # == Who is asking ==
 
-def asks(module: str | None = None, *, scope: str | None = None, permission: str | None = None) :
-	"""The member who is asking, once they may. `module` None is for what every server has, such as its settings."""
+def asks(module: str | None = None, *, scope: str | None = None, permission: str | None = None, owner: bool = False) :
+	"""The member who is asking, once they may: with this scope, with this Discord permission, or only the server owner.
+	`module` None is for what every server has, such as its settings."""
 
 	async def member(request: Request, guildid: int, user_id: str | None = None) -> discord.Member :
 		if not await Auth(request).verify() :
@@ -120,9 +123,10 @@ def asks(module: str | None = None, *, scope: str | None = None, permission: str
 		if not guild :
 			raise not_found("Guild")
 		require_guild_data(guild)
-		by = await _member(guild, user_id)
-		allowed = has_scope_somewhere(by, scope) if scope else getattr(by.guild_permissions, permission)
-		if not allowed :
+		by = await member_who_asks(guild, user_id)
+		if owner and by.id != guild.owner_id :
+			raise HTTPException(status_code=403, detail="Only the server owner is allowed to do this")
+		if not (owner or (has_scope_somewhere(by, scope) if scope else getattr(by.guild_permissions, permission))) :
 			raise HTTPException(status_code=403, detail="This member isn't allowed to do this on this server")
 		if module and request.method != "GET" and not Modules.is_enabled(guildid, module) :
 			raise HTTPException(status_code=409, detail=f"The {Modules.get(module).label} module is off on this server. "
@@ -132,7 +136,7 @@ def asks(module: str | None = None, *, scope: str | None = None, permission: str
 	return Depends(member)
 
 
-async def _member(guild: discord.Guild, user_id: str | None) -> discord.Member :
+async def member_who_asks(guild: discord.Guild, user_id: str | None) -> discord.Member :
 	if user_id is None or not (user_id.isascii() and user_id.isdecimal() and 0 < int(user_id[:20]) <= MAX_ID) :
 		raise HTTPException(status_code=422, detail="Send user_id: the Discord ID of the member who is asking")
 	found = guild.get_member(int(user_id))

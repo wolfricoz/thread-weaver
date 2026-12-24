@@ -13,11 +13,10 @@ from discord.ext.commands import Bot, GroupCog
 from classes.automation.common import Refused, log_change
 from classes.automod import Infractions, Rules
 from classes.automod.rules import TYPES
-from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Modules import AUTOMOD, ModuleCog
 from classes.kernel.StaffScopes import MANAGE_AUTOMOD, require_scope
 from classes.support import Durations
-from data.enums.AutoMod import ACTION_LABELS, Action
+from data.enums.AutoMod import ACTION_LABELS
 from database.database import AutomodRules
 from database.transactions.AutoModRuleTransactions import AutoModRuleTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -95,8 +94,7 @@ class AutoModCommands(ModuleCog, GroupCog, name="automod", description="Rules th
 		chosen = action.value if action else None
 		try :
 			length = _length(duration)
-			if length is not None and (chosen or TYPES[kind.value].action) != Action.TIMEOUT :
-				raise Refused("Only a timeout has a duration.")
+			Rules.check_duration(kind.value, chosen, length)
 		except Refused as refused :  # before the form, so nobody fills it in for nothing
 			await _say(interaction, f"❌ {refused}")
 			return
@@ -209,7 +207,7 @@ class AutoModCommands(ModuleCog, GroupCog, name="automod", description="Rules th
 		**Permissions:**
 		- The staff permission `automod.manage`; without staff groups: Manage Server
 		"""
-		ConfigData().add_key(interaction.guild.id, ConfigMapping.AUTOMOD_RETENTION_DAYS, str(days), overwrite=True)
+		Infractions.set_retention(interaction.guild.id, days)
 		log_change(interaction, ConfigMapping.AUTOMOD_RETENTION_DAYS, str(days))
 		await _say(interaction, f"Automod now remembers who broke a rule for {days} days.")
 

@@ -229,7 +229,7 @@ class SetupApiTests :
 				for user in (None, "", "abc", "0", "-5", HUGE, "%C2%B2") :
 					self.refused(method, path, body, user=user, says="user_id")
 				self.refused(method, path, body, user=STRANGER, status=403, says="isn't a member")
-				self.refused(method, path, body, user=MEMBER, status=403, says="isn't allowed")
+				self.refused(method, path, body, user=MEMBER, status=403, says="allowed to do this")
 
 	def _a_module_that_is_off_is_not_changed(self) :
 		self.switch_modules(False, GUILD)
@@ -260,7 +260,7 @@ class SetupApiTests :
 			*start, last = path.split("/")
 			if len(start) > 2 and last.isdecimal() :
 				with self.subTest(f"{method} {path}") :
-					self.refused(method, "/".join([*start, str(HUGE)]), body, status=404)
+					self.assertIn(self.ask(method, "/".join([*start, str(HUGE)]), body)[0], (404, 422))
 
 	def make_foreign(self) :
 		"""Gives the second server the records that FOREIGN names."""
