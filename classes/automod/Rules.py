@@ -95,10 +95,16 @@ def action_text(row: AutomodRules) -> str :
 	return f"{ACTION_LABELS[Action(row.action)]}{length}"
 
 
+def needed_for(action: str) -> list[str] :
+	"""The permissions the bot needs on the server for this action."""
+	if action == Action.LOG :
+		return []
+	return [name for name in ("manage_messages", NEEDS.get(Action(action))) if name]
+
+
 def permission_problem(guild: discord.Guild, action: str) -> str | None :
 	"""What the bot needs for this action and doesn't have."""
-	needed = [name for name in ("manage_messages", NEEDS.get(Action(action))) if name]
-	missing = [] if action == Action.LOG else [name for name in needed if not getattr(guild.me.guild_permissions, name)]
+	missing = [name for name in needed_for(action) if not getattr(guild.me.guild_permissions, name)]
 	if not missing :
 		return None
 	return f"I still need {' and '.join(f'**{humanize_permission(name)}**' for name in missing)} for this rule."

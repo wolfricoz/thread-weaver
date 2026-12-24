@@ -37,12 +37,13 @@ async def _deliver(guild: discord.Guild, text: str, view: MakeView | None, owner
 	reached = await _to(channel(guild), text, view)
 	if owner :
 		# A DM doesn't show which server it's about.
-		reached = await _to(await _owner(guild), f"**{safe_name(guild.name)}**\n{text}", view) or reached
+		reached = await _to(await owner_of(guild), f"**{safe_name(guild.name)}**\n{text}", view) or reached
 	if not reached :
 		logging.warning(f"Safety: an alert in {guild.id} reached nobody")
 
 
-async def _owner(guild: discord.Guild) -> discord.Member | None :
+async def owner_of(guild: discord.Guild) -> discord.Member | None :
+	"""The server owner, who isn't always in the bot's memory."""
 	if guild.owner is not None :
 		return guild.owner
 	try :

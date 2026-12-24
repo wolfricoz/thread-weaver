@@ -44,7 +44,8 @@ roles, kicking, banning or pruning members, making webhooks, handing out staff p
 limit it takes all their roles and alerts you. It's off until you switch it on. It never bans.
 
 It ignores you, me, and everyone on the trusted list. Put bots that kick or ban, such as Banwatch, on that list first.
-I can only take roles that are below my own, so drag my role above your staff roles.
+I can only take roles that are below my own, so drag my role above your staff roles. When you switch it on, you see
+which roles have dangerous permissions and how many members have each.
 
 Permissions:
 - Server owner

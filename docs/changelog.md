@@ -116,6 +116,10 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
   and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
   gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
+- **Permission check.** `/config permissioncheck` shows what the bot misses for the modules you switched on, and how to
+  fix it: permissions, channels, roles it can't give, and settings that point to something that was deleted. It also lists
+  the roles with dangerous permissions and how many members have each; `/antinuke switch` shows those too. Problems in
+  channels that you can't see yourself are only counted.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.

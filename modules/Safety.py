@@ -17,6 +17,7 @@ from classes.kernel.Modules import ModuleCog, SAFETY
 from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import PANIC_MODE, RESTORE_ROLES, require_scope
 from classes.kernel.config.utils import ConfigUtils
+from classes.permissions.Dangerous import describe_roles
 from classes.permissions.Roles import safe_name
 from classes.safety import Alerts, AntiNuke, Lockdown, Panic, RaidDetection, Settings
 from classes.safety.AntiNuke import AntiNukeError
@@ -26,16 +27,8 @@ from classes.support.Transformers import AnyChannelOption, TextChannelOption
 from classes.templating import fit
 from resources.configs.ConfigMapping import ConfigMapping
 
+SHOWN_ROLES = 10
 NO_PINGS = discord.AllowedMentions.none()
-# What the bot needs on the server, and for what.
-NEEDED = {
-	"view_audit_log"  : "see who does what, for anti-nuke",
-	"manage_roles"    : "lock channels and take roles from an attacker",
-	"manage_channels" : "lock channels",
-	"manage_guild"    : "pause invites",
-	"kick_members"    : "kick an attacker, if you choose that response",
-	"moderate_members" : "time out raiders",
-}
 ON_OFF = [app_commands.Choice(name="On", value="on"), app_commands.Choice(name="Off", value="off")]
 ADD_REMOVE = [app_commands.Choice(name="Add", value="add"), app_commands.Choice(name="Remove", value="remove")]
 THREATS = [app_commands.Choice(name=label, value=threat) for threat, (_, label, _) in AntiNuke.WATCHED.items()]
@@ -171,7 +164,7 @@ class SafetyCommands(ModuleCog) :
 	@staticmethod
 	def _missing(guild: discord.Guild) -> list[str] :
 		held = guild.me.guild_permissions
-		lines = [f"- **{humanize_permission(name)}**, to {why}" for name, why in NEEDED.items() if not getattr(held, name)]
+		lines = [f"- **{humanize_permission(name)}**, to {why}" for name, why in Settings.NEEDED.items() if not getattr(held, name)]
 		if still_open := Lockdown.still_open(guild) :
 			lines.append(f"- {', '.join(f'**{name}**' for name in still_open)}: I can't take a permission from members that I "
 			             f"don't have myself, so they keep it in a locked channel")
@@ -269,7 +262,8 @@ class SafetyCommands(ModuleCog) :
 		limit it takes all their roles and alerts you. It's off until you switch it on. It never bans.
 
 		It ignores you, me, and everyone on the trusted list. Put bots that kick or ban, such as Banwatch, on that list first.
-		I can only take roles that are below my own, so drag my role above your staff roles.
+		I can only take roles that are below my own, so drag my role above your staff roles. When you switch it on, you see
+		which roles have dangerous permissions and how many members have each.
 
 		Permissions:
 		- Server owner
@@ -283,7 +277,14 @@ class SafetyCommands(ModuleCog) :
 			await _say(interaction, "Anti-nuke is off.")
 			return
 		await _say(interaction, "\n".join(["Anti-nuke is on. See the limits with `/antinuke status`.",
-		                                   *self._weak_spots(interaction.guild)]))
+		                                   *self._weak_spots(interaction.guild), *self._powerful(interaction.guild)]))
+
+	@staticmethod
+	def _powerful(guild: discord.Guild) -> list[str] :
+		"""Who could do damage, for the owner to look through."""
+		if not (lines := describe_roles(guild, SHOWN_ROLES)) :
+			return []
+		return ["**Roles that can do damage.** Check that each of them still needs this:", *lines]
 
 	@antinuke.command(name="status", description="See the limits, the trusted list, and who I can't stop")
 	@require_scope(PANIC_MODE)

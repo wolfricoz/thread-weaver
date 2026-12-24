@@ -1,6 +1,16 @@
 """The Safety module's numbers and switches. They are config keys, like every other setting (ConfigMapping)."""
 from classes.kernel.ConfigData import ConfigData
 
+# What the bot needs on the server, and for what.
+NEEDED = {
+	"view_audit_log"  : "see who does what, for anti-nuke",
+	"manage_roles"    : "lock channels and take roles from an attacker",
+	"manage_channels" : "lock channels",
+	"manage_guild"    : "pause invites",
+	"kick_members"    : "kick an attacker, if you choose that response",
+	"moderate_members" : "time out raiders",
+}
+
 
 def number(guild_id: int, key: str, default: int) -> int :
 	"""A setting that is a whole number. Read as stored: get_key() turns 0 and 1 into False and True."""
