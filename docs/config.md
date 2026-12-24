@@ -29,6 +29,16 @@ The channel ID where the audit trail for config updates is maintained.
 
 ### PING_ON_THREAD_CHANNEL
 Specifies the dedicated channel where staff receive notifications about new thread activity. Enter a Channel ID to redirect pings away from public view and into a private staff-only logs or alerts channel.
+
+### FORUM_SLA_CHANNEL
+Premium: where staff are told about forum posts that wait too long for a staff reply. Set the hours per forum with `/forum sla`.
+<h2>Roles</h2>
+
+### PING_ON_THREAD_ROLE
+Defines the specific staff role (ID or Name) that should be mentioned to ensure the team is alerted to thread activity.
+
+### FORUM_HELPER_ROLE
+Members with this role can mark any forum post solved, as well as the post's author and staff.
 <h2>Toggles</h2>
 
 ### CLEANUP_ENABLED

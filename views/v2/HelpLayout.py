@@ -6,11 +6,11 @@ import discord
 
 from database.transactions.ServerTransactions import ServerTransactions
 from project.data import BOT_NAME, CACHE, DOCS_URL
-from view.multiselect.CommandSelect import CommandSelect
+from views.select.CommandSelect import CommandSelect
 
 
 class HelpLayout(discord.ui.LayoutView) :
-	"""This is the 2.0 embed layout for onboarding messages."""
+	"""The help screen: a short guide, and every command's documentation behind a menu."""
 	content = (
 		f"## {BOT_NAME} Configuration Guide\n\n"
 		f"Welcome to {BOT_NAME}! This guide will walk you through setting up the bot on your server.\n\n"
@@ -21,16 +21,27 @@ class HelpLayout(discord.ui.LayoutView) :
 		"/config channels\n"
 		"/config roles\n"
 		"```\n\n"
+		"### Forum posts\n"
+		"Every new post gets a message with buttons for its author: mark it solved, close it, rename it or hand it over. "
+		"Optional, per forum:\n"
+		"*   `/forum solved`: the Solved tag, and locking solved posts\n"
+		"*   `/forum template`: a form for new posts\n"
+		"*   `/forum tagrule`: required, forbidden and automatic tags, and tag alerts\n"
+		"*   `/forum nudge`: ask about quiet posts, then close them\n"
+		"*   `/keepalive`: keep threads from being archived\n"
+		"*   Premium: `/forum sla` for posts without a staff reply, and `/promote`\n\n"
 		"### Permissions\n"
 		"In your forums, the bot needs:\n"
-		"*   **View Channel** and **Send Messages**: to read and answer posts.\n"
-		"*   **Manage Threads**: to lock, archive and clean up posts.\n"
+		"*   **View Channel**, **Send Messages** and **Send Messages in Threads**: to read and answer posts.\n"
+		"*   **Manage Threads**: to tag, lock, archive and clean up posts.\n"
+		"*   **Pin Messages**: to pin the answers to a form.\n\n"
+		"Pick a command below to read what it does."
 	)
 
 	commands = []
 
 	def __init__(self, content=None) :
-		super().__init__(timeout=None)
+		super().__init__(timeout=900)
 		self.commands = []
 		self.command_docs = {}
 		if content :
@@ -47,12 +58,13 @@ class HelpLayout(discord.ui.LayoutView) :
 		)
 
 		self.links = discord.ui.ActionRow()
-		self.links.add_item(
-			discord.ui.Button(label="Dashboard Setup", style=discord.ButtonStyle.link, url=os.getenv("DASHBOARD_URL")))
+		if os.getenv("DASHBOARD_URL") :
+			self.links.add_item(
+				discord.ui.Button(label="Dashboard Setup", style=discord.ButtonStyle.link, url=os.getenv("DASHBOARD_URL")))
 		self.links.add_item(discord.ui.Button(label="Documentation", style=discord.ButtonStyle.link,
 		                                      url=DOCS_URL))
-		support_server = ServerTransactions().get(int(os.getenv("GUILD")))
-		if support_server is not None :
+		support_server = ServerTransactions().get(int(os.getenv("GUILD") or 0))
+		if support_server is not None and support_server.invite :
 			self.links.add_item(
 				discord.ui.Button(label="Support Server", style=discord.ButtonStyle.link, url=support_server.invite))
 
@@ -63,7 +75,6 @@ class HelpLayout(discord.ui.LayoutView) :
 		self.add_item(self.container)
 		self.add_item(self.links)
 		self.add_item(self.selectrow)
-		self.add_item(self.buttonrow)
 
 		self.reasons = []
 		try :
@@ -78,6 +89,8 @@ class HelpLayout(discord.ui.LayoutView) :
 		self.items_per_page = 25
 		self.total_pages = (len(self.reasons) + self.items_per_page - 1) // self.items_per_page
 
+		if self.total_pages > 1 :  # Discord refuses an empty row
+			self.add_item(self.buttonrow)
 		self._update_page()
 
 	def _update_page(self) :

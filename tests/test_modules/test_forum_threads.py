@@ -57,7 +57,8 @@ class FakeThread :
 
 
 def interaction() :
-	return SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
+	return SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock(), is_done=lambda : False),
+	                       followup=SimpleNamespace(send=AsyncMock()))
 
 
 class CompanionTestCase(unittest.TestCase) :
@@ -203,6 +204,19 @@ class TestButtons(CompanionTestCase) :
 			run(self.restored(f"fm:post:ping:{THREAD}").callback(inter))
 		self.assertIn("Something went wrong", inter.response.send_message.call_args.args[0])
 
+	def test_failure_after_answering_stays_private(self) :
+		async def broken(inter, post) :
+			raise RuntimeError("boom")
+
+		PostCompanion.add_button("ping", "Ping", broken)
+		ForumThreadTransactions().add(THREAD, GUILD, FORUM, OWNER)
+		inter = interaction()
+		inter.response.is_done = lambda : True
+		with self.assertLogs(level="ERROR") :
+			run(self.restored(f"fm:post:ping:{THREAD}").callback(inter))
+		self.assertTrue(inter.followup.send.call_args.kwargs["ephemeral"])
+		inter.response.send_message.assert_not_awaited()
+
 	def test_registered_at_boot(self) :
 		with open(os.path.join(ROOT, "main.py"), encoding="utf-8") as file :
 			tree = ast.parse(file.read())
@@ -241,6 +255,8 @@ class TestListeners(CompanionTestCase) :
 			with self.subTest(result=result, tracked=tracked), \
 					patch("listeners.ThreadAutoMod.AutoMod") as automod, \
 					patch("listeners.ThreadAutoMod.Queue") as queue, \
+					patch("listeners.ThreadAutoMod.TagRules.on_new_post", new=MagicMock()), \
+					patch("listeners.ThreadAutoMod.Templates.begin") as begin, \
 					patch("listeners.ThreadAutoMod.PostCompanion.start", new=MagicMock(return_value="start")) as start, \
 					patch.object(ConfigData(), "is_ignored", return_value=False) :
 				automod.return_value.run = AsyncMock(return_value=result)
@@ -250,6 +266,7 @@ class TestListeners(CompanionTestCase) :
 				starter = SimpleNamespace(id=THREAD, channel=thread, guild=thread.guild, author=SimpleNamespace(id=OWNER))
 				run(cog.on_message(starter))
 				self.assertEqual(start.call_count, expected)
+				self.assertEqual(begin.call_count, expected)
 				if expected :
 					start.assert_called_with(thread, OWNER)
 					self.assertIn("start", [call.args[0] for call in queue.return_value.add.call_args_list])

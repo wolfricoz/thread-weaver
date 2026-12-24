@@ -1,0 +1,38 @@
+---
+layout: default
+title: Changelog
+nav_order: 9
+---
+
+# Changelog
+
+A friendly summary of what's changed in Forum Manager. The newest version is at the top.
+
+> This page is maintained by hand. When you ship a new build, add a short, plain-language entry here so server owners
+> can see what's new.
+
+## Next release: help forums
+
+**New for everyone**
+
+- **Buttons on every new post.** The bot posts a message with buttons to mark the post solved, close it, rename it or
+  hand it over to someone else. The same is possible with `/post`, and staff can lock and unlock posts there.
+- **Solved posts.** `/solved` marks a post solved and credits who helped. The post closes an hour later; `/reopen` undoes
+  it. `/forum solved` sets up the Solved tag.
+- **Similar posts.** New posts get a short list of similar ones, solved posts first.
+- **Tag rules.** `/forum tagrule` can require or forbid tags, add tags automatically and alert staff.
+- **Post forms.** `/forum template` asks authors up to five questions; the answers are pinned.
+- **Quiet posts.** `/forum nudge` asks the author whether they still need help, then tags and closes the post.
+- **Keep-alive.** `/keepalive` keeps threads, or every thread in a channel, from being archived. Free servers can keep
+  25 threads open.
+- **Help.** `/help` shows how to set up the bot and what every command does.
+
+**New for premium servers**
+
+- **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
+- **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
+
+**Fixed**
+
+- Restoring archived posts no longer reopens posts that were closed on purpose.
+- The bot no longer keeps asking Discord for a log channel that was deleted.

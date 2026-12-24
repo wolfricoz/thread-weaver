@@ -11,7 +11,9 @@ from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from views.forum import PostCompanion
-from classes.kernel import Modules
+from classes.discordcontrollers.forum import TagRules, Templates
+from classes.discordcontrollers.forum import Similar  # noqa: F401  (adds its section to the companion message)
+from classes.kernel import Modules, Scheduler
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +22,8 @@ class ThreadAutoMod(Cog) :
 
   def __init__(self, bot: Bot) :
    self.bot = bot
+   Scheduler.register(TagRules.FIX_KIND, lambda action : TagRules.close_unfixed(bot, action))
+   Templates.register(bot)
 
   @Cog.listener('on_thread_create')
   async def on_thread_create(self, thread: discord.Thread) :
@@ -51,7 +55,7 @@ class ThreadAutoMod(Cog) :
 
    payload = f"`{thread.name}` created by {owner} in {parent}"
    if ping != 0 :
-    payload = f"<@{ping}>\n{payload}"
+    payload = f"<@&{ping}>\n{payload}"
 
    await send_message(channel, payload)
 
@@ -69,6 +73,8 @@ class ThreadAutoMod(Cog) :
     return
    if ConfigData().is_ignored(message.channel) :
     return
+   if self.bot and self.bot.user and message.author.id == self.bot.user.id :
+    return  # the bot's own messages, such as a promoted post, aren't a member's post
    is_thread_starter = (
     isinstance(message.channel, discord.Thread)
     and message.id == message.channel.id
@@ -86,7 +92,9 @@ class ThreadAutoMod(Cog) :
    # False: automod removed the post. None: the forum isn't set up, or a warning had no log channel to go to.
    if result is False or not AutoMod().is_enabled(thread) :
     return
+   Templates.begin(thread, message.author)  # before the companion message, which then carries the form's button
    Queue().add(PostCompanion.start(thread, message.author.id))
+   Queue().add(TagRules.on_new_post(thread, message))
    if result :
     Queue().add(self.send_reminder(thread.parent, thread))
 
@@ -98,7 +106,12 @@ class ThreadAutoMod(Cog) :
     return
    if ConfigData().is_ignored(after.channel) :
     return
-   await AutoMod().run(after)
+   result = await AutoMod().run(after)
+   thread = after.channel
+   if result is False or not isinstance(thread, discord.Thread) or after.id != thread.id :
+    return
+   if AutoMod().is_enabled(thread) :
+    Queue().add(TagRules.on_first_message_edit(thread, after))
 
 
   async def fetch_message(self, thread: discord.Thread) -> discord.Message | bool | None :

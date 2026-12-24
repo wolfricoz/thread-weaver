@@ -168,10 +168,11 @@ class TestListenersAndTasks(ModuleTestCase) :
 		from tasks import ForumTask as task_module
 		cog = task_module.ForumTask.__new__(task_module.ForumTask)
 		cog.bot = SimpleNamespace(guilds=[SimpleNamespace(id=OFF), SimpleNamespace(id=ON)])
-		with patch.object(task_module, "ForumTransactions") as forums :
+		with patch.object(task_module, "ForumTransactions") as forums, patch.object(task_module, "KeepAlive") as keep_alive :
 			forums.return_value.get_all.return_value = []
 			run(cog.check_forums_task.coro(cog))
 		self.assertEqual([c.args for c in forums.return_value.get_all.call_args_list], [(ON,)])
+		self.assertEqual([c.args[1].id for c in keep_alive.queue_sweep.call_args_list], [ON])
 
 
 class TestModulesCommand(ModuleTestCase) :

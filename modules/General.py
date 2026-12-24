@@ -8,6 +8,7 @@ from discord.ext.commands import Cog, Bot
 from classes.support.Transformers import TextChannelOption
 from database.transactions.ServerTransactions import ServerTransactions
 from project.data import BOT_NAME
+from views.v2.HelpLayout import HelpLayout
 
 # Published in docs/privacypolicy.md; keep the two in step.
 PRIVACY_EMAIL = "rico@strykerdevelopment.com"
@@ -51,6 +52,11 @@ class General(Cog) :
 		if support_server is None or not support_server.invite :
 			return None
 		return support_server.invite
+
+	@app_commands.command(name="help", description="Unsure of what a command does? Find it here!")
+	async def help(self, interaction: discord.Interaction) :
+		"""Shows how to set up the bot, and what each command does."""
+		await interaction.response.send_message(view=HelpLayout(), ephemeral=True)
 
 	@app_commands.command(name="privacy",
 	                      description=f"What data {BOT_NAME} holds, and how to request its deletion")
