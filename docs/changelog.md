@@ -49,10 +49,22 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   applies templates: *read-only*, *staff-only*, *hidden* or your own. You see what would change before it happens, and
   `/permissions undo` puts the last change back for up to 7 days. For Administrators, and staff groups the server owner
   allows. This is part of the new **Safety** module; switch it on with `/modules switch`.
+- **Anti-nuke.** `/antinuke` stops a staff account or bot that takes the server apart: deleting channels or roles, kicking,
+  banning or pruning members, making webhooks, handing out staff permissions or adding bots. Past a limit the bot takes
+  their roles and alerts you, with a button to give them back. The server owner switches it on, sets the limits and picks
+  who is trusted. Part of the Safety module.
+- **Raid detection.** `/raid` notices when many members join, or many messages are posted, within seconds. It locks the
+  channels you picked, pauses invites and times out new members who write something, until it's quiet again. Off until you
+  switch it on. Part of the Safety module.
+- **Panic mode.** `/panic on` makes every channel read-only and pauses invites at once; `/panic off` puts everything back
+  exactly as it was. `/safety status` shows what is on and which permissions the bot is missing.
 - **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
   log channel only; the bot doesn't store it.
 - **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
   bot **View Audit Log** to also see who did it.
+- **Moderation and server logs.** Kicks, bans, unbans and prunes, and changes to channels, permissions, roles, threads,
+  emoji, webhooks and the server's settings, with who made them. This needs **View Audit Log**. Channels that not everyone
+  who reads the log can see are only mentioned, without their name or what changed.
 - **Voice log.** Who joins, leaves and moves between voice channels.
 - **Your data.** `/gdpr data` sends you a copy of what the bot stores about you, and `/gdpr removal` has it deleted after
   30 days, unless you cancel.
@@ -77,6 +89,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   whole, and a copy goes when its message is deleted. Part of the Engagement module.
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
   part of the new **Utility** module; switch it on with `/modules switch`.
+- **Sticky messages.** `/sticky set` keeps a text or a saved embed at the bottom of a text channel. It moves at most once
+  every 15 seconds and pings nobody. Free servers can have 3; premium has no limit and can add link buttons. Part of the
+  Utility module.
+- **Locks.** `/lock` makes a channel, or every channel in a category, read-only until `/unlock` or for a time you pick.
+  Unlocking puts the permissions back exactly as they were. Part of the Utility module.
+- **Scheduled locks.** `/schedule lock add` locks a channel or category at set hours, on the days you pick, in the server's
+  time zone. Free servers can have 3; premium has no limit. Part of the Utility module.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
   The message has to follow the server's automod rules about words, invites and links.
   Staff can show `[AFK]` in nicknames with `/config toggles`. Also part of the Utility module.
@@ -90,6 +109,18 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Weekly digest.** `/digest channel` posts last week's numbers every Monday at 09:00, next to the week before: members,
   messages, forum posts, tickets, cases, automod and boosts. `/digest preview` shows this week so far. Totals only, never names.
   This is the new **Analytics** module; switch it on with `/modules switch`.
+- **Feeds.** `/feed add` posts what's new from a website's RSS or Atom feed, a Bluesky profile or a Twitch channel that
+  goes live, in a channel you pick. Add your own text and one role to ping; a feed can't ping anyone else. Free servers
+  can have 5 feeds, checked every 15 minutes. `/feed test` shows what it looks like, and a feed that stops working is
+  paused and reported to staff. YouTube and Twitch only work if whoever runs the bot has set them up. This is the new
+  **Feeds** module; switch it on with `/modules switch`.
+- **Tickets.** `/ticket panel create` and `/ticket type add` make a message with buttons where members open a ticket: a
+  private thread with your staff role, or a post in a forum. A type can ask up to five questions first. Staff can claim a
+  ticket; staff and the member can close and reopen it, and it closes by itself after 3 quiet days. The records of
+  tickets are deleted 90 days after they close. This is the new **Tickets** module; switch it on with `/modules switch`.
+- **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
+  and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
+  gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
@@ -100,9 +131,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   name.
 - **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
 - **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
+- **More feeds.** Up to 50 feeds, checked every 5 minutes. Without premium the 5 oldest go on, and the rest wait.
 
 **Fixed**
 
+- **`/cleanup regex` works now.** It never deleted anything before. **If you set it up earlier, it starts now:** messages that
+  match your regex and are older than your number of days are deleted, up to 100 per post every hour. Opening messages and
+  pinned messages stay. Check it with `/cleanup regex` and choose List, or Remove to stop it.
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
 - The forum automod log no longer pings the people and roles it mentions.

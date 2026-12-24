@@ -33,7 +33,8 @@ from resources.configs.ConfigMapping import ConfigMapping
 
 UTC = "UTC"
 EVERY_DAY = range(7)
-# Called with the server's ID after its zone was saved. If one fails, that is logged and the next one still runs.
+# Called with the server's ID after its zone was saved. Not awaited: a function that has more to do books it. If one
+# fails, that is logged and the next one still runs.
 ON_ZONE_CHANGE: list[Callable[[int], None]] = []
 
 
@@ -72,7 +73,7 @@ def set_zone(guild_id: int, text: str) -> str | None :
 			try :
 				handler(guild_id)
 			except Exception as e :
-				logging.error(f"{handler.__name__} failed after a new time zone in {guild_id}: {e}", exc_info=True)
+				logging.error(f"{getattr(handler, '__name__', handler)} failed after a new time zone in {guild_id}: {e}", exc_info=True)
 	return name
 
 

@@ -16,7 +16,7 @@ Forum Manager is designed to handle the operational overhead of running a commun
 The cleanup suite automates forum maintenance based on specific triggers:
 * **Inactive Threads:** Automatically remove or archive threads after a defined period of inactivity.
 * **Orphaned Content:** Clean up threads from users who have left the server or threads missing their original starter message.
-* **Pattern Matching:** Use Regex to target and remove threads containing specific pings or content patterns.
+* **Pattern Matching:** Use regex to delete old messages in forum posts that contain specific pings or content patterns.
 
 ### Proactive Automod
 Maintain high-quality discussions with automated filters that catch low-effort or repetitive posts:
@@ -40,6 +40,7 @@ Answers and announcements that staff set up once:
 * **Embeds:** Make embeds with a form and a live preview, save them by name and post or reuse them.
 * **Autoresponders:** Answer messages that match a text or regex, in the channels and for the roles you choose.
 * **Tags:** Saved answers that anyone can post with `/tag`.
+* **Feeds:** Post what's new on websites with an RSS or Atom feed, on Bluesky and on Twitch, with a role to ping.
 
 See [Placeholders](placeholders.md) for what you can fill in automatically.
 ### Role panels

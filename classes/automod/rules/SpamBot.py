@@ -8,7 +8,7 @@ messages of a member have the same text and images of the same size, and what is
 import asyncio
 import hashlib
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 
 import discord
@@ -16,6 +16,7 @@ import discord
 from classes.automod.rules import Hit, Number, Rule, rule_type
 from classes.automod.rules.counters import Counted, take_others, Window
 from classes.logging import entries
+from classes.tickets.common import is_private_ticket
 from data.enums.AutoMod import Action
 
 IMAGES = ("png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "heic", "jfif")
@@ -117,5 +118,8 @@ class SpamBot(Rule) :
 		if done.repeat :
 			return None
 		from views.moderation.SpamBotAlert import buttons  # it needs the cases, which need half the bot
-		return entries.spam_bot(seen.message.author.id, hit.data, seen.text, done,
+		evidence, text, guild = hit.data, seen.text, seen.message.guild
+		if any(is_private_ticket(guild, channel_id) for channel_id in evidence.channel_ids) :
+			evidence, text = replace(evidence, image=None), "(not shown, because it was also posted in a private ticket)"
+		return entries.spam_bot(seen.message.author.id, evidence, text, done,
 		                        buttons(seen.message.author.id, done.case.case if done.case else None))

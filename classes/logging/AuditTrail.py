@@ -3,13 +3,13 @@
 Discord tells a bot *that* a member changed in one event and *who* did it in another (the audit log entry), a moment
 earlier or later. The entries are kept here for a few seconds, in memory only:
 
-	AuditTrail.note(entry)                                          # from an on_audit_log_entry_create listener
+	AuditTrail.note(entry)                                          # from listeners/AuditLogListener.py
 	entry = await AuditTrail.find(guild, member.id, Change.ROLES)   # waits up to WAIT seconds, None if there is none
 
 No calls to Discord are made, so a server-wide role change can't run into rate limits. The bot needs View Audit Log;
 without it there is nothing to wait for. Each entry answers once per kind of change.
 
-Used by listeners/MemberLogs.py, which also feeds it. Anti-nuke's listener (03-8) hears the same event.
+Used by listeners/MemberLogs.py.
 """
 import asyncio
 import time

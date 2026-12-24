@@ -47,6 +47,8 @@ AUTOMOD = "AUTOMOD"
 ENGAGEMENT = "ENGAGEMENT"
 BOOSTS = "BOOSTS"
 ANALYTICS = "ANALYTICS"
+FEEDS = "FEEDS"
+TICKETS = "TICKETS"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
@@ -61,16 +63,22 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	               "TagCommands")),
 	Module(ROLES, "Roles", "Role panels: members pick their own roles with buttons or a dropdown.",
 	       covers=("RolePanelCommands",)),
-	Module(SAFETY, "Safety", "Channel permissions: copy them, set many at once, use templates, and undo.",
-	       covers=("PermissionCommands",)),
+	Module(SAFETY, "Safety",
+	       "Anti-nuke, raid detection, panic mode, and channel permissions: copy, set in bulk, templates, undo.",
+	       covers=("PermissionCommands",
+	               "SafetyCommands",
+	               "RaidMessages")),
 	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.",
 	       covers=("ServerLogs", "MessageLogs", "MemberLogs", "VoiceLogs")),
 	Module(MODERATION, "Moderation",
 	       "Staff groups, cases (warnings, timeouts, kicks and notes) and automatic escalation.",
 	       covers=("StaffCommands", "ModerationCommands",
 	               "PurgeCommands")),
-	Module(UTILITY, "Utility", "Details about members, roles and the server, and `/afk` for members who are away.",
-	       covers=("InfoCommands", "AfkCommands", "AfkListener")),
+	Module(UTILITY, "Utility",
+	       "Sticky messages, channel locks, details about members, roles and the server, and `/afk` for members who are away.",
+	       covers=("InfoCommands", "AfkCommands", "AfkListener",
+	               "StickyCommands", "StickyListener",
+	               "LockCommands", "ScheduleCommands")),
 	Module(AUTOMOD, "Automod", "Checks messages against your rules, and forum posts against the settings in `/forum`.",
 	       covers=("AutoModCommands", "AutoModListener", "PhishingFeedTask")),
 	Module(ENGAGEMENT, "Engagement", "Counting channels, voting on suggestions in a forum, and a starboard.",
@@ -83,6 +91,10 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	               "BoostRoleCommands")),
 	Module(ANALYTICS, "Analytics", "A weekly digest with the server's numbers, for staff.",
 	       covers=("DigestCommands",)),
+	Module(FEEDS, "Feeds", "Posts new videos, streams, posts and articles from elsewhere in your channels.",
+	       covers=("FeedCommands", "FeedTask")),
+	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",
+	       covers=("TicketCommands", "TicketListener", "TicketTask", "ModmailCommands", "ModmailDMs")),
 )}
 
 

@@ -26,6 +26,7 @@ from resources.configs.ConfigMapping import (  # noqa: E402
 	automod_settings,
 	analytics_settings,
 	boost_settings,
+	ticket_settings,
 	case_settings,
 	channel_lists,
 	channels,
@@ -34,6 +35,7 @@ from resources.configs.ConfigMapping import (  # noqa: E402
 	log_channels,
 	log_ignore_lists,
 	roles,
+	safety_settings,
 	server_settings,
 	toggles,
 )
@@ -91,6 +93,8 @@ class TestDocs(unittest.TestCase) :
 	def test_every_setting_is_documented(self) :
 		page = read("docs", "config.md")
 		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists + server_settings + case_settings \
+				+ boost_settings + ticket_settings \
+				+ safety_settings \
 				+ automod_settings \
 				+ engagement_settings \
 				+ boost_settings \

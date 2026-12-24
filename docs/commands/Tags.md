@@ -2,7 +2,7 @@
 layout: default
 title: Tags
 parent: Commands
-nav_order: 30
+nav_order: 35
 ---
 
 <h1>Tags</h1>

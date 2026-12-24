@@ -1,7 +1,7 @@
 """Runs the task queue: AgeVerifier's modules/queuetask.py, kept the same so fixes move between the bots.
 
 Differences: imports, and /restart_queue uses this bot's developer check (AccessControl) instead of AgeVerifier's
-DEVELOPER id and developer-server registration.
+DEVELOPER id and developer-server registration, and tells the permission writer when it emptied the queue.
 """
 import logging
 import time
@@ -13,6 +13,7 @@ from discord_py_utilities.messages import send_response
 
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.Queue import Queue
+from classes.permissions import Writer
 
 STUCK_AFTER = 300
 
@@ -31,6 +32,7 @@ class QueueTask(commands.Cog):
     async def restart_queue(self, interaction: discord.Interaction, empty: bool = False) :
         if empty :
             Queue().clear()
+            Writer.queue_emptied()
         Queue().task_finished = True
         Queue().task_started_at = None
         # restart() only works while the loop is still alive; once its task has finished it

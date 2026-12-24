@@ -13,6 +13,7 @@ from resources.configs.ConfigMapping import (
     automod_settings,
     analytics_settings,
     boost_settings,
+    ticket_settings,
     case_settings,
     channel_lists,
     channels,
@@ -21,6 +22,7 @@ from resources.configs.ConfigMapping import (
     log_channels,
     log_ignore_lists,
     roles,
+    safety_settings,
     server_settings,
     toggles,
 )
@@ -218,6 +220,14 @@ nav_order: {nav}
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Analytics</h2>")
             for c in analytics_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Tickets</h2>")
+            for c in ticket_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Safety</h2>")
+            for c in safety_settings:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
 

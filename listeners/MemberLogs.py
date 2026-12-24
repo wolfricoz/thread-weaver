@@ -1,7 +1,8 @@
 """Logs changes to members: leaving, nickname, roles and timeouts, with who did it where Discord's audit log says so
 (overhaul item 04-3). Joins are in listeners/MemberJoins.py.
 
-A kick or ban is logged here as how the member left. The moderation log's own entry for it is 04-4's.
+A kick or ban is logged here as how the member left. The moderation log has its own entry for it (AuditLogs.py), and
+this bot's timeouts and kicks are there as cases: if both logs are in one channel, nothing is posted here.
 """
 from copy import copy
 
@@ -9,7 +10,7 @@ import discord
 from discord.ext.commands import Bot, Cog
 
 from classes.kernel import Modules
-from classes.logging import AuditTrail, entries
+from classes.logging import AuditLogs, AuditTrail, entries
 from classes.logging.AuditTrail import Change
 from classes.logging.LogRouter import LogCategory, LogRouter
 
@@ -26,21 +27,20 @@ class MemberLogs(Cog) :
 	def __init__(self, bot: Bot) :
 		self.bot = bot
 
-	@Cog.listener("on_audit_log_entry_create")
-	async def on_audit_log_entry_create(self, entry: discord.AuditLogEntry) :
-		if Modules.is_enabled(entry.guild.id, Modules.LOGGING) :
-			AuditTrail.note(entry)
-
 	@Cog.listener("on_raw_member_remove")
 	async def on_raw_member_remove(self, payload: discord.RawMemberRemoveEvent) :
 		"""The raw event: the other one isn't sent for a member the bot didn't have in memory."""
 		if not Modules.is_enabled(payload.guild_id, Modules.LOGGING) :
 			return
 		guild = self.bot.get_guild(payload.guild_id)
+		if guild is not None :
+			AuditLogs.left(guild, payload.user)
 		if not LogRouter.wants(guild, LogCategory.MEMBERS, member=payload.user) :
 			return
 		found = await AuditTrail.find(guild, payload.user.id, Change.KICK, Change.BAN)
 		how = LEFT_HOW[found[0]] if found else "left"
+		if found and AuditLogs.shown_here(found[1]) :
+			return
 		self._post(guild, found, lambda by, reason : entries.member_left(payload.user, how, by, reason))
 
 	@Cog.listener("on_member_update")
@@ -69,6 +69,8 @@ class MemberLogs(Cog) :
 			self._post(guild, found, lambda by, reason : entries.roles_changed(after, added, removed, by, reason))
 		if timeout :
 			found = await AuditTrail.find(guild, after.id, Change.TIMEOUT)
+			if found and after.is_timed_out() and AuditLogs.shown_here(found[1]) :
+				return
 			self._post(guild, found, lambda by, reason : entries.timeout_changed(after, by, reason))
 
 	@staticmethod

@@ -30,7 +30,8 @@ from tests.test_modules import test_gdpr_export as base
 from tests.test_modules.test_gdpr_export import HERE, LEFT, ME, NOW, OTHER
 from views.buttons.GdprRemoval import CancelRemoval, RequestRemoval
 
-DAY_30 = NOW + timedelta(days=30, minutes=5)
+# With room for a slow run: NOW is the moment this file was loaded.
+DAY_30 = NOW + timedelta(days=30, hours=12)
 
 
 def rows(query) -> list :
@@ -187,7 +188,7 @@ class TestAskingAndCancelling(RemovalCase) :
 		when = Removal.pending(ME)
 		self.assertIn(when, press.edit_original_response.call_args.kwargs["content"])
 		planned = GdprTransactions().pending(ME).purge_at
-		self.assertAlmostEqual((planned - NOW).total_seconds(), 30 * 86400, delta=600)
+		self.assertAlmostEqual((planned - datetime.now(timezone.utc)).total_seconds(), 30 * 86400, delta=600)
 
 		text, view = await self.command()
 		self.assertIsInstance(view, CancelRemoval)

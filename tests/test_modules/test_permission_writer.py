@@ -7,6 +7,7 @@ is faked. Runs against the test database, and the queue is drained by hand.
 """
 import asyncio
 import unittest
+import warnings
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -124,6 +125,9 @@ class WriterTestCase(unittest.IsolatedAsyncioTestCase) :
 		self.server = Server()
 		self.guild = self.server.guild
 		Queue().clear()
+		# Changes that earlier tests left unfinished: the new database gives out the same ids again.
+		Writer._jobs.clear()
+		Writer._running.clear()
 		log = patch.object(Writer.LogRouter, "post")
 		self.log = log.start()
 		self.addCleanup(log.stop)
@@ -517,6 +521,35 @@ class TestLanes(WriterTestCase) :
 		self.server.set(VOICE, {EVERYONE : Override(deny=bits("connect"))})
 		with self.assertRaises(ChangeRefused) :
 			self.writer(VOICE).start(urgent=True, skip_blocked=True)
+
+
+class TestQueueEmptied(WriterTestCase) :
+
+	async def restart_queue(self) :
+		from tasks.QueueTask import QueueTask
+		cog = QueueTask.__new__(QueueTask)
+		cog.queue = MagicMock()
+		with patch("tasks.QueueTask.send_response", AsyncMock()) :
+			await QueueTask.restart_queue.callback(cog, MagicMock(), empty=True)
+
+	async def test_a_change_ends_when_the_queue_is_emptied(self) :
+		"""/restart_queue empty:True threw its turn away, and it stayed "still being made" until a restart."""
+		job = self.writer(GENERAL, VOICE, CATEGORY).start()
+		await Queue().start()
+		with warnings.catch_warnings() :
+			warnings.simplefilter("ignore", RuntimeWarning)  # the turn that never ran
+			await self.restart_queue()
+		outcome = await asyncio.wait_for(job.wait(), 1)
+		self.assertEqual((outcome.changed, [channel.id for channel, _ in outcome.failed]), ([GENERAL], [VOICE, CATEGORY]))
+		self.assertFalse(Writer.is_running(outcome.change_id))
+		self.assertIn("1 of 3 channels changed", self.row(job).summary)
+		self.assertIn("the queue was emptied", self.row(job).summary)
+		self.assertEqual(Writer.queue_emptied(), 0)
+
+	async def test_an_urgent_change_goes_on(self) :
+		job = self.writer(GENERAL, VOICE).start(urgent=True)
+		await self.restart_queue()
+		self.assertEqual(len((await self.finish(job)).changed), 2)
 
 
 class TestSnapshots(WriterTestCase) :

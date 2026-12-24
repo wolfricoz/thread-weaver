@@ -49,6 +49,8 @@ class ConfigMapping(StrEnum) :
 	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
 	MODULE_BOOSTS = "MODULE_BOOSTS"
 	MODULE_ANALYTICS = "MODULE_ANALYTICS"
+	MODULE_FEEDS = "MODULE_FEEDS"
+	MODULE_TICKETS = "MODULE_TICKETS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -83,6 +85,34 @@ class ConfigMapping(StrEnum) :
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
 
+	# === Safety (section 03; written by /safety, /antinuke, /panic and /raid) ===
+	SAFETY_ALERT_CHANNEL = "SAFETY_ALERT_CHANNEL"
+	PANIC_MAX_HOURS = "PANIC_MAX_HOURS"
+	ANTINUKE_ENABLED = "ANTINUKE_ENABLED"
+	ANTINUKE_LIMIT_CHANNEL_DELETE = "ANTINUKE_LIMIT_CHANNEL_DELETE"
+	ANTINUKE_LIMIT_ROLE_DELETE = "ANTINUKE_LIMIT_ROLE_DELETE"
+	ANTINUKE_LIMIT_KICK = "ANTINUKE_LIMIT_KICK"
+	ANTINUKE_LIMIT_BAN = "ANTINUKE_LIMIT_BAN"
+	ANTINUKE_LIMIT_WEBHOOK = "ANTINUKE_LIMIT_WEBHOOK"
+	ANTINUKE_LIMIT_PRUNE = "ANTINUKE_LIMIT_PRUNE"
+	ANTINUKE_LIMIT_GRANT = "ANTINUKE_LIMIT_GRANT"
+	ANTINUKE_LIMIT_BOT_ADD = "ANTINUKE_LIMIT_BOT_ADD"
+	ANTINUKE_RESPONSE_CHANNEL_DELETE = "ANTINUKE_RESPONSE_CHANNEL_DELETE"
+	ANTINUKE_RESPONSE_ROLE_DELETE = "ANTINUKE_RESPONSE_ROLE_DELETE"
+	ANTINUKE_RESPONSE_KICK = "ANTINUKE_RESPONSE_KICK"
+	ANTINUKE_RESPONSE_BAN = "ANTINUKE_RESPONSE_BAN"
+	ANTINUKE_RESPONSE_WEBHOOK = "ANTINUKE_RESPONSE_WEBHOOK"
+	ANTINUKE_RESPONSE_PRUNE = "ANTINUKE_RESPONSE_PRUNE"
+	ANTINUKE_RESPONSE_GRANT = "ANTINUKE_RESPONSE_GRANT"
+	ANTINUKE_RESPONSE_BOT_ADD = "ANTINUKE_RESPONSE_BOT_ADD"
+	RAID_ENABLED = "RAID_ENABLED"
+	RAID_JOINS = "RAID_JOINS"
+	RAID_JOIN_SECONDS = "RAID_JOIN_SECONDS"
+	RAID_MESSAGES = "RAID_MESSAGES"
+	RAID_TIMEOUT_MINUTES = "RAID_TIMEOUT_MINUTES"
+	RAID_QUIET_MINUTES = "RAID_QUIET_MINUTES"
+	RAID_PANIC = "RAID_PANIC"
+	RAID_CHANNELS = "RAID_CHANNELS"
 	# === Automod rules (section 03; written by /automod) ===
 	AUTOMOD_RETENTION_DAYS = "AUTOMOD_RETENTION_DAYS"
 	# === Engagement (section 08) ===
@@ -90,6 +120,8 @@ class ConfigMapping(StrEnum) :
 	STARBOARD_CHANNEL = "STARBOARD_CHANNEL"
 	STARBOARD_THRESHOLD = "STARBOARD_THRESHOLD"
 	STARBOARD_EMOJI = "STARBOARD_EMOJI"
+	# === Tickets (section 07; written by /modmail setup) ===
+	MODMAIL_ANONYMOUS = "MODMAIL_ANONYMOUS"
 	# === Boosts (section 16; written by /boost setup) ===
 	# Comma-separated role IDs.
 	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
@@ -169,6 +201,37 @@ server_settings = [
 	ConfigMapping.TIMEZONE,
 ]
 
+# Set with /safety, /antinuke, /panic and /raid, not /config: some of them are for the server owner only.
+safety_settings = [
+	ConfigMapping.SAFETY_ALERT_CHANNEL,
+	ConfigMapping.PANIC_MAX_HOURS,
+	ConfigMapping.ANTINUKE_ENABLED,
+	ConfigMapping.ANTINUKE_LIMIT_CHANNEL_DELETE,
+	ConfigMapping.ANTINUKE_LIMIT_ROLE_DELETE,
+	ConfigMapping.ANTINUKE_LIMIT_KICK,
+	ConfigMapping.ANTINUKE_LIMIT_BAN,
+	ConfigMapping.ANTINUKE_LIMIT_WEBHOOK,
+	ConfigMapping.ANTINUKE_LIMIT_PRUNE,
+	ConfigMapping.ANTINUKE_LIMIT_GRANT,
+	ConfigMapping.ANTINUKE_LIMIT_BOT_ADD,
+	ConfigMapping.ANTINUKE_RESPONSE_CHANNEL_DELETE,
+	ConfigMapping.ANTINUKE_RESPONSE_ROLE_DELETE,
+	ConfigMapping.ANTINUKE_RESPONSE_KICK,
+	ConfigMapping.ANTINUKE_RESPONSE_BAN,
+	ConfigMapping.ANTINUKE_RESPONSE_WEBHOOK,
+	ConfigMapping.ANTINUKE_RESPONSE_PRUNE,
+	ConfigMapping.ANTINUKE_RESPONSE_GRANT,
+	ConfigMapping.ANTINUKE_RESPONSE_BOT_ADD,
+	ConfigMapping.RAID_ENABLED,
+	ConfigMapping.RAID_JOINS,
+	ConfigMapping.RAID_JOIN_SECONDS,
+	ConfigMapping.RAID_MESSAGES,
+	ConfigMapping.RAID_TIMEOUT_MINUTES,
+	ConfigMapping.RAID_QUIET_MINUTES,
+	ConfigMapping.RAID_PANIC,
+	ConfigMapping.RAID_CHANNELS,
+]
+
 # Set with /suggestion and /starboard, not /config.
 engagement_settings = [
 	ConfigMapping.SUGGESTION_FORUM,
@@ -191,7 +254,15 @@ analytics_settings = [
 	ConfigMapping.DIGEST_CHANNEL,
 ]
 
+# Set with /modmail setup, not /config.
+ticket_settings = [
+	ConfigMapping.MODMAIL_ANONYMOUS,
+]
+
 docs = {
+	# == tickets ==
+	ConfigMapping.MODMAIL_ANONYMOUS  : "Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.",
+
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
 	ConfigMapping.AUTOMOD_WARN_LOG   : "The channel ID specifically for logging user warnings and infraction thresholds.",
@@ -223,7 +294,7 @@ docs = {
 	ConfigMapping.LOG_CHANNEL: "The default log channel: every kind of log without a channel of its own goes here. Set it with `/logging channel`.",
 	ConfigMapping.LOG_MESSAGES_CHANNEL: "Where message logs go instead of the default log channel.",
 	ConfigMapping.LOG_MEMBERS_CHANNEL: "Where member logs go instead of the default log channel.",
-	ConfigMapping.LOG_SERVER_CHANNEL: "Where logs about the server itself (channels, roles, settings) go instead of the default log channel.",
+	ConfigMapping.LOG_SERVER_CHANNEL: "Where logs about the server itself (channels, permissions, roles, threads, emoji, webhooks, settings) go instead of the default log channel.",
 	ConfigMapping.LOG_VOICE_CHANNEL: "Where voice logs go instead of the default log channel.",
 	ConfigMapping.LOG_IGNORED_CHANNELS: "Channels, forums and categories that are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_ROLES: "Members with one of these roles are left out of the logs. Manage it with `/logging ignore`.",
@@ -245,11 +316,39 @@ docs = {
 	ConfigMapping.POINTS_KICK: "How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.",
 
 	# === Server time zone ===
-	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
+	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time, such as `/schedule lock`. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
 
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
 
+	# === Safety ===
+	ConfigMapping.SAFETY_ALERT_CHANNEL: "Where staff get alerts from anti-nuke, raid detection and panic mode. The server owner also gets them by DM. Set it with `/safety alerts`.",
+	ConfigMapping.PANIC_MAX_HOURS: "The most hours panic mode can last: 1 to 168. It then ends by itself. If you never set it, panic mode lasts until someone ends it. Set it with `/panic maximum`; only the server owner can.",
+	ConfigMapping.ANTINUKE_ENABLED: "Whether anti-nuke steps in when a staff account or bot takes the server apart: `ENABLED` or `DISABLED` (default). Set it with `/antinuke switch`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_CHANNEL_DELETE: "How many deleted channels by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_ROLE_DELETE: "How many deleted roles by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_KICK: "How many kicked members by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 5. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_BAN: "How many banned members by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 5. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_WEBHOOK: "How many new webhooks by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 5. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_PRUNE: "How many prunes of inactive members by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 1. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_GRANT: "How many times that staff permissions are given to a role or member by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 1. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_LIMIT_BOT_ADD: "How many added bots by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 1. Set it with `/antinuke limit`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_CHANNEL_DELETE: "What anti-nuke does at the limit for deleted channels: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_ROLE_DELETE: "What anti-nuke does at the limit for deleted roles: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_KICK: "What anti-nuke does at the limit for kicked members: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_BAN: "What anti-nuke does at the limit for banned members: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_WEBHOOK: "What anti-nuke does at the limit for new webhooks: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_PRUNE: "What anti-nuke does at the limit for prunes of inactive members: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_GRANT: "What anti-nuke does at the limit for times that staff permissions are given to a role or member: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.ANTINUKE_RESPONSE_BOT_ADD: "What anti-nuke does at the limit for added bots: `ALERT` (only tell), `STRIP` (take their roles, the default), `KICK` (take their roles and kick them) or `PANIC` (take their roles and switch panic mode on). Set it with `/antinuke response`; only the server owner can.",
+	ConfigMapping.RAID_ENABLED: "Whether raid detection steps in: `ENABLED` or `DISABLED` (default). Set it with `/raid switch`.",
+	ConfigMapping.RAID_JOINS: "How many joins within the seconds below count as a raid: 1 to 500, or 0 to not watch joins. If you never set it, 10. Set it with `/raid settings`.",
+	ConfigMapping.RAID_JOIN_SECONDS: "The seconds for the joins above: 5 to 600. If you never set it, 30. Set it with `/raid settings`.",
+	ConfigMapping.RAID_MESSAGES: "How many messages in the whole server within 10 seconds count as a raid: 1 to 1000, or 0 to not watch them. If you never set it, 100. Set it with `/raid settings`.",
+	ConfigMapping.RAID_TIMEOUT_MINUTES: "How many minutes a new member who writes something during a raid is timed out: 1 to 1440, or 0 for no timeout. If you never set it, 60. Set it with `/raid settings`.",
+	ConfigMapping.RAID_QUIET_MINUTES: "After how many quiet minutes raid protection ends by itself: 1 to 1440. If you never set it, 10. Set it with `/raid settings`.",
+	ConfigMapping.RAID_PANIC: "Whether a raid also switches panic mode on: `ENABLED` or `DISABLED` (default). Set it with `/raid settings`.",
+	ConfigMapping.RAID_CHANNELS: "The channels that are locked during a raid. Set them with `/raid channel`.",
 	# === Automod rules ===
 	ConfigMapping.AUTOMOD_RETENTION_DAYS: "How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.",
 	# === Engagement ===

@@ -12,8 +12,14 @@ post's own history is checked, so a reply that came in while the bot was down co
 
 Left alone: solved and kept-alive posts, pinned posts, locked posts (nobody could reply) and posts that are already archived.
 Runs beside the clean-up types, which delete.
+
+Tickets (section 07) have a shorter ladder of their own, on in every server with the Tickets module, in forums and in
+private threads: asked after 2 quiet days, closed a day later. classes/tickets/Tickets.py says how to ask and close.
+Their posts are left alone by the forum's ladder.
 """
 import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import discord
@@ -23,15 +29,19 @@ from classes.discordcontrollers.forum import Solved
 from classes.discordcontrollers.forum.KeepAlive import Kept
 from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread, track_existing
 from classes.kernel.Queue import Queue
-from database.database import Forums, ForumThreads
+from classes.tickets.common import ThreadGone, find_thread
+from database.database import Forums, ForumThreads, Tickets
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from database.transactions.ForumTransactions import ForumTransactions
+from database.transactions.TicketTransactions import TicketTransactions
 from views.forum import PostCompanion
 
 STALE_TAG_NAME = "Stale"
 ASKED, STALE = 1, 2  # forum_threads.nudge_stage; 0 is a post the ladder hasn't reached
 MAX_PER_RUN = 20  # steps per forum per hour, so turning it on in an old forum doesn't ping hundreds at once
 HISTORY = 25
+# A quiet ticket closes after 3 days in all.
+TICKET_ASK_DAYS, TICKET_CLOSE_DAYS = 2, 1
 
 
 def stale_tag(forum: discord.ForumChannel) -> discord.ForumTag | None :
@@ -68,11 +78,12 @@ def check_forum(forum: discord.ForumChannel, settings: Forums) -> int :
 	if forum.id in kept.channels :
 		return 0
 	posts = ForumThreadTransactions().for_forum(forum.id)
+	tickets = {ticket.thread_id for ticket in TicketTransactions().open_for(forum.guild.id)}
 	queued = 0
 	for thread in forum.threads :
 		if queued >= MAX_PER_RUN :
 			break
-		if _skipped(thread) or thread.id in kept.threads :
+		if _skipped(thread) or thread.id in kept.threads or thread.id in tickets :
 			continue
 		post = posts.get(thread.id) or track_existing(thread)
 		if post is not None and is_due(post, settings, now) :
@@ -177,6 +188,60 @@ async def keep_open(interaction: discord.Interaction, post: ForumThreads) -> Non
 	await interaction.response.edit_message(content=f"💬 {interaction.user.mention} is keeping this post open.",
 	                                        view=None)
 	await reset(interaction.channel, post)
+
+
+# == Tickets ==
+
+@dataclass(frozen=True)
+class TicketLadder :
+	"""What the steps do for a ticket. Each gets the ticket and its thread; gone() is for a deleted thread."""
+	ask: Callable[[Tickets, discord.Thread], Awaitable[None]]
+	close: Callable[[Tickets, discord.Thread], Awaitable[None]]
+	gone: Callable[[Tickets], Awaitable[None]]
+
+
+def ticket_due(ticket: Tickets, now: datetime) -> bool :
+	if ticket.nudge_stage == ASKED :
+		return (ticket.nudged_at or ticket.last_activity_at) <= now - timedelta(days=TICKET_CLOSE_DAYS)
+	return ticket.last_activity_at <= now - timedelta(days=TICKET_ASK_DAYS)
+
+
+def check_tickets(guild: discord.Guild, ladder: TicketLadder) -> int :
+	"""Queues the steps that are due for the server's open tickets; called hourly. Returns how many."""
+	now = datetime.now(timezone.utc)
+	due = [ticket for ticket in TicketTransactions().open_for(guild.id) if ticket_due(ticket, now)][:MAX_PER_RUN]
+	# Only a ticket that staff keep alive itself: in a kept channel, tickets still close.
+	kept = Kept(guild.id).threads if due else set()
+	due = [ticket for ticket in due if ticket.thread_id not in kept]
+	for ticket in due :
+		Queue().add(ticket_step(guild, ticket.id, ladder), priority=0)
+	return len(due)
+
+
+async def ticket_step(guild: discord.Guild, ticket_id: int, ladder: TicketLadder) -> None :
+	"""Takes the ticket's next step, if it's still due by the time the queue gets here."""
+	tickets = TicketTransactions()
+	ticket, now = tickets.get(ticket_id), datetime.now(timezone.utc)
+	if ticket is None or ticket.closed_at is not None or not ticket_due(ticket, now) :
+		return
+	try :
+		thread = await find_thread(guild, ticket.thread_id)
+	except ThreadGone :
+		await ladder.gone(ticket)
+		return
+	if thread is None :
+		return
+	last = await _last_reply(thread)
+	if last and last > ticket.last_activity_at :
+		tickets.touch(thread.id, last)
+		ticket = tickets.get(ticket_id)
+		if not ticket_due(ticket, now) :
+			return
+	if ticket.nudge_stage == ASKED :
+		await ladder.close(ticket, thread)
+	else :
+		await ladder.ask(ticket, thread)
+		tickets.update(ticket_id, nudge_stage=ASKED, nudged_at=now)
 
 
 async def _missing_permission(thread: discord.Thread) -> None :

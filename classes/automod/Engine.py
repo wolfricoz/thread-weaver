@@ -37,7 +37,7 @@ from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import AUTOMOD_EXEMPT, has_scope
-from classes.logging import entries
+from classes.logging import AuditLogs, entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.moderation import Cases
 from classes.moderation.Cases import CaseError
@@ -306,6 +306,8 @@ async def _delete(message: discord.Message) -> bool :
 	"""Deletes the message, or the whole post if it just started one. True if it's gone."""
 	channel = message.channel
 	starts_post = message.id == channel.id and message.edited_at is None
+	if starts_post :
+		AuditLogs.logged_already(message.guild, channel.id)
 	try :
 		await (channel if starts_post else message).delete()
 		return True

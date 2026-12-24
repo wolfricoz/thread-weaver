@@ -10,7 +10,9 @@ from dataclasses import dataclass
 
 import discord
 
+from classes.permissions.Overrides import names_of
 from classes.support import Durations
+from classes.support.PermissionNotice import humanize_permission
 from data.enums.AutoMod import Action, DONE_LABELS
 from data.enums.Cases import CASE_LABELS, SOURCE_LABELS
 from resources.configs.ConfigMapping import channels, log_channels, roles
@@ -89,11 +91,38 @@ def digest_channel_gone(server: str) -> LogEntry :
 	"""The weekly digest stopped (classes/analytics/Digest.py). Names the server, because the owner can get it by DM."""
 	return LogEntry(f"⚠️ The weekly digest of **{plain(server)}** has stopped: its channel was deleted. Pick another one "
 	                f"with `/digest channel`.")
+def feeds_paused(text: str) -> LogEntry :
+	"""Feeds the bot stopped checking, and why (classes/feeds/Posting.py)."""
+	return LogEntry(text)
 
 
 def role_panel(text: str) -> LogEntry :
 	"""A change to a role panel, or a problem with one. No member, so the ignore lists never hide it."""
 	return LogEntry(text)
+
+
+def ticket_setting(text: str) -> LogEntry :
+	"""A change to a ticket panel or type (classes/tickets/Panels.py). No member, so the ignore lists never hide it."""
+	return LogEntry(text)
+
+
+def ticket(thread_id: int | None, number: int, kind: str, what: str, by: str | None = None, channel=None) -> LogEntry :
+	"""Something happened to a ticket: "opened", "closed". Never who opened it or what was said: more staff can read the
+	log than the ticket, and the ticket can be about one of them."""
+	where = f" (<#{thread_id}>)" if thread_id else ""
+	return LogEntry(f"🎫 Ticket #{number}{where}, {discord.utils.escape_markdown(one_line(kind))}: **{what}**"
+	                f"{f' {by}' if by else ''}.", channel=channel)
+
+
+def ticket_problem(kind: str, why: str) -> LogEntry :
+	"""A member couldn't open this kind of ticket, and staff can fix it."""
+	return LogEntry(f"⚠️ Members can't open the ticket **{discord.utils.escape_markdown(one_line(kind))}**. {why}")
+
+
+def modmail_block(user, by, blocked: bool) -> LogEntry :
+	"""The reason is in /modmail blocks."""
+	return LogEntry(f"📨 {by.mention} {'blocked' if blocked else 'unblocked'} {who(user)} "
+	                f"{'from' if blocked else 'for'} modmail.")
 
 
 def permission_template(user_id: int, action: str, name: str) -> LogEntry :
@@ -176,6 +205,12 @@ def purged(by, channel, total: int, filters: str) -> LogEntry :
 	return LogEntry(f"🧹 {who(by)} deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> with `/purge`.{only}")
 
 
+def regex_cleanup(channel, total: int) -> LogEntry :
+	"""What the forum clean-up deleted in one post."""
+	return LogEntry(f"🧹 Automated clean-up deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> that matched "
+	                f"the forum's regex.")
+
+
 def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :
 	"""An edited message; `before` is None when the bot no longer had it in memory."""
 	lines = [f"✏️ **Message edited** in <#{channel.id}> by {who(after.author)}: {after.jump_url}", "**Before**",
@@ -222,6 +257,130 @@ def timeout_changed(member: discord.Member, by=None, reason: str | None = None) 
 	else :
 		text = f"⌛ {who(member)}: **timeout** removed"
 	return LogEntry(f"{text}{_by(by, reason)}", member=member)
+
+
+# == Moderation and the server, from the audit log (classes/logging/AuditLogs.py) ==
+
+def member_unbanned(user, by=None, reason: str | None = None) -> LogEntry :
+	return LogEntry(f"↩️ {who(user)} **was unbanned**{_by(by, reason)}", member=user)
+
+
+def members_pruned(extra, by=None, reason: str | None = None) -> LogEntry :
+	"""`extra` has how many members went, and after how many days without activity."""
+	count, days = getattr(extra, "members_removed", "?"), getattr(extra, "delete_member_days", "?")
+	return LogEntry(f"🧹 **{count} inactive member(s) removed** (not seen for {days} days){_by(by, reason)}", member=by)
+
+
+# What each kind of thing in the audit log is called, and what happened to it.
+SERVER_THINGS = {"channel" : ("📁", "Channel"), "overwrite" : ("🔐", "Channel permissions"), "thread" : ("🧵", "Thread"),
+                 "role"    : ("🎭", "Role"), "guild" : ("🏠", "Server settings"), "emoji" : ("😀", "Emoji"),
+                 "sticker" : ("🏷️", "Sticker"), "webhook" : ("🪝", "Webhook")}
+SERVER_VERBS = {"create" : "made", "update" : "changed", "delete" : "deleted"}
+# Settings Discord's names don't explain. Any other is shown by its own name.
+SETTING_NAMES = {"nsfw"        : "age-restricted", "slowmode_delay" : "slowmode (seconds)", "hoist" : "shown separately",
+                 "user_limit"  : "member limit", "colour" : "color", "afk_timeout" : "AFK timeout (seconds)",
+                 "afk_channel" : "AFK channel", "mfa_level" : "2FA for moderators", "emoji" : "related emoji",
+                 "unicode_emoji" : "icon emoji", "auto_archive_duration" : "hides after (minutes)"}
+# These say nothing to people, or are in the entry already.
+SETTINGS_LEFT_OUT = {"id", "type", "guild", "position", "flags", "application_id", "asset", "format_type", "available",
+                     "permissions_new", "allow_new", "deny_new"}
+MAX_SETTINGS = 15
+
+
+def _named(text) -> str :
+	return f"**{discord.utils.escape_markdown(one_line(text))}**"
+
+
+def _setting(value) -> str | None :
+	"""A setting's value in words; None for what can't be shown, such as a picture."""
+	if value is None or value == "" :
+		return "none"
+	if isinstance(value, bool) :
+		return "on" if value else "off"
+	if isinstance(value, discord.Role) or getattr(value, "type", None) is discord.Role :
+		return f"<@&{value.id}>"
+	if isinstance(value, (discord.Member, discord.User)) :
+		return who(value)
+	if isinstance(value, (discord.abc.GuildChannel, discord.Object)) :
+		return f"<#{value.id}>"
+	if isinstance(value, str) :
+		return f"“{plain(value, 150)}”"
+	if isinstance(value, (int, float, discord.Colour)) :
+		return str(value)
+	if isinstance(value, discord.enums.Enum) :
+		return str(value.name).replace("_", " ")
+	return None
+
+
+def _permission_lines(before, after) -> list[str] :
+	"""What changed in the permissions of a role (permissions), or of someone in a channel (allow, deny)."""
+	def value(diff, name) -> int :
+		return getattr(getattr(diff, name, None), "value", 0)
+
+	def line(label, bits) -> list[str] :
+		return [f"-# {label}: {', '.join(humanize_permission(name) for name in names_of(bits))}"] if bits else []
+
+	held, given = value(before, "permissions"), value(after, "permissions")
+	# An override's number is only there when it changed; what isn't denied or allowed anymore is back to the role's own.
+	allowed, denied = (value(after, name) & ~value(before, name) for name in ("allow", "deny"))
+	reset_ = (value(before, "allow") & ~value(after, "allow") | value(before, "deny") & ~value(after, "deny")) \
+	         & ~allowed & ~denied
+	return [*line("Got", given & ~held), *line("Lost", held & ~given),
+	        *line("Allowed", allowed), *line("Denied", denied), *line("Back to neutral", reset_)]
+
+
+def _setting_lines(action: str, before, after) -> list[str] :
+	"""One line per setting that changed. For something new or deleted only its name counts, and that is shown above."""
+	if action != "update" :
+		return []
+	old, new = dict(before), dict(after)
+	lines = []
+	for key in dict.fromkeys([*old, *new]) :
+		if key in SETTINGS_LEFT_OUT or key in ("permissions", "allow", "deny") :
+			continue
+		label = SETTING_NAMES.get(key, key.replace("_", " "))
+		shown = _setting(old.get(key)), _setting(new.get(key))
+		lines.append(f"-# {label}: changed" if None in shown or shown[0] == shown[1] else f"-# {label}: {shown[0]} → {shown[1]}")
+	left = len(lines) - MAX_SETTINGS
+	return [*lines[:MAX_SETTINGS], f"-# and {left} more"] if left > 0 else lines
+
+
+def server_event(entry: discord.AuditLogEntry, by, place=None, is_open: bool = True) -> LogEntry | None :
+	"""Something that was made, changed or deleted: a channel, thread, role, emoji, sticker or webhook, permissions in a
+	channel, or a server setting. `place` is the channel it's about, or has an id only. If not everyone who reads the log
+	can see that channel (`is_open` is False), nothing is said but which one it is. None if there is nothing to say."""
+	kind, _, action = entry.action.name.partition("_")
+	icon, thing = SERVER_THINGS[kind]
+	before, after = entry.changes.before, entry.changes.after
+	name = getattr(after, "name", None) or getattr(before, "name", None) or getattr(entry.target, "name", None) \
+		or getattr(place, "name", None)
+	lines = [*_setting_lines(action, before, after), *_permission_lines(before, after)]
+	if action == "update" and not lines :
+		return None  # only its place in the list
+	if kind == "guild" :
+		return LogEntry("\n".join([f"{icon} **{thing} changed**{_by(by, entry.reason)}", *lines]), member=by)
+	where = f" in <#{place.id}>" if place is not None else ""
+	if kind == "overwrite" :
+		target = entry.extra
+		whose = "" if target is None else f" for <@{target.id}>" \
+			if isinstance(target, (discord.Member, discord.User)) else f" for <@&{target.id}>"
+		head = f"{icon} **{thing} changed**{where}{whose}"
+		lines = lines if action != "delete" else ["-# Back to neutral: everything"]
+	else :
+		shown = {"channel" : f"<#{entry.target.id}>", "thread" : f"<#{entry.target.id}>", "role" : f"<@&{entry.target.id}>"} \
+			.get(kind, "") if action != "delete" else ""
+		if is_open and name :
+			shown = f"{shown} ({_named(name)})" if shown else _named(name)
+		if not shown :
+			shown = f"`{entry.target.id}`"
+		head = f"{icon} **{thing} {SERVER_VERBS[action]}**: {shown}"
+		if kind == "webhook" :
+			head += where
+		elif kind == "thread" and getattr(place, "parent_id", None) :
+			head += f" in <#{place.parent_id}>"
+	if not is_open and kind != "overwrite" :
+		lines = ["-# Not everyone who reads this log can see that channel, so the details are left out."]
+	return LogEntry("\n".join([f"{head}{_by(by, entry.reason if is_open else None)}", *lines]), channel=place, member=by)
 
 
 # == Voice ==
@@ -292,6 +451,51 @@ def case_edited(case, by: discord.Member, old_reason: str | None, reason: str, e
 
 def escalation_failed(member_id: int, points: int, action: str, problem: str) -> LogEntry :
 	return LogEntry(f"⚠️ <@{member_id}> reached {points} points, but the {action} for that didn't happen: {problem}")
+
+
+def _run_by(user_id: int | None, otherwise: str) -> str :
+	return f"by <@{user_id}>" if user_id else otherwise
+
+
+def lock_stuck(failed: list) -> LogEntry :
+	"""Channels that should have opened by themselves: (channel, reason) pairs."""
+	names = ", ".join(f"<#{channel.id}> ({reason})" for channel, reason in failed[:10])
+	return LogEntry(f"⚠️ I can't open these locked channels, and stopped trying: {names}. Fix that, then use `/unlock`.")
+
+
+def schedule_stuck(locking: list, opening: list) -> LogEntry :
+	"""Channels that a schedule couldn't lock or open: (channel, reason) pairs."""
+	parts = [f"{verb} {', '.join(f'<#{channel.id}> ({reason})' for channel, reason in failed[:10])}"
+	         for verb, failed in (("lock", locking), ("open", opening)) if failed]
+	return LogEntry(f"⚠️ Scheduled locks: I can't {' or '.join(parts)}. I'll try again when the next scheduled hours begin or "
+	                f"end.")
+
+
+def panic_on(run_by: int | None, cause: str, fresh: bool, report: str) -> LogEntry :
+	"""`cause` is "by anti-nuke" and the like, for when nobody ran it. The report's names are escaped already."""
+	return LogEntry(f"🚨 **Panic mode {'switched on' if fresh else 'run again'}** {_run_by(run_by, cause)}. {report}")
+
+
+def panic_off(run_by: int | None, report: str) -> LogEntry :
+	return LogEntry(f"🔓 **Panic mode ended** {_run_by(run_by, 'by itself')}. {report}")
+
+
+def antinuke(report: str) -> LogEntry :
+	"""The names in the report are escaped already."""
+	return LogEntry(report)
+
+
+def raid(report: str) -> LogEntry :
+	return LogEntry(report)
+
+
+def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
+	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
+	                f"trusted list.")
+
+
+def antinuke_restored(by: discord.Member, report: str) -> LogEntry :
+	return LogEntry(f"🛡️ {by.mention} undid anti-nuke's quarantine. {report}")
 
 
 def case_deleted(case, by: discord.Member) -> LogEntry :
