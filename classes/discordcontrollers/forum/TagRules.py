@@ -19,7 +19,7 @@ import re2
 from discord_py_utilities.messages import send_message
 
 from classes.discordcontrollers.forum import Solved
-from classes.discordcontrollers.forum.PostThreads import fetch_thread
+from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread
 from classes.kernel import Modules, Scheduler
 from classes.kernel.Queue import Queue
 from database.database import ForumTagRules
@@ -173,7 +173,7 @@ async def close_unfixed(bot: discord.Client, action: Scheduler.Action) -> None :
 		return
 	await send_message(thread, "🔒 Closed: the tags weren't changed in time. Change them, then use `/post reopen`.")
 	try :
-		await thread.edit(archived=True, reason="Tag rules: tags not fixed in time")
+		await close_post(thread, "Tag rules: tags not fixed in time")
 	except discord.Forbidden :
 		await Solved.PermissionNotice.notify(thread.guild, channel=thread.parent, missing=["manage_threads"],
 		                                     purpose="close posts whose tags break the rules")

@@ -1,10 +1,10 @@
 """Keeps forum_threads in step with Discord: a deleted post's row is removed; staff lock changes are noted;
-tag changes go to the tag rules."""
+tag changes go to the tag rules; replies start the nudge ladder over."""
 import discord
-from discord import RawThreadDeleteEvent
+from discord import RawThreadDeleteEvent, RawThreadUpdateEvent
 from discord.ext.commands import Bot, Cog
 
-from classes.discordcontrollers.forum import PostControls, TagRules
+from classes.discordcontrollers.forum import Nudge, PostControls, TagRules
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
@@ -19,6 +19,24 @@ class ForumThreads(Cog) :
 	@Cog.listener("on_raw_thread_delete")
 	async def on_raw_thread_delete(self, payload: RawThreadDeleteEvent) :
 		ForumThreadTransactions().delete(payload.thread_id)
+
+	@Cog.listener("on_raw_thread_update")
+	async def on_raw_thread_update(self, payload: RawThreadUpdateEvent) :
+		"""A post that was closed on purpose is open again. The raw event, because discord.py has archived threads
+		out of its cache and sends no on_thread_update for them."""
+		if payload.data.get("thread_metadata", {}).get("archived") is False :
+			if ForumThreadTransactions().clear_closed(payload.thread_id) :
+				Queue().add(Nudge.on_reopened(self.bot, payload.thread_id))
+
+	@Cog.listener("on_message")
+	async def on_message(self, message: discord.Message) :
+		"""A member's reply in a forum post starts its quiet time over."""
+		thread = message.channel
+		if message.author.bot or message.is_system() or not isinstance(thread, discord.Thread) or message.id == thread.id \
+				or not isinstance(thread.parent, discord.ForumChannel) :
+			return
+		if Modules.is_enabled(thread.guild.id, Modules.FORUMS) and not ConfigData().is_ignored(thread) :
+			await Nudge.on_reply(message)
 
 	@Cog.listener("on_thread_update")
 	async def on_thread_update(self, before: discord.Thread, after: discord.Thread) :
