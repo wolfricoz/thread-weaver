@@ -66,6 +66,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
   `/modules switch`. To let boosters post what automod stops for others, pick your Server Booster role as an exemption
   in the automod rule.
+- **Tickets.** `/ticket panel create` and `/ticket type add` make a message with buttons where members open a ticket: a
+  private thread with your staff role, or a post in a forum. A type can ask up to five questions first. Staff can claim a
+  ticket; staff and the member can close and reopen it, and it closes by itself after 3 quiet days. The records of
+  tickets are deleted 90 days after they close. This is the new **Tickets** module; switch it on with `/modules switch`.
+- **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
+  and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
+  gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
