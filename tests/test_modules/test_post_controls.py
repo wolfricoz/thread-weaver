@@ -176,9 +176,9 @@ class TestLocks(ControlsTestCase) :
 	def test_lock_set_by_hand_counts_as_staff(self) :
 		from listeners.ForumThreads import ForumThreads
 		listener = ForumThreads(MagicMock())
-		run(listener.on_thread_update(SimpleNamespace(locked=False), SimpleNamespace(id=THREAD, locked=True)))
+		run(listener.on_thread_update(SimpleNamespace(locked=False, applied_tags=[]), SimpleNamespace(id=THREAD, locked=True, applied_tags=[])))
 		self.assertTrue(self.post().staff_locked)
-		run(listener.on_thread_update(SimpleNamespace(locked=True), SimpleNamespace(id=THREAD, locked=False)))
+		run(listener.on_thread_update(SimpleNamespace(locked=True, applied_tags=[]), SimpleNamespace(id=THREAD, locked=False, applied_tags=[])))
 		self.assertFalse(self.post().staff_locked)
 
 	def test_bots_own_lock_is_not_a_staff_lock(self) :
@@ -188,7 +188,7 @@ class TestLocks(ControlsTestCase) :
 		thread = make_thread()
 		bot = SimpleNamespace(get_channel=lambda channel_id : thread)
 		run(Solved.close_after_grace(bot, Scheduler.Action(1, GUILD, Solved.CLOSE_KIND, THREAD, datetime.now(timezone.utc))))
-		run(ForumThreads(MagicMock()).on_thread_update(SimpleNamespace(locked=False), SimpleNamespace(id=THREAD, locked=True)))
+		run(ForumThreads(MagicMock()).on_thread_update(SimpleNamespace(locked=False, applied_tags=[]), SimpleNamespace(id=THREAD, locked=True, applied_tags=[])))
 		self.assertFalse(self.post().staff_locked)
 		self.assertEqual(PostControls.bot_locks, set())
 
@@ -199,7 +199,7 @@ class TestLocks(ControlsTestCase) :
 		ForumThreadTransactions().update(THREAD, staff_locked=True)
 		run(PostControls.reopen(make_thread(archived=True, locked=True), self.post(), member(STAFF, staff=True)))
 		self.assertEqual(PostControls.bot_locks, set())
-		run(ForumThreads(MagicMock()).on_thread_update(SimpleNamespace(locked=False), SimpleNamespace(id=THREAD, locked=True)))
+		run(ForumThreads(MagicMock()).on_thread_update(SimpleNamespace(locked=False, applied_tags=[]), SimpleNamespace(id=THREAD, locked=True, applied_tags=[])))
 		self.assertTrue(self.post().staff_locked)
 
 	def test_refused_lock_leaves_no_mark(self) :

@@ -10,13 +10,14 @@ post closing in a forum set to lock) are not staff locks: PostThreads.expect_loc
 thread-update listener can tell them apart.
 """
 import time
+from collections.abc import Awaitable
 from dataclasses import dataclass
 
 import discord
 from discord_py_utilities.messages import send_message
 
 from classes.discordcontrollers.forum import Solved
-from classes.discordcontrollers.forum.PostThreads import bot_locks, expect_lock_change
+from classes.discordcontrollers.forum.PostThreads import bot_locks, close_post, expect_lock_change
 from database.database import ForumThreads
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from views.forum import PostCompanion
@@ -45,8 +46,12 @@ def _refused(action: str) -> Result :
 
 async def _edit(thread: discord.Thread, **changes) -> Result | None :
 	"""Edits the thread; returns a failed Result if Discord refuses, None when it worked."""
+	return await _attempt(thread, thread.edit(**changes))
+
+
+async def _attempt(thread: discord.Thread, change: Awaitable) -> Result | None :
 	try :
-		await thread.edit(**changes)
+		await change
 	except discord.Forbidden :
 		await Solved._missing_permission(thread)
 		return Result(False, "I need Manage Threads to do that.")
@@ -78,7 +83,7 @@ async def close(thread: discord.Thread, post: ForumThreads, by: discord.Member) 
 	if thread.archived :
 		return Result(False, "This post is already closed.")
 	await send_message(thread, f"🔒 Closed by {by.mention}.")
-	failed = await _edit(thread, archived=True, reason=f"Closed by {by}")
+	failed = await _attempt(thread, close_post(thread, f"Closed by {by}"))
 	return failed or Result(True, "Closed.")
 
 
@@ -88,6 +93,8 @@ async def reopen(thread: discord.Thread, post: ForumThreads, by: discord.Member)
 	staff = Solved.is_staff(by)
 	if post.staff_locked and not staff :
 		return Result(False, "Staff locked this post, so only staff can reopen it.")
+	if thread.archived and post.form_filled is False and not staff :
+		return Result(False, "Press **Fill in the form** on my first message in this post; that opens it again.")
 	if post.solved_at is not None :
 		outcome = await Solved.reopen(thread, post, by)
 		return Result(outcome.done, "\n".join(["Reopened." if outcome.done else "", *outcome.notes]).strip())

@@ -13,7 +13,7 @@ import discord
 from discord_py_utilities.messages import send_message, send_response
 
 from classes.discordcontrollers.forum import Solved
-from classes.discordcontrollers.forum.PostThreads import fetch_thread
+from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread
 from classes.kernel import Modules, Scheduler
 from database.database import ForumThreads
 from database.transactions.ForumTemplateTransactions import ForumTemplateTransactions
@@ -136,7 +136,7 @@ async def close_unfilled(bot: discord.Client, action: Scheduler.Action) -> None 
 	await send_message(thread, "🔒 Closed: the form wasn't filled in. Its author can still press **Fill in the form** "
 	                           "on my first message to open the post again.")
 	try :
-		await thread.edit(archived=True, reason="Form not filled in within 30 minutes")
+		await close_post(thread, "Form not filled in within 30 minutes")
 	except discord.Forbidden :
 		await Solved.PermissionNotice.notify(thread.guild, channel=thread.parent, missing=["manage_threads"],
 		                                     purpose="close posts whose form isn't filled in")

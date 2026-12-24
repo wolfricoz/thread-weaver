@@ -12,12 +12,12 @@ from classes.discordcontrollers.forum.AutoMod import AutoMod, AutoModActions
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
-from classes.discordcontrollers.forum import Solved, TagRules, Templates
+from classes.discordcontrollers.forum import Nudge, Sla, Solved, TagRules, Templates
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.support.ThreadArchive import ThreadArchive
-from classes.support.Transformers import ForumOption
+from classes.support.Transformers import ForumOption, TextChannelOption
 from classes.support.regex import verify_regex_length, verify_regex_pattern
 from data.enums.PatternTypes import ForumPatterns
 from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransactions
@@ -39,12 +39,8 @@ OPERATION_CHOICES = [
 
 
 class Forums(ModuleCog, GroupCog, name="forum", description="Forum management commands") :
+	"""Forum management commands"""
 	module = FORUMS
-
-	"""
-	Forum management commands
-
-	"""
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
@@ -616,6 +612,86 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 			# Not send_response(): once answered, it would post in the channel for everyone.
 			await interaction.followup.send(page, ephemeral=True)
 
+	@app_commands.command(name="nudge", description="Ask about quiet posts, then tag and close them")
+	@app_commands.describe(enabled="Turn it on or off for this forum",
+	                       ask_days="Quiet days before the author is asked (3)",
+	                       stale_days="Days after that before the Stale tag (4)",
+	                       close_days="Days after that before the post is closed (7)")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def nudge(self, interaction: discord.Interaction, forum: ForumOption, enabled: bool,
+	                ask_days: app_commands.Range[int, 1, 90] | None = None,
+	                stale_days: app_commands.Range[int, 1, 90] | None = None,
+	                close_days: app_commands.Range[int, 1, 90] | None = None) :
+		"""
+		Turns the nudge ladder on or off for a forum. The author of a quiet post is asked whether they still need help;
+		without an answer the post gets the Stale tag, and later it's closed (not deleted). Any reply starts over. Solved,
+		pinned and locked posts are left alone. Turning it on creates a Stale tag if the forum has none.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._set_up(interaction, forum) :
+			return
+		await interaction.response.defer(ephemeral=True)
+		days = {"nudge_ask_days" : ask_days, "nudge_stale_days" : stale_days, "nudge_close_days" : close_days}
+		settings = {"nudge_enabled" : enabled, **{name : value for name, value in days.items() if value is not None}}
+		note = ""
+		tag = Nudge.stale_tag(forum)
+		if enabled and tag is None :
+			try :
+				tag = await forum.create_tag(name=Nudge.STALE_TAG_NAME, emoji="💤", moderated=True,
+				                             reason=f"Nudge ladder, set up by {interaction.user}")
+			except discord.Forbidden :
+				note = "\n⚠️ There is no Stale tag, and I need Manage Channels to create it. That step is skipped until there is one."
+			except discord.HTTPException as e :
+				note = f"\n⚠️ Discord refused the Stale tag ({e.text}). That step is skipped until there is one."
+		if tag :
+			settings["stale_tag_id"] = tag.id
+		ForumTransactions().set_settings(forum.id, **settings)
+		current = ForumTransactions().get(forum.id)
+		if not enabled :
+			await interaction.followup.send(f"Quiet posts in {forum.mention} are no longer nudged.", ephemeral=True)
+			return
+		await interaction.followup.send(
+			f"Quiet posts in {forum.mention}: the author is asked after {current.nudge_ask_days} days, the Stale tag follows "
+			f"{current.nudge_stale_days} days later, and the post closes {current.nudge_close_days} days after that. "
+			f"Any reply starts over.{note}", ephemeral=True)
+
+	@app_commands.command(name="sla", description="Premium: alert staff about posts without a staff reply")
+	@app_commands.describe(enabled="Turn it on or off for this forum",
+	                       hours="Hours a post may wait for its first staff reply (24)",
+	                       channel="Where alerts and the daily list go, for the whole server")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@AccessControl().check_premium()
+	async def sla(self, interaction: discord.Interaction, forum: ForumOption, enabled: bool,
+	              hours: app_commands.Range[int, 1, 720] | None = None, channel: TextChannelOption | None = None) :
+		"""
+		Alerts staff when a post in this forum waits too long for its first staff reply: one alert per post, and a daily
+		list of the posts still waiting. Only posts made after it's turned on count. Posts by staff and solved posts are
+		left alone. This is a premium feature.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._set_up(interaction, forum) :
+			return
+		if not enabled :
+			ForumTransactions().set_settings(forum.id, sla_hours=None, sla_since=None)
+			await send_response(interaction, f"Reply-time alerts are off for {forum.mention}.", ephemeral=True)
+			return
+		if channel is not None :
+			ConfigData().add_key(interaction.guild.id, ConfigMapping.FORUM_SLA_CHANNEL, channel.id, overwrite=True)
+		target = ConfigData().get_key(interaction.guild.id, ConfigMapping.FORUM_SLA_CHANNEL, None)
+		if not target :
+			await send_response(interaction, "Pick a `channel` for the alerts first.", ephemeral=True)
+			return
+		current = ForumTransactions().get(forum.id)
+		hours = hours or current.sla_hours or Sla.DEFAULT_HOURS
+		since = current.sla_since or discord.utils.utcnow()
+		ForumTransactions().set_settings(forum.id, sla_hours=hours, sla_since=since)
+		await send_response(interaction, f"Posts in {forum.mention} without a staff reply after {hours} hours are reported "
+		                                 f"in <#{target}>, with a daily list of the ones still waiting.", ephemeral=True)
+
 	# === Post templates (classes/discordcontrollers/forum/Templates.py) ===
 	template = app_commands.Group(name="template", description="A form for the authors of new forum posts")
 
@@ -675,14 +751,21 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 	async def add_all(self, interaction: discord.Interaction) :
 		forums = [forum for forum in interaction.guild.channels if forum.type == discord.ChannelType.forum]
 		for forum in forums :
-			ForumTransactions().add(forum.id, interaction.user.id, forum.name)
+			ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
+		AutoMod().clear_cache()
 		await send_response(interaction, f"Successfully added all forums to the config in {interaction.guild.name}!")
 
 	# TODO: upgrade this command to work with archived threads.
 	@app_commands.command(name="purge")
+	@app_commands.checks.has_permissions(manage_guild=True)
 	async def purge(self, interaction: discord.Interaction, forum: ForumOption, notify_user: bool = True,
 	                archive: bool = False) :
-		"""Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it."""
+		"""
+		Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it.
+
+		Permissions:
+		- Manage guild
+		"""
 		buttons = ConfirmButtons()
 		result = await buttons.send_confirmation(interaction,
 		                                         f"Are you sure you want to purge all threads in `{forum.name}`? This action cannot be undone.")

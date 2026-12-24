@@ -4,7 +4,8 @@ from datetime import datetime
 from typing import List
 
 import pymysql
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, VARCHAR, create_engine
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String, Text, UniqueConstraint, VARCHAR, \
+	create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql import false as sa_false, func
@@ -71,6 +72,16 @@ class Forums(Base) :
 	# Solved workflow (section 02): the tag solved posts get, and whether they are locked when they close.
 	solved_tag_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 	lock_on_solve: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+	# Nudge ladder (section 02): the days before each step, counted from the step before it.
+	stale_tag_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	nudge_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+	nudge_ask_days: Mapped[int] = mapped_column(BigInteger, default=3, server_default="3")
+	nudge_stale_days: Mapped[int] = mapped_column(BigInteger, default=4, server_default="4")
+	nudge_close_days: Mapped[int] = mapped_column(BigInteger, default=7, server_default="7")
+	# Reply-time alerts (section 02, premium): hours until a post without a staff reply is late (None: off), and
+	# since when; older posts don't count.
+	sla_hours: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	sla_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	patterns: Mapped[List["ForumPatterns"]] = relationship("ForumPatterns", back_populates="forum",
 	                                                       cascade="all, delete-orphan")
 	cleanup: Mapped[List["ForumCleanup"]] = relationship("ForumCleanup", back_populates="forum",
@@ -117,9 +128,12 @@ class ForumThreads(Base) :
 	solved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	solved_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 	nudge_stage: Mapped[int] = mapped_column(BigInteger, default=0)
+	nudged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 	form_filled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 	staff_locked: Mapped[bool] = mapped_column(Boolean, default=False)
+	# Closed on purpose (solved, by its owner, by a rule), so the hourly restore of archived posts leaves it alone.
+	closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	first_staff_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	sla_alerted: Mapped[bool] = mapped_column(Boolean, default=False)
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -164,6 +178,16 @@ class ForumTemplates(Base) :
 	required: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class KeepAlive(Base) :
+	"""A thread, or a channel with all its threads, that the bot keeps open (section 02)."""
+	__tablename__ = "keep_alive"
+	target_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	is_channel: Mapped[bool] = mapped_column(Boolean, default=False)
+	added_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"
@@ -176,6 +200,33 @@ class ScheduledActions(Base) :
 	# JSON, written and read by the Scheduler.
 	details: Mapped[str | None] = mapped_column(Text, nullable=True)
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChannelSnapshots(Base) :
+	"""Channels as they were at a moment, with overrides and forum tags (classes/safety/Snapshots.py)."""
+	__tablename__ = "channel_snapshots"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+	reason: Mapped[str] = mapped_column(String(32))
+	# Compressed JSON, written and read by Snapshots.py. Overrides can name single members.
+	data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class PermissionChanges(Base) :
+	"""A permission change the bot made, saved before it starts (classes/permissions/Writer.py)."""
+	__tablename__ = "permission_changes"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# The staff member who ran it; None when the bot did it by itself (panic mode after a raid).
+	run_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	kind: Mapped[str] = mapped_column(String(20))
+	summary: Mapped[str] = mapped_column(Text)
+	# The channels as they were before the change.
+	snapshot_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("channel_snapshots.id", ondelete="SET NULL"),
+	                                                nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+	undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Staff(Base) :

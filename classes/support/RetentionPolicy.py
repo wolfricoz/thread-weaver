@@ -13,13 +13,17 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from database.transactions.PermissionChangeTransactions import PermissionChangeTransactions
 from database.transactions.ServerTransactions import ServerTransactions
+from database.transactions.SnapshotTransactions import SnapshotTransactions
 
 # How long a soft-deleted server is kept before its row is removed for good (privacy policy: 30 days).
 RETENTION_DAYS = 30
 # How long log files are kept (privacy policy: 7 days). modules/logs.py rotates daily; this purge is the backstop.
 LOG_RETENTION_DAYS = 7
 LOG_DIR = "logs"
+# Channel snapshots, and the permission changes that can be undone with them (runbook 11-5 and 14-1: 7 days).
+SNAPSHOT_RETENTION_DAYS = 7
 # Today's file is log.txt; rotated ones are log.txt.MM-DD-YYYY. Files from before 01-12 are log-MM-DD-YYYY.txt.
 _DATED_LOG = re.compile(r"^log(?:-(\d{2}-\d{2}-\d{4})\.txt|\.txt\.(\d{2}-\d{2}-\d{4}))$")
 
@@ -88,6 +92,9 @@ def purge_log_files(days: int, log_dir: str = LOG_DIR, now: float | None = None)
 
 register("servers", RETENTION_DAYS, purge_servers)
 register("log files", LOG_RETENTION_DAYS, purge_log_files)
+register("channel snapshots", SNAPSHOT_RETENTION_DAYS, lambda days : SnapshotTransactions().purge_older_than(days))
+register("permission changes", SNAPSHOT_RETENTION_DAYS,
+         lambda days : PermissionChangeTransactions().purge_older_than(days))
 
 
 def enforce_data_retention_policy() -> dict[str, int | None] :
