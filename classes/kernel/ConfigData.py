@@ -12,6 +12,13 @@ from classes.kernel.Queue import Singleton
 from database.transactions.ConfigTransactions import ConfigTransactions
 from database.transactions.ServerTransactions import ServerTransactions
 from resources.configs.ConfigMapping import ConfigMapping
+from project.data import BOT_NAME
+
+
+# Every spelling a stored value may use for on/off, as in Banwatch's configdata.py. The table holds strings, and
+# over time values were written as ENABLED/DISABLED, TRUE/FALSE, 1/0 and on/off; all of them read the same.
+TRUE_VALUES = frozenset({"true", "1", "on", "enabled", "yes"})
+FALSE_VALUES = frozenset({"false", "0", "off", "disabled", "no"})
 
 
 # Every spelling a stored value may use for on/off, as in Banwatch's configdata.py. The table holds strings, and
@@ -223,7 +230,7 @@ class ConfigData(metaclass=Singleton) :
 				channel = guild.owner
 
 			await send_message(channel,
-			                   f"Banwatch could not fetch the `{channel_type}` channel with id {channel_id} in {guild.name}, please verify it exists and is accessible by the bot. If it does then discord may be having issues.")
+			                   f"{BOT_NAME} could not fetch the `{channel_type}` channel with id {channel_id} in {guild.name}, please verify it exists and is accessible by the bot. If it does then discord may be having issues.")
 			return None
 		return channel
 

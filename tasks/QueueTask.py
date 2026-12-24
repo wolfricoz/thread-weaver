@@ -24,7 +24,6 @@ class QueueTask(commands.Cog) :
 		await self.bot.wait_until_ready()
 		status = "over the community"
 		if not Queue().empty() :
-			status = f"Processing {len(Queue().status())} bans"
 			status = Queue().status()
 		if self.status and self.status == status :
 			return

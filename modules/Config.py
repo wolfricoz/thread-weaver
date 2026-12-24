@@ -10,6 +10,7 @@ from classes.kernel.Queue import Queue
 from classes.support.Transformers import TextChannelOption, ThreadParentOption
 from database.transactions.ConfigTransactions import ConfigTransactions
 from resources.configs.ConfigMapping import ConfigMapping, channels, roles, toggles
+from project.data import BOT_NAME
 
 
 class Config(GroupCog, name="config", description="Commands for configuring the bot") :
@@ -18,7 +19,7 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 		self.bot = bot
 
 	pass
-	@app_commands.command(name="channels", description="Configure the channels used by Forum Manager!")
+	@app_commands.command(name="channels", description=f"Configure the channels used by {BOT_NAME}!")
 	@app_commands.choices(option=[
 		Choice(name=confkey, value=confkey) for confkey in channels
 	])
@@ -39,7 +40,7 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 		await send_response(interaction, f"Set {option.name} to {channel.mention}")
 		return None
 
-	@app_commands.command(name="roles", description="Configure the roles used by Forum Manager!")
+	@app_commands.command(name="roles", description=f"Configure the roles used by {BOT_NAME}!")
 	@app_commands.choices(option=[
 		Choice(name=confkey, value=confkey) for confkey in roles
 	])
@@ -74,7 +75,7 @@ class Config(GroupCog, name="config", description="Commands for configuring the 
 			                       ))
 		return await send_response(interaction, f"{key.value} has been set to {action.value}", ephemeral=True)
 
-	@app_commands.command(name="ignore", description="Make Forum Manager fully ignore the threads in a channel.")
+	@app_commands.command(name="ignore", description=f"Make {BOT_NAME} fully ignore the threads in a channel.")
 	@app_commands.choices(action=[Choice(name=x, value=x) for x in ["add", "remove", "list"]])
 	@app_commands.checks.has_permissions(manage_guild=True)
 	@app_commands.guild_only()

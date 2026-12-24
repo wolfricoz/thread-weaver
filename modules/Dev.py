@@ -9,6 +9,7 @@ from discord_py_utilities.messages import send_response
 from classes.kernel.AccessControl import AccessControl
 from data.env.loader import env, load_environment
 from database.transactions.StaffTransactions import StaffTransactions
+from project.data import BOT_NAME
 
 
 class Dev(GroupCog) :
@@ -27,11 +28,11 @@ class Dev(GroupCog) :
 
 
 
-	@app_commands.command(name="add_staff", description="[DEV] Adds a user to the Banwatch staff team.")
+	@app_commands.command(name="add_staff", description=f"[DEV] Adds a user to the {BOT_NAME} staff team.")
 	@app_commands.choices(role=[Choice(name=x, value=x.lower()) for x in ["Dev", "Rep"]])
 	async def add_staff(self, interaction: discord.Interaction, user: discord.User, role: Choice[str]) :
 		"""
-		[DEV] Adds a user to the Banwatch staff with a specified role.
+		[DEV] Adds a user to the bot's staff team with a specified role.
 
 		**Permissions:**
 		- `Bot Owner`
@@ -56,11 +57,11 @@ class Dev(GroupCog) :
 		await self.bot.close()
 		quit(0)
 
-	@app_commands.command(name="remove_staff", description="[DEV] Removes a staff member from the Banwatch team.")
+	@app_commands.command(name="remove_staff", description=f"[DEV] Removes a staff member from the {BOT_NAME} team.")
 	@AccessControl().check_access("dev")
 	async def remove_staff(self, interaction: discord.Interaction, user: discord.User) :
 		"""
-		[DEV] Removes a user from the Banwatch staff.
+		[DEV] Removes a user from the bot's staff team.
 
 		**Permissions:**
 		- `Developer`

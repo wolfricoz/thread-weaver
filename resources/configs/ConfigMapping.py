@@ -3,10 +3,11 @@
 # CLEANUPDAYS
 # CLEANUPREGEX (regex goes in extra)
 from enum import StrEnum
+from project.data import BOT_NAME
 
 
 class ConfigMapping(StrEnum) :
-	"""This is the mapping for the config keys, this way we can avoid typos and have a single source of truth for the config keys."""
+	"""The config keys: one source of truth, so a typo in a key name fails loudly."""
 
 	# === Automod ===
 	AUTOMOD_LOG = "AUTOMOD_LOG"
@@ -80,6 +81,6 @@ docs = {
 	ConfigMapping.PING_ON_THREAD_CHANNEL: "Specifies the dedicated channel where staff receive notifications about new thread activity. Enter a Channel ID to redirect pings away from public view and into a private staff-only logs or alerts channel.",
 
 	# === Ignored channels ===
-	ConfigMapping.IGNORED_CHANNELS: "Channels whose threads Forum Manager fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`."
+	ConfigMapping.IGNORED_CHANNELS: f"Channels whose threads {BOT_NAME} fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`."
 
 }

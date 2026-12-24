@@ -38,6 +38,7 @@ from classes.support.devroom import notify_audit
 from dotenv import load_dotenv
 
 from data.env.loader import env
+from project.data import BOT_NAME
 
 # We load 'main.env' so logging can start using any environment values that might be used
 # by the logging configuration or subsequent code. The timezone handling ensures timestamps
@@ -294,7 +295,7 @@ class Logging(commands.Cog) :
 		try :
 			resolved = await value.fetch()
 		except discord.Forbidden :
-			return (f"I can't access `{name}`. Forum Manager is missing the **View Channel** permission there "
+			return (f"I can't access `{name}`. {BOT_NAME} is missing the **View Channel** permission there "
 			        f"(or its parent channel). Grant it access and run the command again.")
 		except discord.NotFound :
 			return f"`{name}` no longer exists — it was probably deleted."
@@ -310,7 +311,7 @@ class Logging(commands.Cog) :
 			missing = []
 		if missing :
 			pretty = ", ".join(f"**{perm.replace('_', ' ').title()}**" for perm in missing)
-			return f"I can't access `{name}`. Forum Manager is missing {pretty} in that channel."
+			return f"I can't access `{name}`. {BOT_NAME} is missing {pretty} in that channel."
 
 		if isinstance(resolved, discord.Thread) and resolved.archived :
 			return (f"`{name}` is archived, so it isn't loaded and Discord can't hand it to the command. "
