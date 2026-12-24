@@ -4,7 +4,7 @@ import discord
 from discord import RawThreadDeleteEvent, RawThreadUpdateEvent
 from discord.ext.commands import Bot, Cog
 
-from classes.discordcontrollers.forum import KeepAlive, Nudge, PostControls, TagRules
+from classes.discordcontrollers.forum import KeepAlive, Nudge, PostControls, Sla, TagRules
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
@@ -36,13 +36,16 @@ class ForumThreads(Cog) :
 
 	@Cog.listener("on_message")
 	async def on_message(self, message: discord.Message) :
-		"""A member's reply in a forum post starts its quiet time over."""
+		"""A member's reply in a forum post starts its quiet time over, and may be the first staff reply."""
 		thread = message.channel
 		if message.author.bot or message.is_system() or not isinstance(thread, discord.Thread) or message.id == thread.id \
 				or not isinstance(thread.parent, discord.ForumChannel) :
 			return
 		if Modules.is_enabled(thread.guild.id, Modules.FORUMS) and not ConfigData().is_ignored(thread) :
-			await Nudge.on_reply(message)
+			post = ForumThreadTransactions().get(thread.id)
+			if post is not None :
+				Sla.on_reply(message, post)
+				await Nudge.reset(thread, post, at=message.created_at)
 
 	@Cog.listener("on_thread_update")
 	async def on_thread_update(self, before: discord.Thread, after: discord.Thread) :

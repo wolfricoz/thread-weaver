@@ -12,12 +12,12 @@ from classes.discordcontrollers.forum.AutoMod import AutoMod, AutoModActions
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
-from classes.discordcontrollers.forum import Nudge, Solved, TagRules, Templates
+from classes.discordcontrollers.forum import Nudge, Sla, Solved, TagRules, Templates
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.support.ThreadArchive import ThreadArchive
-from classes.support.Transformers import ForumOption
+from classes.support.Transformers import ForumOption, TextChannelOption
 from classes.support.regex import verify_regex_length, verify_regex_pattern
 from data.enums.PatternTypes import ForumPatterns
 from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransactions
@@ -660,6 +660,41 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 			f"Quiet posts in {forum.mention}: the author is asked after {current.nudge_ask_days} days, the Stale tag follows "
 			f"{current.nudge_stale_days} days later, and the post closes {current.nudge_close_days} days after that. "
 			f"Any reply starts over.{note}", ephemeral=True)
+
+	@app_commands.command(name="sla", description="Premium: alert staff about posts without a staff reply")
+	@app_commands.describe(enabled="Turn it on or off for this forum",
+	                       hours="Hours a post may wait for its first staff reply (24)",
+	                       channel="Where alerts and the daily list go, for the whole server")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@AccessControl().check_premium()
+	async def sla(self, interaction: discord.Interaction, forum: ForumOption, enabled: bool,
+	              hours: app_commands.Range[int, 1, 720] | None = None, channel: TextChannelOption | None = None) :
+		"""
+		Alerts staff when a post in this forum waits too long for its first staff reply: one alert per post, and a daily
+		list of the posts still waiting. Only posts made after it's turned on count. Posts by staff and solved posts are
+		left alone. This is a premium feature.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._set_up(interaction, forum) :
+			return
+		if not enabled :
+			ForumTransactions().set_settings(forum.id, sla_hours=None, sla_since=None)
+			await send_response(interaction, f"Reply-time alerts are off for {forum.mention}.", ephemeral=True)
+			return
+		if channel is not None :
+			ConfigData().add_key(interaction.guild.id, ConfigMapping.FORUM_SLA_CHANNEL, channel.id, overwrite=True)
+		target = ConfigData().get_key(interaction.guild.id, ConfigMapping.FORUM_SLA_CHANNEL, None)
+		if not target :
+			await send_response(interaction, "Pick a `channel` for the alerts first.", ephemeral=True)
+			return
+		current = ForumTransactions().get(forum.id)
+		hours = hours or current.sla_hours or Sla.DEFAULT_HOURS
+		since = current.sla_since or discord.utils.utcnow()
+		ForumTransactions().set_settings(forum.id, sla_hours=hours, sla_since=since)
+		await send_response(interaction, f"Posts in {forum.mention} without a staff reply after {hours} hours are reported "
+		                                 f"in <#{target}>, with a daily list of the ones still waiting.", ephemeral=True)
 
 	# === Post templates (classes/discordcontrollers/forum/Templates.py) ===
 	template = app_commands.Group(name="template", description="A form for the authors of new forum posts")

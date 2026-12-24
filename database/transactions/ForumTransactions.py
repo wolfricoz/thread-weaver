@@ -44,7 +44,7 @@ class ForumTransactions(DatabaseTransactions):
 
 	# Settings changed through set_settings(); update() keeps its older fixed arguments.
 	SETTINGS = {"solved_tag_id", "lock_on_solve", "stale_tag_id", "nudge_enabled", "nudge_ask_days",
-	            "nudge_stale_days", "nudge_close_days"}
+	            "nudge_stale_days", "nudge_close_days", "sla_hours", "sla_since"}
 
 	def set_settings(self, channel_id: int, **settings) -> bool :
 		unknown = set(settings) - self.SETTINGS

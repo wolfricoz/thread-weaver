@@ -7,8 +7,9 @@ config table is stubbed out.
 import asyncio
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import discord
 from discord.app_commands import Choice
 
 from classes.kernel.ConfigData import ConfigData, FALSE_VALUES, TRUE_VALUES
@@ -126,6 +127,21 @@ class TestGuildCache(unittest.TestCase) :
 			self.assertEqual(config.get_guild(GUILD), {"KEY" : "value"})
 			self.assertEqual(config.get_guild(str(GUILD)), {"KEY" : "value"})
 			self.assertEqual(loads, [GUILD], "int and str ids both hit the cache after the first load")
+
+
+class TestDeletedChannel(unittest.TestCase) :
+
+	def test_asks_discord_once(self) :
+		"""It used to ask again without end when the configured channel was deleted."""
+		guild = MagicMock(id=1)
+		guild.get_channel.return_value = None
+		guild.fetch_channel = AsyncMock(side_effect=[discord.NotFound(MagicMock(status=404), "Unknown Channel")])
+		with patch.dict(ConfigData().data, {"1" : {"CLEANUP_LOG" : "5"}}), \
+				patch("classes.kernel.ConfigData.find_first_accessible_text_channel"), \
+				patch("classes.kernel.ConfigData.send_message", new=AsyncMock()) as send :
+			self.assertIsNone(asyncio.run(ConfigData().get_channel(guild, "CLEANUP_LOG")))
+		self.assertEqual(guild.fetch_channel.await_count, 1)
+		send.assert_awaited_once()
 
 
 class TestTogglesCommand(unittest.TestCase) :
