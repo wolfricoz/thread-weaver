@@ -84,6 +84,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
   `/modules switch`. To let boosters post what automod stops for others, pick your Server Booster role as an exemption
   in the automod rule.
+- **Weekly digest.** `/digest channel` posts last week's numbers every Monday at 09:00, next to the week before: members,
+  messages, forum posts, tickets, cases, automod and boosts. `/digest preview` shows this week so far. Totals only, never names.
+  This is the new **Analytics** module; switch it on with `/modules switch`.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
