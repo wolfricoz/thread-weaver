@@ -19,6 +19,8 @@ from sqlalchemy.orm import Session
 import api
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import KeyNotFound
+from classes.kernel.Queue import Queue
+from classes.kernel.startup import first_ready, shard_count
 from classes.sentry_privacy import DATA_COLLECTION, scrub_breadcrumb, scrub_event
 from classes.support.Transformers import ChannelAccessError
 from classes.support.devroom import notify_audit, notify_dev
@@ -78,7 +80,9 @@ intents.message_content = True
 intents.members = True
 # this sets your bots activity
 activity = discord.Activity(type=discord.ActivityType.watching, name="over SERVER NAME")
-bot = commands.Bot(command_prefix="fm?", case_insensitive=False, intents=intents, activity=activity)
+# Sharded like the sister bots: 5 shards, 1 while DEBUG is TRUE.
+bot = commands.AutoShardedBot(command_prefix="fm?", case_insensitive=False, intents=intents, activity=activity,
+                              shard_count=shard_count())
 
 
 # Api imports, this allows you to run the bot as an api if required. This is 100% optional.
@@ -139,15 +143,16 @@ async def send_startup_notification() :
 	await send_message(dev_channel, f"{BOT_NAME} version {VERSION} is in {len(bot.guilds)} servers and has started up successfully!")
 
 
-# start up event; bot.tree.sync is required for the slash commands.
 @bot.event
 async def on_ready() :
-	# You can add the items you want on start up here.
-	await send_startup_notification()
 	AccessControl().reload()
-
-	# Synchronises the slash commands with discord.
-	await bot.tree.sync()
+	# on_ready runs again after every reconnect; the rest is once per start.
+	if not first_ready() :
+		return
+	await send_startup_notification()
+	# Synchronises the slash commands with Discord through the queue, ahead of normal tasks.
+	Queue().add(bot.tree.sync(), priority=2)
+	logging.info(f"Start-up done: {len(bot.guilds)} servers on {bot.shard_count} shards.")
 	print("Commands synced, start up _done_")
 
 
