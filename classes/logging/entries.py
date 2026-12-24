@@ -482,6 +482,14 @@ def antinuke_restored(by: discord.Member, report: str) -> LogEntry :
 	return LogEntry(f"🛡️ {by.mention} undid anti-nuke's quarantine. {report}")
 
 
+def channels_restored(run_by: int | None, channel_ids: list[int], failed: int) -> LogEntry :
+	"""No names of channels that didn't come back: not everyone who reads the log may know them."""
+	shown = ", ".join(f"<#{channel_id}>" for channel_id in channel_ids[:20])
+	more = f" and {len(channel_ids) - 20} more" if len(channel_ids) > 20 else ""
+	text = f"♻️ **Deleted channels restored** {_run_by(run_by, 'automatically')}: {shown + more if channel_ids else 'none'}."
+	return LogEntry(text + (f" {failed} couldn't be restored." if failed else ""))
+
+
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
 

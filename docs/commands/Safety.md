@@ -226,3 +226,32 @@ Permissions:
 
 ---
 
+### `list`
+
+**Usage:** `/snapshot list`
+
+> While the Safety module is on, I save once a day which channels there are, with their category, permissions, settings
+and forum tags. I also do that when anti-nuke steps in, together with the channels that were just deleted. Messages
+are not in it. A copy is deleted after 7 days.
+
+Permissions:
+- Administrator, or a staff group that the server owner gave this
+
+---
+
+### `restore`
+
+**Usage:** `/snapshot restore <snapshot>`
+
+> Makes the channels again that were deleted since the copy was made, with their category, permissions, settings and
+forum tags. You see which ones before anything happens. Channels that still exist are never changed.
+
+Messages and posts can't come back. To Discord they are new channels, so settings that used the old ones have to be
+set again. `/config permissioncheck` shows which.
+
+Permissions:
+- Administrator, or a staff group that the server owner gave this
+- The bot needs Manage Channels and Manage Roles
+
+---
+

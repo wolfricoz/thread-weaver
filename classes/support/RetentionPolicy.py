@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from database.transactions.BoostTransactions import BoostTransactions
 from database.transactions.CounterTransactions import CounterTransactions
 from database.transactions.PermissionChangeTransactions import PermissionChangeTransactions
+from database.transactions.RestoredChannelTransactions import RestoredChannelTransactions
 from database.transactions.ServerTransactions import ServerTransactions
 from database.transactions.SnapshotTransactions import SnapshotTransactions
 from database.transactions.TicketTransactions import TicketTransactions
@@ -103,6 +104,9 @@ def purge_log_files(days: int, log_dir: str = LOG_DIR, now: float | None = None)
 register("servers", RETENTION_DAYS, purge_servers)
 register("log files", LOG_RETENTION_DAYS, purge_log_files)
 register("channel snapshots", SNAPSHOT_RETENTION_DAYS, lambda days : SnapshotTransactions().purge_older_than(days))
+# Made after the snapshot it came from, so it's never gone before that is.
+register("restored channels", SNAPSHOT_RETENTION_DAYS,
+         lambda days : RestoredChannelTransactions().purge_older_than(days))
 register("permission changes", SNAPSHOT_RETENTION_DAYS,
          lambda days : PermissionChangeTransactions().purge_older_than(days))
 register("boosts", BOOST_RETENTION_DAYS, lambda days : BoostTransactions().purge_older_than(days))

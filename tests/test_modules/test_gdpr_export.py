@@ -52,6 +52,7 @@ NOT_A_MEMBER = {
 	"member_count" : "a number of members",
 	"channel_id" : "a channel", "message_id" : "the bot's own message",
 	"staff_role_id" : "a role", "parent_id" : "a channel",
+	"old_channel_id" : "a channel", "new_channel_id" : "a channel",
 	"type_id" : "a ticket type", "controls_id" : "the bot's own message",
 }
 # Tables that hold a member's ID but aren't registered, with the reason. Prefer registering without an erase function.

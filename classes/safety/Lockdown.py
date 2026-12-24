@@ -38,7 +38,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from classes.moderation.PunishmentDMs import DISCORD_ERRORS
 from classes.permissions import Overrides, Templates
-from classes.permissions.Overrides import with_inside
+from classes.permissions.Overrides import ChannelOverrides, with_inside
 from classes.permissions.Writer import ChangeRefused, LOCK as LOCK_KIND, Outcome, PANIC as PANIC_KIND, \
 	PermissionWriter, Progress, changes_to_match
 from classes.safety import NewChannels
@@ -114,6 +114,20 @@ def reasons(guild_id: int) -> dict[int, set[str]] :
 	found: dict[int, set[str]] = {}
 	for row in LockdownTransactions().channels(guild_id) :
 		found.setdefault(row.channel_id, set()).add(row.reason)
+	return found
+
+
+def open_state(guild: discord.Guild, deleted: Iterable[discord.abc.GuildChannel] = ()) -> dict[int, ChannelOverrides] :
+	"""What each locked channel looks like when it's open, for a snapshot that has to outlive the lock. `deleted` are
+	channels that are gone already, in case they were made in a locked category."""
+	rows = LockdownTransactions().channels(guild.id)
+	found = {row.channel_id : NewChannels.load(row.overwrites) for row in rows}
+	found |= {channel_id : overrides for channel_id, (overrides, _) in NewChannels.find(guild, rows).items()}
+	categories = {category.id : category for category in NewChannels.locked_categories(guild, rows)}
+	for channel in deleted :
+		category = categories.get(channel.category_id)
+		if category and channel.id not in found and (overrides := NewChannels.opened(channel, category)) is not None :
+			found[channel.id] = overrides
 	return found
 
 

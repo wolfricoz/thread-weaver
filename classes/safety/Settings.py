@@ -5,7 +5,7 @@ from classes.kernel.ConfigData import ConfigData
 NEEDED = {
 	"view_audit_log"  : "see who does what, for anti-nuke",
 	"manage_roles"    : "lock channels and take roles from an attacker",
-	"manage_channels" : "lock channels",
+	"manage_channels" : "lock channels, and restore deleted ones",
 	"manage_guild"    : "pause invites",
 	"kick_members"    : "kick an attacker, if you choose that response",
 	"moderate_members" : "time out raiders",

@@ -46,6 +46,8 @@ OWN_ENTRY = frozenset({
 	AuditLogAction.guild_update,
 	AuditLogAction.overwrite_create, AuditLogAction.overwrite_update, AuditLogAction.overwrite_delete,
 })
+# The start of the reason that Discord's audit log has for a channel the bot restored (classes/safety/ChannelRestore.py).
+RESTORED = "Restored from the snapshot"
 LEFT_HOW = {AuditLogAction.kick : "was kicked", AuditLogAction.ban : "was banned"}
 
 
@@ -214,6 +216,8 @@ def _in_channel(entry: discord.AuditLogEntry, again: bool = True) -> None :
 def _worth_logging(entry: discord.AuditLogEntry) -> bool :
 	"""What this bot does in channels. Of its changes to threads only closing and locking are news: it also opens quiet
 	posts again and keeps their tags in order, all day long."""
+	if entry.action == AuditLogAction.channel_create :
+		return not (entry.reason or "").startswith(RESTORED)
 	if entry.action == AuditLogAction.thread_delete :
 		return not _recall("logged", entry.guild.id, entry.target.id)
 	if entry.action == AuditLogAction.thread_update :

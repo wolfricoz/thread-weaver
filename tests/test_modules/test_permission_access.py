@@ -165,7 +165,8 @@ class TestWhoMayUseIt(CommandTestCase) :
 		self.assertEqual([await self.allowed(i) for i in (ADMIN, OWNER, MOD, OTHER)], [True, True, True, False])
 
 	async def test_other_scopes_still_follow_the_groups_alone(self) :
-		self.assertEqual([s.name for s in StaffScopes.SCOPES.values() if s.administrators], [CHANGE_PERMISSIONS])
+		self.assertEqual([s.name for s in StaffScopes.SCOPES.values() if s.administrators],
+		                 [CHANGE_PERMISSIONS, StaffScopes.RESTORE_CHANNELS])
 		self.staff_group()
 		self.assertFalse(has_scope(self.member(ADMIN), StaffScopes.FORUM_STAFF, self.server.channel(GENERAL)))
 

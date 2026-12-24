@@ -1,4 +1,4 @@
-"""/safety, /panic, /antinuke and /raid. The work is done in classes/safety/.
+"""/safety, /panic, /antinuke, /raid and /snapshot. The work is done in classes/safety/.
 
 Only the server owner changes the settings of anti-nuke and panic mode: whoever takes over a staff account could
 otherwise switch the protection off first. Raid detection is against people without power, so staff can change that.
@@ -13,19 +13,22 @@ from discord_py_utilities.permissions import check_missing_channel_permissions
 from sqlalchemy.exc import SQLAlchemyError
 
 from classes.kernel.ConfigData import ConfigData
-from classes.kernel.Modules import ModuleCog, SAFETY
+from classes.kernel.Modules import ModuleCog, SAFETY, is_enabled
 from classes.kernel.Queue import Queue
-from classes.kernel.StaffScopes import PANIC_MODE, RESTORE_ROLES, require_scope
+from classes.kernel.StaffScopes import PANIC_MODE, RESTORE_CHANNELS, RESTORE_ROLES, has_scope, require_scope
 from classes.kernel.config.utils import ConfigUtils
 from classes.permissions.Dangerous import describe_roles
 from classes.permissions.Roles import safe_name
-from classes.safety import Alerts, AntiNuke, Lockdown, Panic, RaidDetection, Settings
+from classes.safety import Alerts, AntiNuke, Lockdown, Panic, RaidDetection, ServerSnapshots, Settings
 from classes.safety.AntiNuke import AntiNukeError
+from classes.safety.ChannelRestore import RestoreError
 from classes.safety.Lockdown import CAUSES, ENDING, LockdownError
 from classes.support.PermissionNotice import humanize_permission
 from classes.support.Transformers import AnyChannelOption, TextChannelOption
 from classes.templating import fit
+from database.transactions.RestoredChannelTransactions import RestoredChannelTransactions
 from resources.configs.ConfigMapping import ConfigMapping
+from views.moderation.RestoreChannels import propose
 
 SHOWN_ROLES = 10
 NO_PINGS = discord.AllowedMentions.none()
@@ -55,7 +58,7 @@ def _explained(command) :
 	async def run(self, interaction: discord.Interaction, *args, **options) :
 		try :
 			await command(self, interaction, *args, **options)
-		except (Refused, LockdownError, AntiNukeError) as refused :
+		except (Refused, LockdownError, AntiNukeError, RestoreError) as refused :
 			await _say(interaction, f"❌ {refused}")
 		except SQLAlchemyError as e :
 			logging.error(f"/{interaction.command.qualified_name} in {interaction.guild.id}: {type(e).__name__}")
@@ -80,6 +83,20 @@ def _log_change(interaction: discord.Interaction, changes: dict) -> None :
 	Queue().add(ConfigUtils.log_change(interaction.guild, changes, user_name=interaction.user.mention))
 
 
+async def _snapshots(interaction: discord.Interaction, typed: str) -> list[app_commands.Choice[str]] :
+	"""The server's snapshots. Discord also asks for these when the command itself would be refused."""
+	guild = interaction.guild
+	if guild is None or not is_enabled(guild.id, SAFETY) :
+		return []
+	if not has_scope(interaction.user, RESTORE_CHANNELS, interaction.channel) :
+		return []
+	restored = RestoredChannelTransactions().for_server(guild.id)
+	names = [(f"{found.taken_at:%d %b %H:%M} UTC, {ServerSnapshots.LABELS[found.reason]}: "
+	          f"{len(ServerSnapshots.deleted(guild, found, restored))} deleted since", str(found.id))
+	         for found in ServerSnapshots.for_server(guild)]
+	return [app_commands.Choice(name=name, value=value) for name, value in names if typed.lower() in name.lower()][:25]
+
+
 @app_commands.guild_only()
 class SafetyCommands(ModuleCog) :
 	"""Protects the server: lock everything at once in an emergency, and get alerts."""
@@ -91,6 +108,9 @@ class SafetyCommands(ModuleCog) :
 	panic = app_commands.Group(name="panic", description="Lock the whole server in an emergency", guild_only=True)
 
 	raid = app_commands.Group(name="raid", description="Notice a raid and lock the server's open channels", guild_only=True)
+
+	snapshot = app_commands.Group(name="snapshot", description="Copies of your channels, to restore deleted ones",
+	                              guild_only=True)
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
@@ -553,6 +573,60 @@ class SafetyCommands(ModuleCog) :
 		if text is None :
 			raise Refused("There is no raid going on.")
 		await _say(interaction, text)
+
+	# == /snapshot ==
+
+	@snapshot.command(name="list", description="Show the copies of your channels from the last 7 days")
+	@require_scope(RESTORE_CHANNELS)
+	@_explained
+	async def snapshot_list(self, interaction: discord.Interaction) :
+		"""
+		While the Safety module is on, I save once a day which channels there are, with their category, permissions, settings
+		and forum tags. I also do that when anti-nuke steps in, together with the channels that were just deleted. Messages
+		are not in it. A copy is deleted after 7 days.
+
+		Permissions:
+		- Administrator, or a staff group that the server owner gave this
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		guild = interaction.guild
+		found, restored = ServerSnapshots.for_server(guild), RestoredChannelTransactions().for_server(guild.id)
+		if not found :
+			raise Refused("There are no copies yet. I make the first one within a few minutes after the module is switched on.")
+		lines = [f"- {discord.utils.format_dt(one.taken_at, 'f')}, {ServerSnapshots.LABELS[one.reason]}: "
+		         f"{len(one.channels)} channels, {len(ServerSnapshots.deleted(guild, one, restored))} deleted since"
+		         for one in found]
+		await _say(interaction, "\n".join(["**Copies of your channels**", *lines, "Restore channels with `/snapshot restore`."]))
+
+	@snapshot.command(name="restore", description="Bring deleted channels back, with their permissions and tags")
+	@app_commands.describe(snapshot="Which copy to use. Leave empty for the newest one that has deleted channels")
+	@app_commands.autocomplete(snapshot=_snapshots)
+	@require_scope(RESTORE_CHANNELS)
+	@_explained
+	async def snapshot_restore(self, interaction: discord.Interaction, snapshot: str | None = None) :
+		"""
+		Makes the channels again that were deleted since the copy was made, with their category, permissions, settings and
+		forum tags. You see which ones before anything happens. Channels that still exist are never changed.
+
+		Messages and posts can't come back. To Discord they are new channels, so settings that used the old ones have to be
+		set again. `/config permissioncheck` shows which.
+
+		Permissions:
+		- Administrator, or a staff group that the server owner gave this
+		- The bot needs Manage Channels and Manage Roles
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		guild = interaction.guild
+		if snapshot is None :
+			restored = RestoredChannelTransactions().for_server(guild.id)
+			found = next((one for one in ServerSnapshots.for_server(guild) if ServerSnapshots.deleted(guild, one, restored)), None)
+			if found is None :
+				raise Refused("None of the copies has a channel that is gone now. See them with `/snapshot list`.")
+		else :
+			found = ServerSnapshots.read(guild, int(snapshot)) if snapshot.isdecimal() and len(snapshot) < 19 else None
+			if found is None :
+				raise Refused("I don't have that copy. Pick one from the list.")
+		await propose(interaction, guild, found)
 
 
 async def setup(bot: Bot) :

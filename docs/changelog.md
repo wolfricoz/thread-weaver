@@ -116,6 +116,10 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
   and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
   gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
+- **Channel backups.** While the Safety module is on, the bot saves once a day, and whenever anti-nuke steps in, which
+  channels there are, with their category, permissions, settings and forum tags. `/snapshot restore`, or the button under an
+  anti-nuke alert, makes deleted channels again; existing channels are never changed. Messages can't come back. Backups are
+  deleted after 7 days. For Administrators, and staff groups the server owner allows.
 - **Permission check.** `/config permissioncheck` shows what the bot misses for the modules you switched on, and how to
   fix it: permissions, channels, roles it can't give, and settings that point to something that was deleted. It also lists
   the roles with dangerous permissions and how many members have each; `/antinuke switch` shows those too. Problems in
