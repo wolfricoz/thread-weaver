@@ -2,6 +2,7 @@
 import logging
 
 import pymysql
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
@@ -43,3 +44,13 @@ class DatabaseTransactions:
 		finally :
 			# Close the session to free up resources
 			session.close()
+
+	def ping_db(self) -> str :
+		"""Returns "alive" if the database answers a query, otherwise "error"."""
+		try :
+			with self.createsession() as session :
+				session.execute(text("SELECT 1"))
+			return "alive"
+		except Exception as e :
+			logging.error(f"Database ping failed: {e}", exc_info=True)
+			return "error"

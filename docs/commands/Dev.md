@@ -18,6 +18,9 @@ nav_order: 3
 
 > Reloads the environment variables from the .env file.
 
+**Permissions:**
+- `Bot Owner`
+
 ---
 
 ### `add_staff`

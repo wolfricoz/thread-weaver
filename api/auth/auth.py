@@ -1,3 +1,4 @@
+import hmac
 import ipaddress
 
 from data.env.loader import env, load_environment
@@ -55,7 +56,8 @@ class Auth():
 		if not self._TOKEN:
 			raise HTTPException(status_code=status.HTTP_412_PRECONDITION_FAILED)
 
-		if self._user_token == self._TOKEN:
+		# As in AgeVerifier, in constant time. Compared as bytes: compare_digest refuses non-ASCII text.
+		if hmac.compare_digest(self._user_token.encode(), self._TOKEN.encode()):
 			return True
 		raise HTTPException(status_code=403)
 

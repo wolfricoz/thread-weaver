@@ -275,5 +275,8 @@ Permissions:
 
 > Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it.
 
+Permissions:
+- Manage guild
+
 ---
 
