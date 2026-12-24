@@ -4,6 +4,7 @@ from .premium import router as premium_router
 from .config import router as config_router
 from .modules import router as modules_router
 from .embeds import router as embeds_router
+from .forums import router as forums_router
 
 __all__ = ["status_router", "sentry_router", "premium_router", "config_router", "modules_router",
-           "embeds_router"]
+           "embeds_router", "forums_router"]

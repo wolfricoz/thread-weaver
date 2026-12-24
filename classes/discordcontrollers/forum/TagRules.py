@@ -18,16 +18,21 @@ import discord
 import re2
 from discord_py_utilities.messages import send_message
 
+from classes.automation.common import Refused
 from classes.discordcontrollers.forum import Solved
 from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread
 from classes.kernel import Modules, Scheduler
 from classes.kernel.Queue import Queue
+from classes.support.regex import verify_regex_length
 from database.database import ForumTagRules
 from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransactions
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
+from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 
 FIX_TIME = timedelta(minutes=10)
 FIX_KIND = "tag_fix"
+# Minutes between two alerts of one rule.
+DEFAULT_COOLDOWN, MAX_COOLDOWN = 10, 1440
 
 
 class RuleType(StrEnum) :
@@ -48,6 +53,59 @@ def compile_pattern(pattern: str) :
 	options.log_errors = False
 	return re2.compile(pattern, options=options)
 
+
+# == Adding, for /forum tagrule and api/forums.py. These raise Refused. ==
+
+def find_tag(forum: discord.ForumChannel, value: str) -> discord.ForumTag :
+	"""By id (what the suggestions send) or by name (typed by hand)."""
+	found = _tag(forum, value)
+	if found is None :
+		raise Refused(f"{forum.mention} has no such tag.")
+	return found
+
+
+def _tag(forum: discord.ForumChannel, value: str) -> discord.ForumTag | None :
+	return discord.utils.find(lambda tag : str(tag.id) == value or tag.name.lower() == value.strip().lower(),
+	                          forum.available_tags)
+
+
+def add_require(forum: discord.ForumChannel, minimum: int) -> int :
+	"""A forum has one such rule; this replaces it. Returns the rule's number, as the others do in the database."""
+	ForumTagRuleTransactions().delete_type(forum.id, RuleType.REQUIRE)
+	return ForumTagRuleTransactions().add(forum.id, RuleType.REQUIRE, [], minimum=minimum)
+
+
+def add_forbid(forum: discord.ForumChannel, values: list[str]) -> list[discord.ForumTag] :
+	tags = [_tag(forum, value) for value in values]
+	if None in tags or len({tag.id for tag in tags}) != len(tags) or len(tags) not in (2, 3) :
+		raise Refused(f"Pick two or three different tags of {forum.mention}.")
+	ForumTagRuleTransactions().add(forum.id, RuleType.FORBID, [tag.id for tag in tags])
+	return tags
+
+
+def add_autotag(forum: discord.ForumChannel, value: str, pattern: str) -> discord.ForumTag :
+	tag = find_tag(forum, value)
+	if not verify_regex_length(pattern) :
+		raise Refused(f"A pattern needs {REGEX_MIN_LIMIT} to {REGEX_MAX_LIMIT} characters.")
+	try :
+		compile_pattern(pattern)
+	except re2.error :
+		raise Refused("That pattern isn't valid. Look-arounds and backreferences aren't supported.") from None
+	ForumTagRuleTransactions().add(forum.id, RuleType.AUTOTAG, [tag.id], pattern=pattern)
+	return tag
+
+
+def add_alert(forum: discord.ForumChannel, value: str, role: discord.Role | None, channel: discord.TextChannel | None,
+              cooldown: int = DEFAULT_COOLDOWN) -> discord.ForumTag :
+	tag = find_tag(forum, value)
+	if role is None and channel is None :
+		raise Refused("Pick a role to ping, a channel to post in, or both.")
+	ForumTagRuleTransactions().add(forum.id, RuleType.ALERT, [tag.id], cooldown=cooldown,
+	                               alert_role=role.id if role else None, alert_channel=channel.id if channel else None)
+	return tag
+
+
+# == Checking and acting ==
 
 def describe(rule: ForumTagRules, forum: discord.ForumChannel) -> str :
 	names = [f"**{discord.utils.escape_markdown(tag.name)}**" if (tag := forum.get_tag(tag_id)) else "*(deleted tag)*"

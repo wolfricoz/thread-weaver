@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 from discord_py_utilities.messages import send_message, send_response
 
+from classes.automation.common import Refused
 from classes.discordcontrollers.forum import Solved
 from classes.discordcontrollers.forum.PostThreads import close_post, fetch_thread
 from classes.kernel import Modules, Scheduler
@@ -27,6 +28,13 @@ REMIND_AFTER = timedelta(minutes=10)
 CLOSE_AFTER = timedelta(minutes=30)
 REMIND_KIND = "form_reminder"
 CLOSE_KIND = "form_close"
+
+
+def add_question(forum: discord.ForumChannel, question: str, required: bool) -> int :
+	"""Adds a question to the forum's form and returns its number. Raises Refused when the form is full."""
+	if len(ForumTemplateTransactions().questions(forum.id)) >= MAX_QUESTIONS :
+		raise Refused(f"A form can have {MAX_QUESTIONS} questions at most.")
+	return ForumTemplateTransactions().add(forum.id, question, required)
 
 
 def register(bot: discord.Client) -> None :

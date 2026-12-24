@@ -73,6 +73,26 @@ def solved_tag(forum: discord.ForumChannel) -> discord.ForumTag | None :
 	return discord.utils.find(lambda t : t.name.strip().lower() == SOLVED_TAG_NAME.lower(), forum.available_tags)
 
 
+async def set_up(forum: discord.ForumChannel, by: discord.abc.User, create: bool,
+                 lock: bool | None = None) -> tuple[discord.ForumTag | None, str] :
+	"""Saves the forum's Solved tag, making one if it has none and `create` is True, and whether solved posts are
+	locked. Returns the tag and why it couldn't be made."""
+	tag, problem = solved_tag(forum), ""
+	if tag is None and create :
+		try :
+			tag = await forum.create_tag(name=SOLVED_TAG_NAME, emoji="✅", moderated=True,
+			                             reason=f"Solved tag, set up by {by}")
+		except discord.Forbidden :
+			problem = "I need Manage Channels to create the tag."
+		except discord.HTTPException as e :
+			problem = f"Discord refused the tag ({e.text})."
+	settings = {"solved_tag_id" : tag.id if tag else None}
+	if lock is not None :
+		settings["lock_on_solve"] = lock
+	ForumTransactions().set_settings(forum.id, **settings)
+	return tag, problem
+
+
 def creditable(helpers: list[discord.abc.User], by: discord.abc.User, post: ForumThreads) -> list[discord.abc.User] :
 	"""Helpers that can be credited: not bots, not the person marking it, not the post's owner."""
 	seen = set()
