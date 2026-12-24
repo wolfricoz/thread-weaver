@@ -255,6 +255,8 @@ class TestListeners(CompanionTestCase) :
 			with self.subTest(result=result, tracked=tracked), \
 					patch("listeners.ThreadAutoMod.AutoMod") as automod, \
 					patch("listeners.ThreadAutoMod.Queue") as queue, \
+					patch("listeners.ThreadAutoMod.TagRules.on_new_post", new=MagicMock()), \
+					patch("listeners.ThreadAutoMod.Templates.begin") as begin, \
 					patch("listeners.ThreadAutoMod.PostCompanion.start", new=MagicMock(return_value="start")) as start, \
 					patch.object(ConfigData(), "is_ignored", return_value=False) :
 				automod.return_value.run = AsyncMock(return_value=result)
@@ -264,6 +266,7 @@ class TestListeners(CompanionTestCase) :
 				starter = SimpleNamespace(id=THREAD, channel=thread, guild=thread.guild, author=SimpleNamespace(id=OWNER))
 				run(cog.on_message(starter))
 				self.assertEqual(start.call_count, expected)
+				self.assertEqual(begin.call_count, expected)
 				if expected :
 					start.assert_called_with(thread, OWNER)
 					self.assertIn("start", [call.args[0] for call in queue.return_value.add.call_args_list])
