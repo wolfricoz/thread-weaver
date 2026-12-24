@@ -33,6 +33,7 @@ from views.moderation.RestoreChannels import RestoreChannelsButton
 from views.moderation.SpamBotAlert import SpamBotButton
 from views.roles.RolePanelView import RolePanelButton, RolePanelSelect
 from views.staffmode.ApprovalView import AnswerButton
+from views.staffmode.UndoDelete import UndoDeleteButton
 from views.tickets.ModmailControls import ModmailButton, ServerPicker
 from views.tickets.TicketControls import TicketControl
 from views.tickets.TicketPanel import TicketButton
@@ -181,7 +182,7 @@ async def setup_hook() :
 	bot.add_dynamic_items(RestoreChannelsButton)
 	bot.add_dynamic_items(SpamBotButton)
 	bot.add_dynamic_items(SuggestionVote)
-	bot.add_dynamic_items(AnswerButton)
+	bot.add_dynamic_items(AnswerButton, UndoDeleteButton)
 	directories = ["modules", "listeners", "tasks"]
 	loaded = []
 	for directory in directories :

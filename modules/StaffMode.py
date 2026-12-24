@@ -11,10 +11,11 @@ from discord.ext.commands import Bot, Cog
 from sqlalchemy.exc import SQLAlchemyError
 
 from classes.kernel.Modules import ModuleCog, SAFETY, is_enabled
-from classes.staffmode import Approvals, Protected, Role, Sessions, Settings, Setup, Watch
+from classes.staffmode import Approvals, Protected, Role, Sessions, Settings, Setup, StrictMode, Watch
 from classes.staffmode.Settings import StaffModeError
 from classes.support.Transformers import AnyChannelOption, TextChannelOption
 from classes.templating import fit
+from database.transactions.StaffModeTransactions import StaffModeTransactions
 from project.data import BOT_NAME
 
 NO_PINGS = discord.AllowedMentions.none()
@@ -55,6 +56,17 @@ async def _permission_sets(interaction: discord.Interaction, typed: str) -> list
 	        if typed.lower() in name.lower()][:25]
 
 
+async def _hidden_channels(interaction: discord.Interaction, typed: str) -> list[app_commands.Choice[str]] :
+	"""The channels that staff mode is deleting, for who can undo that."""
+	guild = interaction.guild
+	if guild is None or not is_enabled(guild.id, SAFETY) or not StrictMode.may_undo(guild, interaction.user) :
+		return []
+	found = [(row.id, channel.name) for row in StaffModeTransactions().hidden(guild.id)
+	         if (channel := guild.get_channel(row.channel_id))]
+	return [app_commands.Choice(name=f"#{name}"[:100], value=str(row_id)) for row_id, name in found
+	        if typed.lower().lstrip("#") in name.lower()][:25]
+
+
 @app_commands.guild_only()
 class StaffModeCommands(ModuleCog) :
 	"""Staff mode: staff get extra permissions for a short time, with approval and a limit on deleting."""
@@ -68,6 +80,7 @@ class StaffModeCommands(ModuleCog) :
 		self._started = False
 		Approvals.register(bot)
 		Sessions.register(bot.get_guild)
+		StrictMode.register(bot.get_guild)
 
 	@Cog.listener("on_ready")
 	async def check_after_a_start(self) :
@@ -143,6 +156,37 @@ class StaffModeCommands(ModuleCog) :
 		"""
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		await say(interaction, await Approvals.end_all(interaction.user))
+
+	@staffmode.command(name="delete", description="Premium: hide a channel, and delete it 24 hours later")
+	@app_commands.describe(channel="The channel to delete")
+	@explained
+	async def delete(self, interaction: discord.Interaction, channel: AnyChannelOption) :
+		"""
+		For servers with strict mode on. Nobody can see the channel any more, and it's deleted 24 hours later. Until then the
+		server owner and approvers can undo it. It counts for the delete cap. This is a premium feature.
+
+		Permissions:
+		- Someone in staff mode
+		- The bot needs Manage Channels and Manage Permissions in the channel
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await say(interaction, await StrictMode.hide(interaction.user, channel))
+
+	@staffmode.command(name="undo", description="Keep a channel that staff mode is deleting")
+	@app_commands.describe(channel="The hidden channel")
+	@app_commands.autocomplete(channel=_hidden_channels)
+	@explained
+	async def undo(self, interaction: discord.Interaction, channel: str) :
+		"""
+		The channel gets back the permissions it had, so everyone who could see it can see it again. The button under the
+		alert does the same.
+
+		Permissions:
+		- Server owner or an approver
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		row_id = int(channel) if channel.isascii() and channel.isdecimal() and len(channel) < 19 else 0
+		await say(interaction, await StrictMode.undo(interaction.guild, interaction.user, row_id))
 
 	# == The owner's settings ==
 
@@ -332,6 +376,22 @@ class StaffModeCommands(ModuleCog) :
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		work = Setup.protect if action.value == "add" else Setup.unprotect
 		await say(interaction, await work(interaction.user, channel))
+
+	@staffmode.command(name="strict", description="Premium: channels are only deleted through the bot, a day later")
+	@app_commands.describe(state="On or off")
+	@app_commands.choices(state=ON_OFF)
+	@explained
+	async def strict(self, interaction: discord.Interaction, state: app_commands.Choice[str]) :
+		"""
+		The Staff mode role then loses Manage Channels and Manage Permissions. Staff use `/staffmode delete` instead: it hides a
+		channel, and deletes it 24 hours later unless you or an approver undo it. This is a premium feature.
+
+		Permissions:
+		- Server owner
+		"""
+		Setup.owner_only(interaction.user)
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await say(interaction, await Setup.set_strict(interaction.user, state.value == "on"))
 
 	# == Looking ==
 

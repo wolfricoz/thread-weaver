@@ -503,7 +503,7 @@ DONE = {"kick" : "members kicked", "ban" : "members banned", "unban" : "members 
         "member_role_update" : "members' roles changed", "member_move" : "members moved in voice",
         "member_disconnect" : "members disconnected from voice", "message_pin" : "messages pinned",
         "message_unpin" : "messages unpinned", "message_bulk_delete" : "times many messages were deleted",
-        "guild_update" : "server settings changed", "overwrite_create" : "channel permissions added",
+        "channel_hide" : "channels hidden, to be deleted a day later", "guild_update" : "server settings changed", "overwrite_create" : "channel permissions added",
         "overwrite_update" : "channel permissions changed", "overwrite_delete" : "channel permissions removed"}
 MAX_DONE = 15
 

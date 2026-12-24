@@ -274,6 +274,8 @@ async def protect(by: discord.Member, channel: discord.abc.GuildChannel) -> str 
 		raise StaffModeError(f"You can pick {Settings.MAX_PROTECTED} channels. Pick a category to protect every channel in it.")
 	if why := Lockdown.refusal(guild.id, with_inside([channel], True)) :
 		raise StaffModeError(why)
+	if any(row.channel_id == channel.id for row in StaffModeTransactions().hidden(guild.id)) :
+		raise StaffModeError(f"Staff mode is deleting {channel.mention}. Undo that first, with `/staffmode undo`.")
 	_save_ids(by, ConfigMapping.STAFFMODE_PROTECTED, found | {channel.id})
 	_log(by, f"protected {channel.mention} from staff mode.")
 	inside = ", with every channel in it," if isinstance(channel, discord.CategoryChannel) else ""

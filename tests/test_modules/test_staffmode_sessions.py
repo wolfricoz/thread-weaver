@@ -19,7 +19,7 @@ from classes.kernel import Modules, Scheduler
 from classes.kernel.ConfigData import ConfigData
 from classes.permissions.Overrides import bits
 from classes.safety import AntiNuke, Panic, ServerSnapshots
-from classes.staffmode import Approvals, ApproverGuards, DeleteCap, Givers, Protected, Role, Sessions, Settings, Setup, Summary, Watch
+from classes.staffmode import Approvals, ApproverGuards, DeleteCap, Givers, Protected, Role, Sessions, Settings, Setup, StrictMode, Summary, Watch
 from classes.staffmode.Settings import StaffModeError
 from classes.support import RetentionPolicy
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -41,7 +41,7 @@ class SessionCase(base.StaffModeCase) :
 	def setUp(self) :
 		super().setUp()
 		for store in (Sessions.reset, ServerSnapshots.reset, ApproverGuards.reset, Givers.reset, Protected.reset, DeleteCap.reset,
-		              Summary.reset) :
+		              Summary.reset, StrictMode.reset) :
 			store()
 			self.addCleanup(store)
 		for place, name in ((Givers, "WAIT"), (Summary, "LATE")) :
@@ -49,6 +49,7 @@ class SessionCase(base.StaffModeCase) :
 			patcher.start()
 			self.addCleanup(patcher.stop)
 		self.addCleanup(Scheduler._handlers.pop, Sessions.END_KIND, None)
+		self.addCleanup(Scheduler._handlers.pop, StrictMode.DELETE_KIND, None)
 		self.addCleanup(Approvals.register, None)
 
 	async def set_up(self, *requesters, approval=False) :
@@ -75,9 +76,10 @@ class SessionCase(base.StaffModeCase) :
 		patcher = patch.object(Sessions, "now", return_value=datetime.now(timezone.utc) + timedelta(**time))
 		patcher.start()
 		self.addCleanup(patcher.stop)
-		patcher = patch.object(Approvals, "now", Sessions.now)
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		for place in (Approvals, StrictMode) :
+			patcher = patch.object(place, "now", Sessions.now)
+			patcher.start()
+			self.addCleanup(patcher.stop)
 
 	def restart(self) :
 		self.forget()
@@ -88,6 +90,7 @@ class SessionCase(base.StaffModeCase) :
 		Protected.reset()
 		DeleteCap.reset()
 		Summary.reset()
+		StrictMode.reset()
 
 	async def due(self, when) :
 		"""The minute's check of timed actions."""

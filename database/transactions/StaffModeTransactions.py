@@ -249,5 +249,11 @@ class StaffModeTransactions(DatabaseTransactions) :
 		return self._change(update(StaffModePendingDeletes).where(
 			StaffModePendingDeletes.id == row_id, StaffModePendingDeletes.state == before).values(state=after)) > 0
 
+	def postpone_hidden(self, row_id: int, before: str, until: datetime) -> bool :
+		"""It waits again, until then."""
+		return self._change(update(StaffModePendingDeletes).where(
+			StaffModePendingDeletes.id == row_id, StaffModePendingDeletes.state == before).values(
+			state=WAITING, delete_at=until)) > 0
+
 	def forget_hidden(self, row_id: int) -> None :
 		self._change(delete(StaffModePendingDeletes).where(StaffModePendingDeletes.id == row_id))

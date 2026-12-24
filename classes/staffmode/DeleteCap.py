@@ -11,7 +11,7 @@ Every channel, role or webhook that someone in staff mode deletes counts, over t
   first takes the role, and a channel never comes back twice (ChannelRestore).
 - It counts per person, not per session: ending staff mode and starting again doesn't reset it. Each deletion is on the
   session's row, so it counts across a restart too.
-- What the bot deletes itself doesn't count. Channels hidden with /staffmode delete have their own limit (StrictMode.py).
+- What the bot deletes itself doesn't count. A channel hidden with /staffmode delete does (StrictMode.py), and comes back.
 - Roles and webhooks count, but there is no copy of them to restore.
 """
 import asyncio
@@ -69,23 +69,33 @@ def on_entry(entry: discord.AuditLogEntry) -> None :
 	what = COUNTED.get(entry.action)
 	if what is None or entry.user_id is None or is_own_change(entry) :
 		return
-	guild, key, now = entry.guild, (entry.guild.id, entry.user_id), _now()
-	deleted = now, what, getattr(entry.target, "id", None) or 0
+	guild, key = entry.guild, (entry.guild.id, entry.user_id)
 	session = Sessions.running(guild.id).get(entry.user_id)
 	session_id = session.id if session else _caught.get(key)
 	if session_id is None :
 		return
-	since = now - Settings.window(guild.id).total_seconds()
-	times = [*_known(key, since), deleted]
-	_deleted[key] = times
-	try :
-		StaffModeTransactions().note(session_id, entry.action.name, int(now), deleted[1:], MAX_TARGETS)
-	except SQLAlchemyError as e :
-		logging.error(f"Staff mode: a deletion in {guild.id} couldn't be saved: {type(e).__name__}")
+	number = count(guild, entry.user_id, session_id, entry.action.name, what, getattr(entry.target, "id", None) or 0)
 	# If stop() is busy with this session, it picks this one up. A new session of the same member is stopped by itself.
-	if len(times) > Settings.cap(guild.id) and _caught.get(key) != session_id :
+	if number > Settings.cap(guild.id) and _caught.get(key) != session_id :
 		_caught[key] = session_id
 		spawn(stop(guild, entry.user_id, session_id), "the delete cap")
+
+
+def count(guild: discord.Guild, member_id: int, session_id: int, action: str, what: str, target_id: int) -> int :
+	"""Notes one deletion. Returns how many there are now within the window."""
+	key, now = (guild.id, member_id), _now()
+	_deleted[key] = [*_known(key, now - Settings.window(guild.id).total_seconds()), (now, what, target_id)]
+	try :
+		StaffModeTransactions().note(session_id, action, int(now), (what, target_id), MAX_TARGETS)
+	except SQLAlchemyError as e :
+		logging.error(f"Staff mode: a deletion in {guild.id} couldn't be saved: {type(e).__name__}")
+	return len(_deleted[key])
+
+
+def has_room(guild: discord.Guild, member_id: int) -> bool :
+	"""Whether this member can delete one more without passing the cap. For strict mode, which refuses instead."""
+	since = _now() - Settings.window(guild.id).total_seconds()
+	return len(_known((guild.id, member_id), since)) < Settings.cap(guild.id)
 
 
 def is_busy(key: Sessions.Member) -> bool :
@@ -133,7 +143,9 @@ async def stop(guild: discord.Guild, member_id: int, session_id: int) -> None :
 		lines.append("I'm bringing the channels back now. You get another message when that's done.")
 	log(guild, "\n".join(lines))
 	Alerts.send(guild, "\n".join(lines))
+	from classes.staffmode import StrictMode  # it uses this file
 	try :
+		await StrictMode.undo_by(guild, member_id)
 		await _restore(guild, key, since)
 	finally :
 		if _caught.get(key) == session_id :

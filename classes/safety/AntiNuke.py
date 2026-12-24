@@ -340,7 +340,8 @@ async def _strip(guild: discord.Guild, member: discord.Member, threat: Threat) -
 
 
 async def _end_staff_mode(guild: discord.Guild, member: discord.Member) -> bool :
-	from classes.staffmode import Sessions  # it uses the alerts and panic mode, which use this module's neighbours
+	from classes.staffmode import Sessions, StrictMode  # they use the alerts and panic mode, which use this module's neighbours
+	spawn(StrictMode.undo_by(guild, member.id), "bringing back what staff mode was deleting")
 	try :
 		return await Sessions.end(guild, member.id, "revoked", "anti-nuke stepped in") is not None
 	except SQLAlchemyError as e :
