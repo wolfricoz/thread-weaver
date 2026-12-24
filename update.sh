@@ -21,6 +21,11 @@ if [ "$BEFORE_PULL" != "$AFTER_PULL" ] && [ ! -f "$PENDING" ]; then
     echo "$BEFORE_PULL" > "$PENDING"
 fi
 
+if [ ! -f "$PENDING" ] && [ ! -f .switchover-done ]; then
+    # An older update.sh pulled this version. It didn't migrate the database, so that still has to happen.
+    echo "$BEFORE_PULL" > "$PENDING"
+fi
+
 if [ ! -f "$PENDING" ]; then
     echo "No updates found. Skipping restart."
     exit 0
