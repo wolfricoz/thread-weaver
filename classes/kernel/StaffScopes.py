@@ -95,6 +95,7 @@ MANAGE_FEEDS = "feeds.manage"
 MANAGE_TICKETS = "tickets.manage"
 HANDLE_TICKETS = "tickets.handle"
 UNCLAIM_TICKETS = "tickets.unclaim"
+ANNOUNCE = "networks.announce"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -136,6 +137,8 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(MANAGE_ANALYTICS, "set up the weekly digest", ADMINS, ("manage_guild",), serverwide=True),
 	Scope(MANAGE_STICKY, "set up sticky messages", MODERATORS_UP, ("manage_messages",)),
 	Scope(LOCK_CHANNELS, "lock and unlock channels", MODERATORS_UP, ("manage_channels",)),
+	# From the home server it posts in other servers too, where this person may not be staff.
+	Scope(ANNOUNCE, "post announcements in every server of the network", NOBODY, ("administrator",), serverwide=True),
 )}
 
 

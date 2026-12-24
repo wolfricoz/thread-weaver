@@ -25,7 +25,7 @@ from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
 	BoosterRoles, Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
-	RolePanels, SavedEmbeds, ScheduledActions, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags, \
+	RolePanels, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags, \
 	TicketTypes, Tickets  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
@@ -53,6 +53,7 @@ NOT_A_MEMBER = {
 	"channel_id" : "a channel", "message_id" : "the bot's own message",
 	"staff_role_id" : "a role", "parent_id" : "a channel",
 	"old_channel_id" : "a channel", "new_channel_id" : "a channel",
+	"network_id" : "a server network", "home_server_id" : "a server",
 	"type_id" : "a ticket type", "controls_id" : "the bot's own message",
 }
 # Tables that hold a member's ID but aren't registered, with the reason. Prefer registering without an erase function.
@@ -104,6 +105,11 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    AutomodInfractions(server_id=HERE, member_id=member, rule_type="forum_length", action="delete", channel_id=17),
 	    CountingChannels(channel_id=thread, server_id=HERE, mode="reset", last_counter_id=member),
 	    Staff(uid=member, role="dev"))
+	home = 17600 + offset
+	ServerTransactions().add(home, "", "Home", 5, "", True)
+	network = ServerNetworks(name="Shops", owner_id=member, home_server_id=home)
+	add(network)
+	add(ServerNetworkMembers(network_id=network.id, server_id=home, added_by=member))
 	add(ModmailBlocks(server_id=HERE, user_id=member, reason="Spam", blocked_by=other))
 	kind = TicketTypes(server_id=HERE, name=f"Help {offset}", staff_role_id=1, mode="thread", parent_id=1)
 	add(kind)

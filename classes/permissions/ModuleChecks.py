@@ -17,8 +17,10 @@ from classes.kernel import Modules, StaffScopes
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.PermissionChecks import CHANNEL, ERROR, NOT_SET, ROLE, SERVER, Check, channel, checks_for, \
 	given, picked, role_setting, said, server, setting
+from classes.kernel.AccessControl import AccessControl
 from classes.logging.LogRouter import CHANNEL_KEYS, LogCategory, LogRouter
 from classes.moderation import Cases
+from classes.networks import Networks
 from classes.permissions.Roles import automatic_role_problem, safe_name
 from classes.roles import RolePanels, RolePicks
 from classes.safety import AntiNuke, Lockdown, RaidDetection, Settings
@@ -265,3 +267,10 @@ def utility(guild: discord.Guild) -> Iterator[Check] :
 		yield said("Lock schedules", f"I can't lock {where.mention}: {why}", channel=where)
 	if ConfigData().get_toggle(guild.id, ConfigMapping.AFK_NICKNAME) :
 		yield server(guild, "manage_nicknames", "put [AFK] in front of the names of members who are away")
+
+
+@checks_for(Modules.NETWORKS)
+def networks(guild: discord.Guild) -> Iterator[Check] :
+	network = Networks.network_of(guild)
+	if network is not None and not AccessControl().is_premium(network.home_server_id) :
+		yield said("Server network", "The network is paused: its home server has no premium.", optional=True)

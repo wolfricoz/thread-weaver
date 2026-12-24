@@ -821,6 +821,28 @@ class RestoredChannels(Base) :
 	started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class ServerNetworks(Base) :
+	"""Servers of one owner that are linked, with the home server they follow (classes/networks/Networks.py)."""
+	__tablename__ = "server_networks"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	name: Mapped[str] = mapped_column(String(100))
+	owner_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The network goes with its home server's data, so the other servers aren't stuck in it.
+	home_server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), unique=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ServerNetworkMembers(Base) :
+	"""A server in a network, the home server too. A server is in one network at most."""
+	__tablename__ = "server_network_members"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	network_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("server_networks.id", ondelete="CASCADE"), index=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), unique=True)
+	added_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

@@ -49,6 +49,7 @@ BOOSTS = "BOOSTS"
 ANALYTICS = "ANALYTICS"
 FEEDS = "FEEDS"
 TICKETS = "TICKETS"
+NETWORKS = "NETWORKS"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
@@ -96,6 +97,8 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       covers=("FeedCommands", "FeedTask")),
 	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",
 	       covers=("TicketCommands", "TicketListener", "TicketTask", "ModmailCommands", "ModmailDMs")),
+	Module(NETWORKS, "Networks", "Premium: links servers with the same owner, to share roles and announcements.",
+	       covers=("NetworkCommands",)),
 )}
 
 

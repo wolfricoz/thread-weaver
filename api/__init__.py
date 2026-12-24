@@ -151,6 +151,13 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	DELETE /utility/{guildid}/locks/{scheduleid}                    channels.lock
 	GET    /analytics/{guildid}/digest                              analytics.manage
 	PUT    /analytics/{guildid}/digest                              analytics.manage
+
+	Server networks: networks.py
+	GET    /networks/{guildid}                                      networks.announce
+	POST   /networks/{guildid}                                      owner; starts one, with this server as its home
+	DELETE /networks/{guildid}                                      owner; in the home server
+	POST   /networks/{guildid}/servers                              owner; of both servers
+	DELETE /networks/{guildid}/servers/{serverid}                   owner; this server itself: it leaves
 """
 from .status import router as status_router
 from .sentry import router as sentry_router
@@ -171,8 +178,10 @@ from .feeds import router as feeds_router
 from .boosts import router as boosts_router
 from .utility import router as utility_router
 from .analytics import router as analytics_router
+from .networks import router as networks_router
 
 __all__ = ["status_router", "sentry_router", "premium_router", "config_router", "modules_router",
            "embeds_router", "forums_router", "moderation_router", "safety_router",
            "logging_router", "settings_router", "roles_router", "automation_router", "tickets_router",
-           "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router"]
+           "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router",
+           "networks_router"]

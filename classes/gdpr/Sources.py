@@ -20,8 +20,8 @@ from data.enums.Cases import CaseType
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Boosts, ChannelSnapshots, \
 	Config, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
-	RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, \
-	Tags, TicketTypes, Tickets
+	RolePanels, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Servers, Staff, \
+	StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
@@ -481,6 +481,28 @@ def _owned(user_id: int) -> list[Record] :
 register("Servers you own", _owned, lambda user_id : GdprTransactions().apply(
 	update(Servers).where(Servers.owner_id == user_id, _LEFT).values(owner_id=None, owner="")), tables=("servers",),
          on_removal="Your name and ID are removed from servers I have left. While I'm in a server, I need to know its owner.")
+
+# A network of a home server the bot is in works because it knows the owner, like the server itself. Not by `active`,
+# which is off for every server for a moment each hour (tasks/ServerTasks.py).
+_HOME_LEFT = ServerNetworks.home_server_id.in_(select(Servers.id).where(Servers.deleted_at.is_not(None)))
+
+
+def _networks(user_id: int) -> list[Record] :
+	left = {row.id for row in GdprTransactions().rows(select(ServerNetworks).where(_HOME_LEFT))}
+	return [Record(f"Your server network {row.name}, made {day(row.created_at)}", row.home_server_id, kept=row.id not in left)
+	        for row in GdprTransactions().rows(select(ServerNetworks).where(ServerNetworks.owner_id == user_id)
+	                                           .order_by(ServerNetworks.id))] + \
+		[Record(f"You added this server to a network, {day(row.created_at)}", row.server_id)
+		 for row in GdprTransactions().rows(select(ServerNetworkMembers).where(ServerNetworkMembers.added_by == user_id)
+		                                    .order_by(ServerNetworkMembers.id))]
+
+
+register("Server networks", _networks, lambda user_id : GdprTransactions().apply(
+	delete(ServerNetworks).where(ServerNetworks.owner_id == user_id, _HOME_LEFT),
+	update(ServerNetworkMembers).where(ServerNetworkMembers.added_by == user_id).values(added_by=NOBODY)),
+         tables=("server_networks", "server_network_members"),
+         on_removal="Your ID is removed from the servers you added. A network whose home server I have left is deleted. While "
+                    "I'm in the home server, I need to know whose network it is; delete it with /network delete.")
 
 register("The bot's own team", lambda user_id : [
 	Record(f"You are on the team, as {row.role}") for row in

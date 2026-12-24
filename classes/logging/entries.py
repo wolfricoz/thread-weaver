@@ -512,6 +512,14 @@ def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
 
 
+def left_network(server: str | None) -> LogEntry :
+	"""A server was taken out of its network, because it has another owner (classes/networks/Networks.py). `server` is its
+	name, for the log of the home server; None in the log of the server itself."""
+	which = f"**{plain(server)}**" if server else "This server"
+	return LogEntry(f"🔗 {which} was taken out of the server network, because it has another owner now. Roles that members "
+	                f"already have stay.")
+
+
 # == Automod hits (classes/automod/Engine.py). A hit that became a case is logged by the case. ==
 
 def automod_hit(member_id: int, channel_id: int, broken: list[tuple[str, str]], done) -> LogEntry :
