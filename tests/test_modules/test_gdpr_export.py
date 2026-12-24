@@ -25,7 +25,7 @@ from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, Base, Boosts, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
 	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
 	SavedEmbeds, Tags, \
-	ScheduledActions, Staff, Tickets, TicketTypes  # noqa: E402
+	ModmailBlocks, ScheduledActions, Staff, Tickets, TicketTypes  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
@@ -92,6 +92,7 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    SavedEmbeds(server_id=HERE, name=f"e{offset}", embed="{}", created_by=member),
 	    Tags(server_id=HERE, name=f"t{offset}", text="Hi", created_by=member),
 	    Staff(uid=member, role="dev"))
+	add(ModmailBlocks(server_id=HERE, user_id=member, reason="Spam", blocked_by=other))
 	kind = TicketTypes(server_id=HERE, name=f"Help {offset}", staff_role_id=1, mode="thread", parent_id=1)
 	add(kind)
 	add(Tickets(server_id=HERE, number=offset + 1, type_id=kind.id, opener_id=member, thread_id=thread, source="panel",
@@ -170,6 +171,12 @@ class TestExport(GdprCase) :
 		self.assertEqual([record.kept for record in (closed, still_open, handled, ended)], [False, True, False, False])
 		self.assertEqual((handled.text, ended.text.split(",")[1]), ("Ticket 3, Help 0: you handled it", " Help 0: you closed it"))
 
+	def test_modmail_blocks(self) :
+		blocked, placed = self.records(ME)["Modmail blocks"][0], self.records(OTHER)["Modmail blocks"][0]
+		self.assertTrue(blocked.kept)
+		self.assertIn("Reason: Spam", blocked.text)
+		self.assertNotIn("Spam", placed.text)
+
 	def test_cases(self) :
 		about, note = self.records(ME)["Moderation cases"]
 		self.assertIn("about you: spam", about.text)
@@ -183,7 +190,7 @@ class TestExport(GdprCase) :
 		self.assertNotIn(str(OTHER), mine.replace(f"for <@{OTHER}>", ""), "only the summary ME wrote names OTHER")
 		found = {title : records for title, records in self.records(OTHER).items() if records}
 		self.assertEqual(set(found), {"Forum posts", "Solve credits", "Permission changes", "Moderation cases",
-		                              "Server settings that name you", "Tickets"})
+		                              "Server settings that name you", "Tickets", "Modmail blocks"})
 		self.assertEqual(found["Permission changes"][0].text.split(", ", 1)[1], "run by staff: a change that names you")
 		self.assertFalse(any(self.records(777).values()))
 		self.assertFalse(any(self.records(int(str(ME)[:-1])).values()), "part of an ID is not the ID")

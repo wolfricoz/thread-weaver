@@ -87,6 +87,7 @@ class ConfigMapping(StrEnum) :
 	BOOST_THANKS_CHANNEL = "BOOST_THANKS_CHANNEL"
 	BOOST_THANKS_TEXT = "BOOST_THANKS_TEXT"
 	# The ID of a saved embed.
+	MODMAIL_ANONYMOUS = "MODMAIL_ANONYMOUS"
 	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
 
 
@@ -160,7 +161,15 @@ boost_settings = [
 	ConfigMapping.BOOST_THANKS_EMBED,
 ]
 
+# Set with /modmail setup, not /config.
+ticket_settings = [
+	ConfigMapping.MODMAIL_ANONYMOUS,
+]
+
 docs = {
+	# == tickets ==
+	ConfigMapping.MODMAIL_ANONYMOUS  : "Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.",
+
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
 	ConfigMapping.AUTOMOD_WARN_LOG   : "The channel ID specifically for logging user warnings and infraction thresholds.",

@@ -109,7 +109,7 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 	# == Tickets ==
 
 	@app_commands.command(name="close", description="Close this ticket")
-	@app_commands.describe(reason="Why; everyone in the ticket sees it")
+	@app_commands.describe(reason="Why; the member and everyone in the ticket see it")
 	async def close(self, interaction: discord.Interaction, reason: app_commands.Range[str, 1, MAX_REASON] | None = None) :
 		"""
 		Closes the ticket you use it in, like its Close button. The thread is locked and archived, and stays on Discord. A

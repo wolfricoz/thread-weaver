@@ -15,7 +15,7 @@ from classes.utility import Afk
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
 	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
-	Servers, Staff, Tags, Tickets, TicketTypes
+	ModmailBlocks, Servers, Staff, Tags, Tickets, TicketTypes
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -251,6 +251,26 @@ register("Tickets", _tickets, _erase_tickets, tables=("tickets",),
          on_removal="The records of your closed tickets are deleted, and your name is taken off tickets you handled. A ticket "
                     "that is still open needs its record; that goes 90 days after it closes. The threads themselves are on "
                     "Discord: ask the server's staff about them.")
+
+
+# Blocks have no end date yet; proposed for the GDPR review: kept until staff lift them.
+
+def _modmail_blocks(user_id: int) -> list[Record] :
+	with DatabaseTransactions().createsession() as session :
+		rows = session.scalars(select(ModmailBlocks).where(
+			or_(ModmailBlocks.user_id == user_id, ModmailBlocks.blocked_by == user_id)).order_by(ModmailBlocks.id)).all()
+	return [Record(f"{day(row.created_at)}: you can't message the staff through me. Reason: {row.reason}", row.server_id, kept=True)
+	        if row.user_id == user_id else Record(f"{day(row.created_at)}: you blocked a member from modmail", row.server_id)
+	        for row in rows]
+
+
+def _erase_modmail_blocks(user_id: int) -> int :
+	return GdprTransactions().apply(update(ModmailBlocks).where(ModmailBlocks.blocked_by == user_id).values(blocked_by=None))
+
+
+register("Modmail blocks", _modmail_blocks, _erase_modmail_blocks, tables=("modmail_blocks",),
+         on_removal="A block stays until the server's staff lift it, or it wouldn't stop anyone. Your name is taken off blocks "
+                    "that you placed.")
 
 
 # == Permission changes and channel snapshots (14, 11) ==

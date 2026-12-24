@@ -17,6 +17,7 @@ table only has its record (who, which type, when, who closed it and why) and nev
 """
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import partial
 
@@ -45,8 +46,8 @@ from database.transactions.TicketTransactions import TicketTransactions
 from views.forum.TemplateModal import TemplateModal
 from views.tickets import TicketControls
 
-# Where a ticket came from (tickets.source).
-PANEL = "panel"
+# Where a ticket came from (tickets.source). In a modmail ticket the member is in their DMs, not in the thread.
+PANEL, MODMAIL = "panel", "modmail"
 
 DEFAULT_OPENING = "Hi {user}, thanks for your message. Tell us what it's about, and the staff will answer here."
 MAX_MESSAGE = 2000
@@ -61,6 +62,18 @@ _problems = Window(1, 3600)
 # Runs when a ticket closes, while its thread is still open and complete: transcripts (item 07-5) hook in here with
 # BEFORE_ARCHIVE.append(fn), where fn is async (Tickets, discord.Thread) -> None. A failing one doesn't stop the closing.
 BEFORE_ARCHIVE: list[Callable[[Tickets, discord.Thread], Awaitable[None]]] = []
+
+
+@dataclass(frozen=True)
+class Contact :
+	"""What modmail does differently. Set by classes/tickets/Modmail.py, which needs this file to load."""
+	check: Callable[[discord.Guild, int], None]  # raises Refused for a blocked member (their id)
+	make: Callable[[Tickets, TicketTypes, discord.Member, discord.Embed | None], Awaitable[discord.Thread]]
+	# Tells the member something by DM; keep=True adds the button that keeps the conversation open.
+	tell: Callable[..., Awaitable[None]]
+
+
+contact: Contact | None = None
 
 
 def reset() -> None :
@@ -118,6 +131,10 @@ def _check_may(ticket: Tickets, member: discord.Member, thread: discord.Thread |
 def what_is_kept(guild: discord.Guild, kind: TicketTypes) -> str :
 	"""What is stored of a ticket, as told to the member when it opens. It has to be true: when transcripts are built
 	(07-5 and 07-6), their sentence, with the server's retention, goes here and nowhere else."""
+	if kind.contact :
+		return (f"Your messages are passed on to a private thread on the server. It stays there after the conversation ends, "
+		        f"until the server's staff delete it. I don't store what is written. I do keep a record of the conversation (who "
+		        f"started it, when, who handled it and why it was closed) until {TICKET_RETENTION_DAYS} days after it ends.")
 	return (f"When it's closed, this thread stays on Discord until the server's staff delete it. I don't store what is written "
 	        f"here. I do keep a record of the ticket (who opened it, when, who handled it and why it was closed) until "
 	        f"{TICKET_RETENTION_DAYS} days after it closes.")
@@ -129,6 +146,8 @@ def who_reads(guild: discord.Guild, kind: TicketTypes) -> str :
 	if kind.mode == Panels.FORUM :
 		who = "Everyone on the server" if Panels.everyone_reads(parent) else f"Everyone who can see {parent.mention}"
 		return f"⚠️ This ticket is not private. {who} can read it."
+	if kind.contact :
+		return f"Only **{safe_name(role.name)}** and members who manage the staff's threads can read what you send."
 	return f"Only you, **{safe_name(role.name)}** and members who manage this channel's threads can read this ticket."
 
 
@@ -158,7 +177,7 @@ async def begin(interaction: discord.Interaction, kind: TicketTypes) -> None :
 	"""A member pressed the button of a type: warns them if the ticket is public, asks the form, then opens it."""
 	member = interaction.user
 	if existing := await _open_one(member.guild, member.id, kind.id) :
-		raise Refused(f"You already have an open ticket of this kind: <#{existing.thread_id}>")
+		raise Refused(_already(kind, existing))
 	_check_can_open(kind, member)
 	if kind.mode == Panels.FORUM :
 		await interaction.response.send_message(
@@ -166,6 +185,12 @@ async def begin(interaction: discord.Interaction, kind: TicketTypes) -> None :
 			allowed_mentions=NO_PINGS, view=TicketControls.ConfirmPublic(partial(_ask, kind=kind)))
 		return
 	await _ask(interaction, kind)
+
+
+def _already(kind: TicketTypes, ticket: Tickets) -> str :
+	if kind.contact :
+		return "You're already talking to the staff. Go on in your direct messages with me."
+	return f"You already have an open ticket of this kind: <#{ticket.thread_id}>"
 
 
 async def _ask(interaction: discord.Interaction, kind: TicketTypes) -> None :
@@ -184,6 +209,8 @@ async def _ask(interaction: discord.Interaction, kind: TicketTypes) -> None :
 
 async def _opened(member: discord.Member, kind: TicketTypes, form: discord.Embed | None) -> str :
 	thread = await open_ticket(member, kind.id, form)
+	if kind.contact :
+		return "I sent you a direct message. Write to the staff there."
 	return f"Your ticket is open: {thread.mention}"
 
 
@@ -202,11 +229,15 @@ async def _open_one(guild: discord.Guild, member_id: int, type_id: int) -> Ticke
 
 def _check_can_open(kind: TicketTypes, member: discord.Member) -> None :
 	guild, parent = member.guild, member.guild.get_channel(kind.parent_id)
+	if kind.contact :
+		contact.check(guild, member.id)
 	if why := Panels.problem_of(guild, kind) :
 		told = not _problems.allows(kind.id) or LogRouter.post(
 			guild, LogCategory.MODERATION, entries.ticket_problem(kind.name, why))
 		raise Refused("This ticket can't be opened now. " + ("The staff have been told what to fix." if told
 		                                                     else "Please tell the server's staff."))
+	if kind.contact :  # they don't have to get into the thread
+		return
 	allowed = parent.permissions_for(member)
 	if not allowed.view_channel or not allowed.send_messages_in_threads :
 		raise Refused("You can't open this ticket: you have no access to the channel it would be in.")
@@ -220,14 +251,14 @@ async def open_ticket(member: discord.Member, type_id: int, form: discord.Embed 
 		raise Refused("This kind of ticket no longer exists.")
 	_check_can_open(kind, member)
 	if existing := await _open_one(guild, member.id, kind.id) :
-		raise Refused(f"You already have an open ticket of this kind: <#{existing.thread_id}>")
+		raise Refused(_already(kind, existing))
 	if not _openings.allows((guild.id, member.id)) :
 		raise Refused("You opened a lot of tickets in a short time. Try again in an hour.")
-	ticket = rows.open(guild.id, kind.id, member.id, PANEL)
+	ticket = rows.open(guild.id, kind.id, member.id, MODMAIL if kind.contact else PANEL)
 	if ticket is None :
 		raise Refused("You already have an open ticket of this kind.")
 	try :
-		make = _make_post if kind.mode == Panels.FORUM else _make_thread
+		make = contact.make if kind.contact else _make_post if kind.mode == Panels.FORUM else _make_thread
 		thread = await make(ticket, kind, member, form)
 	except Exception as e :
 		rows.discard(ticket.id)
@@ -301,18 +332,18 @@ async def _make_post(ticket: Tickets, kind: TicketTypes, member: discord.Member,
 # == Claiming ==
 
 async def press_claim(interaction: discord.Interaction, ticket: Tickets) -> None :
-	_check_open(ticket)
-	_check_staff(ticket, interaction.user, interaction.channel)
+	check_open(ticket)
+	check_staff(ticket, interaction.user, interaction.channel)
 	await answer(interaction, lambda : claim_by(ticket.id, interaction.guild, interaction.user))
 
 
 async def press_unclaim(interaction: discord.Interaction, ticket: Tickets) -> None :
-	_check_open(ticket)
+	check_open(ticket)
 	_check_may_unclaim(ticket, interaction.user, interaction.channel)
 	await answer(interaction, lambda : unclaim_by(ticket.id, interaction.guild, interaction.user))
 
 
-def _check_staff(ticket: Tickets, member: discord.Member, thread: discord.Thread | None) -> None :
+def check_staff(ticket: Tickets, member: discord.Member, thread: discord.Thread | None) -> None :
 	if not is_staff(member, TicketTransactions().type(ticket.type_id), thread) :
 		raise Refused("Only staff can do that.")
 	if member.id == ticket.opener_id :
@@ -330,12 +361,12 @@ async def claim_by(ticket_id: int, guild: discord.Guild, by: discord.Member) -> 
 	"""Someone takes a ticket; returns the answer for them."""
 	rows = TicketTransactions()
 	ticket = rows.get(ticket_id)
-	_check_open(ticket)
-	thread = await _open_thread(guild, ticket)
-	_check_staff(ticket, by, thread)
+	check_open(ticket)
+	thread = await open_thread(guild, ticket)
+	check_staff(ticket, by, thread)
 	if not rows.claim(ticket.id, by.id) :
 		taken = rows.get(ticket.id)
-		_check_open(taken)
+		check_open(taken)
 		raise Refused("You already claimed this ticket." if taken.claimed_by == by.id else
 		              f"<@{taken.claimed_by}> already claimed this ticket.")
 	await _show_claim(ticket, thread, f"🙋 {by.mention} is handling this ticket.")
@@ -347,8 +378,8 @@ async def unclaim_by(ticket_id: int, guild: discord.Guild, by: discord.Member) -
 	"""Someone releases a ticket; returns the answer for them."""
 	rows = TicketTransactions()
 	ticket = rows.get(ticket_id)
-	_check_open(ticket)
-	thread = await _open_thread(guild, ticket)
+	check_open(ticket)
+	thread = await open_thread(guild, ticket)
 	_check_may_unclaim(ticket, by, thread)
 	if not rows.unclaim(ticket.id, ticket.claimed_by) :
 		raise Refused("This ticket just changed. Try again.")
@@ -358,7 +389,7 @@ async def unclaim_by(ticket_id: int, guild: discord.Guild, by: discord.Member) -
 	return f"Ticket #{ticket.number} can be claimed again."
 
 
-async def _open_thread(guild: discord.Guild, ticket: Tickets) -> discord.Thread :
+async def open_thread(guild: discord.Guild, ticket: Tickets) -> discord.Thread :
 	try :
 		return await _thread_of(guild, ticket)
 	except ThreadGone :
@@ -381,10 +412,11 @@ async def _show_claim(ticket: Tickets, thread: discord.Thread, text: str) -> Non
 
 async def press_close(interaction: discord.Interaction, ticket: Tickets) -> None :
 	"""The Close button, and /ticket close without a reason."""
-	_check_open(ticket)
+	check_open(ticket)
 	_check_may(ticket, interaction.user, interaction.channel)
 	kind = TicketTransactions().type(ticket.type_id)
-	note = "Everyone who can read the ticket sees it." if kind.mode == Panels.FORUM else "The member and the staff see it."
+	note = "The member gets it by DM." if kind.contact else "Everyone who can read the ticket sees it." \
+		if kind.mode == Panels.FORUM else "The member and the staff see it."
 
 	async def submitted(inter: discord.Interaction, reason: str) -> None :
 		await answer(inter, lambda : close_by(ticket.id, inter.guild, inter.user, reason))
@@ -392,7 +424,7 @@ async def press_close(interaction: discord.Interaction, ticket: Tickets) -> None
 	await interaction.response.send_modal(TicketControls.CloseModal(ticket.number, note, submitted))
 
 
-def _check_open(ticket: Tickets | None) -> None :
+def check_open(ticket: Tickets | None) -> None :
 	if ticket is None or ticket.closed_at is not None or ticket.thread_id is None :
 		raise Refused("This ticket is already closed.")
 
@@ -407,7 +439,7 @@ async def _thread_of(guild: discord.Guild, ticket: Tickets) -> discord.Thread :
 async def close_by(ticket_id: int, guild: discord.Guild, by: discord.Member, reason: str | None) -> str :
 	"""Someone closes a ticket; returns the answer for them."""
 	ticket = TicketTransactions().get(ticket_id)
-	_check_open(ticket)
+	check_open(ticket)
 	try :
 		thread = await _thread_of(guild, ticket)
 	except ThreadGone :
@@ -435,7 +467,7 @@ async def close(ticket: Tickets, thread: discord.Thread, by: discord.Member | No
 			logging.error(f"A step before closing ticket {ticket.id} failed: {type(e).__name__}", exc_info=True)
 	message = None
 	try :
-		message = await thread.send(_closed_text(by, reason), view=TicketControls.reopen_button(ticket),
+		message = await thread.send(_closed_text(ticket, by, reason), view=TicketControls.reopen_button(ticket),
 		                            allowed_mentions=NO_PINGS)
 		await _archive(thread)
 	except discord.NotFound :  # the thread was deleted just now, so the ticket is closed all the same
@@ -447,10 +479,16 @@ async def close(ticket: Tickets, thread: discord.Thread, by: discord.Member | No
 			await _remove(message)
 		raise Refused("Discord didn't let me close the ticket. Check my permissions in its channel.") from None
 	_closed(guild, closed, by)
+	if ticket.source == MODMAIL and (by is None or by.id != ticket.opener_id) :
+		why = f"\n**Reason:** {reason}" if reason else ""
+		await contact.tell(guild, ticket, f"🔒 Your conversation with the staff of **{safe_name(guild.name)}** was closed.{why}\n"
+		                                  f"Send me a new message to start another one.")
 
 
-def _closed_text(by: discord.Member | None, reason: str | None) -> str :
+def _closed_text(ticket: Tickets, by: discord.Member | None, reason: str | None) -> str :
 	who = f" by {by.mention}" if by else ""
+	if by and ticket.source == MODMAIL and by.id == ticket.opener_id :
+		who = " by the member"  # a mention can add them to the thread
 	why = f"\n**Reason:** {reason}" if reason else ""
 	return f"🔒 This ticket was closed{who}.{why}"
 
@@ -508,6 +546,11 @@ async def reopen_by(ticket_id: int, guild: discord.Guild, by: discord.Member) ->
 	except ThreadGone :
 		raise Refused("This ticket's thread was deleted.") from None
 	_check_may(ticket, by, thread)
+	if ticket.source == MODMAIL :
+		try :
+			contact.check(guild, ticket.opener_id)
+		except Refused :
+			raise Refused("This member is blocked from modmail. Use `/modmail unblock` first.") from None
 	if not rows.reopen(ticket.id) :
 		raise Refused("This member already has another open ticket of this kind. Close that one first.")
 	if thread.locked and isinstance(thread.parent, discord.ForumChannel) :
@@ -523,6 +566,9 @@ async def reopen_by(ticket_id: int, guild: discord.Guild, by: discord.Member) ->
 		raise Refused("Discord didn't let me reopen the ticket. Check my permissions in its channel.") from None
 	rows.update(ticket.id, controls_id=message.id)
 	_log(guild, ticket, "reopened", "by the member who opened it" if by.id == ticket.opener_id else f"by {by.mention}")
+	if ticket.source == MODMAIL :
+		await contact.tell(guild, ticket, f"🔓 The staff of **{safe_name(guild.name)}** opened your conversation again. What you "
+		                                  f"write to me goes to them.")
 	return f"Reopened ticket #{ticket.number}: {thread.mention}"
 
 
@@ -530,6 +576,11 @@ async def reopen_by(ticket_id: int, guild: discord.Guild, by: discord.Member) ->
 
 async def _ask_quiet(ticket: Tickets, thread: discord.Thread) -> None :
 	hours = Nudge.TICKET_CLOSE_DAYS * 24
+	if ticket.source == MODMAIL :
+		await contact.tell(thread.guild, ticket, f"👋 It has been quiet between you and the staff of "
+		                   f"**{safe_name(thread.guild.name)}**. Do you still need them? Write to me or press **Keep open**. "
+		                   f"Otherwise this conversation closes in {hours} hours.", keep=True)
+		return
 	await thread.send(f"👋 <@{ticket.opener_id}>, it has been quiet here. Is this solved? Reply or press **Keep open** if not. "
 	                  f"Otherwise this ticket closes in {hours} hours.", view=TicketControls.keep_button(ticket),
 	                  allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, replied_user=False,
@@ -545,7 +596,7 @@ async def _close_quiet(ticket: Tickets, thread: discord.Thread) -> None :
 
 
 async def press_keep(interaction: discord.Interaction, ticket: Tickets) -> None :
-	_check_open(ticket)
+	check_open(ticket)
 	_check_may(ticket, interaction.user, interaction.channel)
 	TicketTransactions().touch(ticket.thread_id, datetime.now(timezone.utc))
 	await interaction.response.edit_message(content=f"💬 {interaction.user.mention} is keeping this ticket open.", view=None,

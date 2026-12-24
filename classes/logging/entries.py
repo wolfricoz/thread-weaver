@@ -88,6 +88,12 @@ def ticket_problem(kind: str, why: str) -> LogEntry :
 	return LogEntry(f"⚠️ Members can't open the ticket **{discord.utils.escape_markdown(one_line(kind))}**. {why}")
 
 
+def modmail_block(user, by, blocked: bool) -> LogEntry :
+	"""The reason is in /modmail blocks."""
+	return LogEntry(f"📨 {by.mention} {'blocked' if blocked else 'unblocked'} {who(user)} "
+	                f"{'from' if blocked else 'for'} modmail.")
+
+
 def permission_template(user_id: int, action: str, name: str) -> LogEntry :
 	"""A permission template that was created, changed or deleted (/permissions template)."""
 	shown = discord.utils.escape_markdown(one_line(name))

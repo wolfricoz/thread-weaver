@@ -85,6 +85,16 @@ class TicketTransactions(DatabaseTransactions) :
 			return session.scalar(select(TicketTypes).where(
 				TicketTypes.server_id == server_id, func.lower(TicketTypes.name) == name.lower()))
 
+	def contact_type(self, server_id: int) -> TicketTypes | None :
+		"""The server's modmail, if it has it."""
+		with self.createsession() as session :
+			return session.scalar(select(TicketTypes).where(TicketTypes.server_id == server_id, TicketTypes.contact))
+
+	def contact_types(self) -> list[TicketTypes] :
+		"""The modmail of every server that has it."""
+		with self.createsession() as session :
+			return list(session.scalars(select(TicketTypes).where(TicketTypes.contact)))
+
 	def update_type(self, type_id: int, **columns) -> None :
 		with self.createsession() as session :
 			session.execute(update(TicketTypes).where(TicketTypes.id == type_id).values(**columns))
@@ -152,6 +162,13 @@ class TicketTransactions(DatabaseTransactions) :
 			return list(session.scalars(select(Tickets).where(
 				Tickets.server_id == server_id, Tickets.closed_at.is_(None), Tickets.thread_id.is_not(None)).order_by(
 				Tickets.id)))
+
+	def open_contacts(self, opener_id: int) -> list[Tickets] :
+		"""The member's open modmail conversations on all servers, oldest first."""
+		with self.createsession() as session :
+			return list(session.scalars(select(Tickets).where(
+				Tickets.opener_id == opener_id, Tickets.source == "modmail", Tickets.closed_at.is_(None),
+				Tickets.thread_id.is_not(None)).order_by(Tickets.id)))
 
 	def count_open(self, type_id: int) -> int :
 		with self.createsession() as session :

@@ -561,6 +561,20 @@ class Tickets(Base) :
 	                        postgresql_where=text("closed_at IS NULL")))
 
 
+class ModmailBlocks(Base) :
+	"""Members who can't message a server's staff through the bot, until staff unblock them (section 07)."""
+	__tablename__ = "modmail_blocks"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	reason: Mapped[str] = mapped_column(Text)
+	# None once the staff member had their own data deleted.
+	blocked_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (UniqueConstraint("server_id", "user_id", name="modmail_blocks_server_id_user_id_unique"),)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

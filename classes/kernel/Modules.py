@@ -70,8 +70,8 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       covers=("InfoCommands", "AfkCommands", "AfkListener")),
 	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, gives boosters extra roles and thanks them.",
 	       covers=("BoostCommands", "BoostListener", "BoostTask")),
-	Module(TICKETS, "Tickets", "Tickets in private threads or forum posts, opened with a button.",
-	       covers=("TicketCommands", "TicketListener", "TicketTask")),
+	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",
+	       covers=("TicketCommands", "TicketListener", "TicketTask", "ModmailCommands", "ModmailDMs")),
 )}
 
 
