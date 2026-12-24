@@ -191,6 +191,20 @@ class TicketTransactions(DatabaseTransactions) :
 				return False
 			return result.rowcount > 0
 
+	def claim(self, ticket_id: int, staff_id: int) -> bool :
+		"""False if someone else has it, or it's closed. Two at once: the first one gets it."""
+		return self._set_claim(staff_id, Tickets.id == ticket_id, Tickets.claimed_by.is_(None), Tickets.closed_at.is_(None))
+
+	def unclaim(self, ticket_id: int, staff_id: int) -> bool :
+		"""False if this person doesn't have the ticket any more, or it's closed."""
+		return self._set_claim(None, Tickets.id == ticket_id, Tickets.claimed_by == staff_id, Tickets.closed_at.is_(None))
+
+	def _set_claim(self, staff_id: int | None, *where) -> bool :
+		with self.createsession() as session :
+			result = session.execute(update(Tickets).where(*where).values(claimed_by=staff_id))
+			self.commit(session)
+			return result.rowcount > 0
+
 	def purge_closed(self, days: int) -> int :
 		"""Deletes the records of tickets that closed over `days` ago."""
 		with self.createsession() as session :

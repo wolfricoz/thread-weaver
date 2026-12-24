@@ -123,6 +123,30 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 			ticket = _here(interaction)
 			await Tickets.answer(interaction, lambda : Tickets.close_by(ticket.id, interaction.guild, interaction.user, reason))
 
+	@app_commands.command(name="claim", description="Say that you're handling this ticket")
+	async def claim(self, interaction: discord.Interaction) :
+		"""
+		Marks you as the one handling the ticket you use it in, like its Claim button. The ticket and the log show it, and
+		others can still help.
+
+		Permissions:
+		- The staff role of the ticket's type, Manage Messages, Manage Threads, or a staff group that can handle tickets
+		"""
+		async with refusals(interaction) :
+			await Tickets.press_claim(interaction, _here(interaction))
+
+	@app_commands.command(name="unclaim", description="Release this ticket, so someone else can claim it")
+	async def unclaim(self, interaction: discord.Interaction) :
+		"""
+		Releases the ticket you use it in, like its Unclaim button.
+
+		Permissions:
+		- Whoever claimed the ticket
+		- For someone else's ticket: Manage Server, or a staff group that can release tickets
+		"""
+		async with refusals(interaction) :
+			await Tickets.press_unclaim(interaction, _here(interaction))
+
 	@app_commands.command(name="reopen", description="Reopen a closed ticket")
 	@app_commands.describe(number="The ticket's number (default: the ticket you're in)")
 	async def reopen(self, interaction: discord.Interaction, number: app_commands.Range[int, 1] | None = None) :

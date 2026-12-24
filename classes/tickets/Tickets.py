@@ -8,6 +8,8 @@ table only has its record (who, which type, when, who closed it and why) and nev
   database refuses a second one, so two clicks at once still make one ticket.
 - Staff are the members with the type's staff role, and those with the scope "tickets.handle" (they still have to get into
   the thread). The member can close and reopen their own ticket.
+- Claim marks who is handling a ticket: in the thread, on its buttons and in the log. Only that person and the scope
+  "tickets.unclaim" can release it.
 - A closed ticket is locked and archived. A quiet one closes after 3 days, through the ladder in
   classes/discordcontrollers/forum/Nudge.py; tasks/TicketTask.py starts that every hour.
 - Work that takes more than one call to Discord goes through the queue: see answer().
@@ -296,6 +298,85 @@ async def _make_post(ticket: Tickets, kind: TicketTypes, member: discord.Member,
 	return created.thread
 
 
+# == Claiming ==
+
+async def press_claim(interaction: discord.Interaction, ticket: Tickets) -> None :
+	_check_open(ticket)
+	_check_staff(ticket, interaction.user, interaction.channel)
+	await answer(interaction, lambda : claim_by(ticket.id, interaction.guild, interaction.user))
+
+
+async def press_unclaim(interaction: discord.Interaction, ticket: Tickets) -> None :
+	_check_open(ticket)
+	_check_may_unclaim(ticket, interaction.user, interaction.channel)
+	await answer(interaction, lambda : unclaim_by(ticket.id, interaction.guild, interaction.user))
+
+
+def _check_staff(ticket: Tickets, member: discord.Member, thread: discord.Thread | None) -> None :
+	if not is_staff(member, TicketTransactions().type(ticket.type_id), thread) :
+		raise Refused("Only staff can do that.")
+	if member.id == ticket.opener_id :
+		raise Refused("This is your own ticket, so someone else has to handle it.")
+
+
+def _check_may_unclaim(ticket: Tickets, member: discord.Member, thread: discord.Thread | None) -> None :
+	if ticket.claimed_by is None :
+		raise Refused("Nobody has claimed this ticket.")
+	if member.id != ticket.claimed_by and not StaffScopes.has_scope(member, StaffScopes.UNCLAIM_TICKETS, thread) :
+		raise Refused(f"Only <@{ticket.claimed_by}> and senior staff can release this ticket.")
+
+
+async def claim_by(ticket_id: int, guild: discord.Guild, by: discord.Member) -> str :
+	"""Someone takes a ticket; returns the answer for them."""
+	rows = TicketTransactions()
+	ticket = rows.get(ticket_id)
+	_check_open(ticket)
+	thread = await _open_thread(guild, ticket)
+	_check_staff(ticket, by, thread)
+	if not rows.claim(ticket.id, by.id) :
+		taken = rows.get(ticket.id)
+		_check_open(taken)
+		raise Refused("You already claimed this ticket." if taken.claimed_by == by.id else
+		              f"<@{taken.claimed_by}> already claimed this ticket.")
+	await _show_claim(ticket, thread, f"🙋 {by.mention} is handling this ticket.")
+	_log(guild, ticket, "claimed", f"by {by.mention}")
+	return f"You claimed ticket #{ticket.number}."
+
+
+async def unclaim_by(ticket_id: int, guild: discord.Guild, by: discord.Member) -> str :
+	"""Someone releases a ticket; returns the answer for them."""
+	rows = TicketTransactions()
+	ticket = rows.get(ticket_id)
+	_check_open(ticket)
+	thread = await _open_thread(guild, ticket)
+	_check_may_unclaim(ticket, by, thread)
+	if not rows.unclaim(ticket.id, ticket.claimed_by) :
+		raise Refused("This ticket just changed. Try again.")
+	whose = "" if by.id == ticket.claimed_by else f" from <@{ticket.claimed_by}>"
+	await _show_claim(ticket, thread, f"↩️ {by.mention} released this ticket{whose}. Someone else can claim it.")
+	_log(guild, ticket, "released", f"by {by.mention}")
+	return f"Ticket #{ticket.number} can be claimed again."
+
+
+async def _open_thread(guild: discord.Guild, ticket: Tickets) -> discord.Thread :
+	try :
+		return await _thread_of(guild, ticket)
+	except ThreadGone :
+		forget(guild, ticket)
+		raise Refused("This ticket's thread was deleted.") from None
+
+
+async def _show_claim(ticket: Tickets, thread: discord.Thread, text: str) -> None :
+	"""The claim is saved by now, so a refusal by Discord is only logged: the next refresh shows it."""
+	try :
+		await thread.send(text, allowed_mentions=NO_PINGS)
+		if ticket.controls_id :
+			await thread.get_partial_message(ticket.controls_id).edit(
+				view=TicketControls.controls(TicketTransactions().get(ticket.id)))
+	except discord.HTTPException as e :
+		logging.warning(f"Could not show who handles ticket {ticket.id} in {thread.guild.id}: {type(e).__name__}")
+
+
 # == Closing and reopening ==
 
 async def press_close(interaction: discord.Interaction, ticket: Tickets) -> None :
@@ -377,7 +458,8 @@ def _closed_text(by: discord.Member | None, reason: str | None) -> str :
 def _closed(guild: discord.Guild, ticket: Tickets, by: discord.Member | None) -> None :
 	Counters.bump(guild.id, Metric.TICKETS_CLOSED)
 	who = None if by is None else "by the member who opened it" if by.id == ticket.opener_id else f"by {by.mention}"
-	_log(guild, ticket, "closed" if by else "closed by itself", who)
+	handled = f" (claimed by <@{ticket.claimed_by}>)" if ticket.claimed_by else ""
+	_log(guild, ticket, "closed" if by else "closed by itself", f"{who or ''}{handled}".strip())
 
 
 async def _archive(thread: discord.Thread) -> None :
@@ -500,3 +582,5 @@ def _log(guild: discord.Guild, ticket: Tickets, what: str, by: str | None = None
 TicketControls.add_action("close", press_close)
 TicketControls.add_action("reopen", press_reopen)
 TicketControls.add_action("keep", press_keep)
+TicketControls.add_action("claim", press_claim)
+TicketControls.add_action("unclaim", press_unclaim)

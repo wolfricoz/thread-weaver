@@ -17,7 +17,7 @@ from classes.roles.RolePicks import say
 from database.database import Tickets
 from database.transactions.TicketTransactions import TicketTransactions
 
-TEMPLATE = r"fm:ticket:(?P<action>close|reopen|keep):(?P<ticket>[0-9]{1,18})"
+TEMPLATE = r"fm:ticket:(?P<action>close|reopen|keep|claim|unclaim):(?P<ticket>[0-9]{1,18})"
 MAX_REASON = 500
 
 Action = Callable[[discord.Interaction, Tickets], Awaitable[None]]
@@ -72,7 +72,9 @@ def _view(*buttons: TicketControl) -> discord.ui.View :
 
 def controls(ticket: Tickets) -> discord.ui.View :
 	"""The buttons on an open ticket."""
-	return _view(TicketControl.make("close", ticket.id, "Close", discord.ButtonStyle.red, "🔒"))
+	claim = TicketControl.make("claim", ticket.id, "Claim", discord.ButtonStyle.green, "🙋") if ticket.claimed_by is None \
+		else TicketControl.make("unclaim", ticket.id, "Unclaim", discord.ButtonStyle.secondary, "↩️")
+	return _view(claim, TicketControl.make("close", ticket.id, "Close", discord.ButtonStyle.red, "🔒"))
 
 
 def reopen_button(ticket: Tickets) -> discord.ui.View :

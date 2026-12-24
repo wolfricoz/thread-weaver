@@ -53,9 +53,9 @@ class LifecycleCase(base.TicketCase) :
 		return await self.press(render(self.guild, self.rows.panel(kind.panel_id), [kind])["view"], kind.name, user, **options)
 
 	async def click_ticket(self, action, ticket, user, channel=None) :
-		view = {"close" : Tickets.TicketControls.controls, "reopen" : Tickets.TicketControls.reopen_button,
-		        "keep" : Tickets.TicketControls.keep_button}[action](ticket)
-		return await self.press(view, {"close" : "Close", "reopen" : "Reopen", "keep" : "Keep open"}[action], user,
+		view = {"reopen" : Tickets.TicketControls.reopen_button, "keep" : Tickets.TicketControls.keep_button}.get(
+			action, Tickets.TicketControls.controls)(ticket)
+		return await self.press(view, {"keep" : "Keep open"}.get(action, action.title()), user,
 		                        channel=channel or self.threads.get(ticket.thread_id))
 
 	def counted(self, metric) -> int :
@@ -346,6 +346,75 @@ class TestClosing(LifecycleCase) :
 		self.assertIn("no record of ticket #9", (await reopen(9)).answer)
 		self.assertIn("Reopened ticket #1", (await reopen(1)).answer)
 		self.assertFalse(thread.archived or thread.locked)
+
+
+class TestClaiming(LifecycleCase) :
+
+	async def test_claim_shows_who_handles_it(self) :
+		ticket, thread = await self.open()
+		self.assertIn("You claimed", (await self.click_ticket("claim", ticket, HELPER)).answer)
+		self.assertEqual(self.rows.get(ticket.id).claimed_by, HELPER)
+		self.assertIn(f"<@{HELPER}> is handling this ticket", self.sent[-1][1]["content"])
+		self.assertEqual(self.sent[-1][1]["allowed_mentions"].to_dict(), {"parse" : []})
+		(message_id, edit), = self.edits
+		self.assertEqual((message_id, [item.item.label for item in edit["view"].children]),
+		                 (ticket.controls_id, ["Unclaim", "Close"]))
+		self.assertIn(f"**claimed** by <@{HELPER}>", self.logged())
+		await Tickets.close(self.rows.get(ticket.id), thread, self.by(MEMBER), None)
+		self.assertIn(f"by the member who opened it (claimed by <@{HELPER}>)", self.logged())
+
+	async def test_who_may_claim(self) :
+		kind = self.type()
+		ticket, _ = await self.open(kind)
+		for user in (MEMBER, MEMBER_2) :
+			self.assertIn("Only staff", (await self.click_ticket("claim", ticket, user)).answer)
+		own, _ = await self.open(kind, user=HELPER)
+		self.assertIn("your own ticket", (await self.click_ticket("claim", own, HELPER)).answer)
+		self.assertIsNone(self.rows.get(ticket.id).claimed_by)
+
+	async def test_two_at_once(self) :
+		ticket, _ = await self.open()
+		results = await asyncio.gather(*(Tickets.claim_by(ticket.id, self.guild, self.by(user)) for user in (HELPER, OWNER)),
+		                               return_exceptions=True)
+		self.assertEqual(sum(isinstance(result, Refused) for result in results), 1)
+		self.assertIn("already claimed this ticket", str([r for r in results if isinstance(r, Refused)][0]))
+		again = await self.click_ticket("claim", ticket, self.rows.get(ticket.id).claimed_by)
+		self.assertIn("You already claimed", again.answer)
+
+	async def test_only_the_claimer_and_seniors_unclaim(self) :
+		ticket, _ = await self.open()
+		await Tickets.claim_by(ticket.id, self.guild, self.by(OWNER))
+		ticket = self.rows.get(ticket.id)
+		for user in (HELPER, MEMBER) :
+			self.assertIn("Only <@", (await self.click_ticket("unclaim", ticket, user)).answer)
+			with self.assertRaises(Refused) :
+				await Tickets.unclaim_by(ticket.id, self.guild, self.by(user))
+		self.assertEqual(self.rows.get(ticket.id).claimed_by, OWNER)
+		self.assertIn("can be claimed again", (await self.click_ticket("unclaim", ticket, OWNER)).answer)
+		await Tickets.claim_by(ticket.id, self.guild, self.by(HELPER))
+		self.assertIn("can be claimed again", (await self.click_ticket("unclaim", self.rows.get(ticket.id), OWNER)).answer)
+		self.assertIn(f"released this ticket from <@{HELPER}>", self.sent[-1][1]["content"])
+		self.assertIn("**released**", self.logged())
+
+	async def test_a_closed_ticket_cant_be_claimed(self) :
+		ticket, thread = await self.open()
+		await Tickets.close(ticket, thread, self.by(HELPER), None)
+		self.assertIn("already closed", (await self.click_ticket("claim", ticket, HELPER)).answer)
+		self.assertFalse(self.rows.claim(ticket.id, HELPER))
+
+	async def test_the_claim_counts_when_the_buttons_cant_change(self) :
+		ticket, _ = await self.open()
+		self.fails["send"] = http_error(500)
+		self.assertIn("You claimed", (await self.click_ticket("claim", ticket, HELPER)).answer)
+		self.assertEqual(self.rows.get(ticket.id).claimed_by, HELPER)
+
+	async def test_commands(self) :
+		ticket, thread = await self.open()
+		claim, unclaim = (self.command(TicketCommands, name, HELPER, channel=thread, channel_id=thread.id)
+		                  for name in ("claim", "unclaim"))
+		self.assertIn("You claimed", (await claim()).answer)
+		self.assertIn("can be claimed again", (await unclaim()).answer)
+		self.assertIn("Nobody has claimed", (await unclaim()).answer)
 
 
 class TestReopening(LifecycleCase) :

@@ -144,6 +144,30 @@ Permissions:
 
 ---
 
+### `claim`
+
+**Usage:** `/ticket claim`
+
+> Marks you as the one handling the ticket you use it in, like its Claim button. The ticket and the log show it, and
+others can still help.
+
+Permissions:
+- The staff role of the ticket's type, Manage Messages, Manage Threads, or a staff group that can handle tickets
+
+---
+
+### `unclaim`
+
+**Usage:** `/ticket unclaim`
+
+> Releases the ticket you use it in, like its Unclaim button.
+
+Permissions:
+- Whoever claimed the ticket
+- For someone else's ticket: Manage Server, or a staff group that can release tickets
+
+---
+
 ### `reopen`
 
 **Usage:** `/ticket reopen <number>`
