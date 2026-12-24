@@ -20,6 +20,10 @@ Choose where the server's logs are posted and what is left out of them.
 one channel is enough. Leave `channel` empty to stop using a separate channel, or leave both empty to see where
 every log goes now.
 
+Kicks, bans, and changes to channels, roles and the server come from Discord's audit log: give me **View Audit Log** for
+those. If not everyone who can read a log can see the channel that something happened in, the entry only mentions that
+channel, without its name or the details.
+
 The moderation log is the same setting as `AUTOMOD_LOG` in `/config channels`, and the bot settings log the same
 as `CHANGES_LOG`. Picking a channel for the bot settings log also switches it on, if it was off in `/config toggles`.
 
