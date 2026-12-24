@@ -2,7 +2,7 @@
 layout: default
 title: Promotion
 parent: Commands
-nav_order: 22
+nav_order: 24
 ---
 
 <h1>Promotion</h1>

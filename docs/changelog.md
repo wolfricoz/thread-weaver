@@ -103,6 +103,18 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
   `/modules switch`. To let boosters post what automod stops for others, pick your Server Booster role as an exemption
   in the automod rule.
+- **Feeds.** `/feed add` posts what's new from a website's RSS or Atom feed, a Bluesky profile or a Twitch channel that
+  goes live, in a channel you pick. Add your own text and one role to ping; a feed can't ping anyone else. Free servers
+  can have 5 feeds, checked every 15 minutes. `/feed test` shows what it looks like, and a feed that stops working is
+  paused and reported to staff. YouTube and Twitch only work if whoever runs the bot has set them up. This is the new
+  **Feeds** module; switch it on with `/modules switch`.
+- **Tickets.** `/ticket panel create` and `/ticket type add` make a message with buttons where members open a ticket: a
+  private thread with your staff role, or a post in a forum. A type can ask up to five questions first. Staff can claim a
+  ticket; staff and the member can close and reopen it, and it closes by itself after 3 quiet days. The records of
+  tickets are deleted 90 days after they close. This is the new **Tickets** module; switch it on with `/modules switch`.
+- **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
+  and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
+  gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
@@ -113,9 +125,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   name.
 - **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
 - **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
+- **More feeds.** Up to 50 feeds, checked every 5 minutes. Without premium the 5 oldest go on, and the rest wait.
 
 **Fixed**
 
+- **`/cleanup regex` works now.** It never deleted anything before. **If you set it up earlier, it starts now:** messages that
+  match your regex and are older than your number of days are deleted, up to 100 per post every hour. Opening messages and
+  pinned messages stay. Check it with `/cleanup regex` and choose List, or Remove to stop it.
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
 - The forum automod log no longer pings the people and roles it mentions.

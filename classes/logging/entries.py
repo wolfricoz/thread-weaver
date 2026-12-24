@@ -75,9 +75,38 @@ def boost_channel_gone() -> LogEntry :
 	                "`/boost setup`.")
 
 
+def feeds_paused(text: str) -> LogEntry :
+	"""Feeds the bot stopped checking, and why (classes/feeds/Posting.py)."""
+	return LogEntry(text)
+
+
 def role_panel(text: str) -> LogEntry :
 	"""A change to a role panel, or a problem with one. No member, so the ignore lists never hide it."""
 	return LogEntry(text)
+
+
+def ticket_setting(text: str) -> LogEntry :
+	"""A change to a ticket panel or type (classes/tickets/Panels.py). No member, so the ignore lists never hide it."""
+	return LogEntry(text)
+
+
+def ticket(thread_id: int | None, number: int, kind: str, what: str, by: str | None = None, channel=None) -> LogEntry :
+	"""Something happened to a ticket: "opened", "closed". Never who opened it or what was said: more staff can read the
+	log than the ticket, and the ticket can be about one of them."""
+	where = f" (<#{thread_id}>)" if thread_id else ""
+	return LogEntry(f"🎫 Ticket #{number}{where}, {discord.utils.escape_markdown(one_line(kind))}: **{what}**"
+	                f"{f' {by}' if by else ''}.", channel=channel)
+
+
+def ticket_problem(kind: str, why: str) -> LogEntry :
+	"""A member couldn't open this kind of ticket, and staff can fix it."""
+	return LogEntry(f"⚠️ Members can't open the ticket **{discord.utils.escape_markdown(one_line(kind))}**. {why}")
+
+
+def modmail_block(user, by, blocked: bool) -> LogEntry :
+	"""The reason is in /modmail blocks."""
+	return LogEntry(f"📨 {by.mention} {'blocked' if blocked else 'unblocked'} {who(user)} "
+	                f"{'from' if blocked else 'for'} modmail.")
 
 
 def permission_template(user_id: int, action: str, name: str) -> LogEntry :
@@ -158,6 +187,12 @@ def purged(by, channel, total: int, filters: str) -> LogEntry :
 	"""A finished /purge. `filters` says which messages it was limited to; it can't ping and quotes no message."""
 	only = f"\n-# Only messages {filters}" if filters else ""
 	return LogEntry(f"🧹 {who(by)} deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> with `/purge`.{only}")
+
+
+def regex_cleanup(channel, total: int) -> LogEntry :
+	"""What the forum clean-up deleted in one post."""
+	return LogEntry(f"🧹 Automated clean-up deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> that matched "
+	                f"the forum's regex.")
 
 
 def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :
