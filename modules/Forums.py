@@ -12,6 +12,7 @@ from classes.discordcontrollers.forum.AutoMod import AutoMod, AutoModActions
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
+from classes.discordcontrollers.forum import Solved
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
@@ -397,6 +398,55 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		                    reason=f"Forum copied through {BOT_NAME}") for tag in original_forum.available_tags if
 		 tag.name not in new_forum.available_tags]
 		await send_message(interaction.channel, f"Forum tags from {original_forum.mention} copied to {new_forum.mention}")
+
+	@app_commands.command(name="solved", description="Sets up the Solved tag, and whether solved posts are locked")
+	@app_commands.describe(lock="Lock solved posts when they close an hour after being marked solved")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def solved_settings(self, interaction: discord.Interaction, lock: bool | None = None) :
+		"""
+		Sets up the solved workflow for the selected forums: finds (or offers to create) a Solved tag, and sets
+		whether solved posts are locked when they close.
+
+		Permissions:
+		- Manage guild
+		"""
+		forums, new_interaction = await ForumController.select_forums(interaction, "Select the forum channel(s) to set up")
+		# The picker returns partial channels without tags; get the real ones, and only those set up with the bot.
+		forums = [interaction.guild.get_channel(forum.id) for forum in forums if ForumTransactions().get(forum.id)]
+		forums = [forum for forum in forums if forum is not None]
+		if not forums :
+			await interaction.followup.send("None of those forums are set up with the bot yet: use `/forum add` first.",
+			                                ephemeral=True)
+			return
+		missing = [forum for forum in forums if Solved.solved_tag(forum) is None]
+		create = False
+		if missing :
+			# Not send_confirmation(): after the first reply, send_response() posts in the channel for everyone.
+			buttons = ConfirmButtons()
+			await interaction.followup.send(f"{len(missing)} forum(s) have no Solved tag: "
+			                                f"{', '.join(f.mention for f in missing)}. Create one in each?",
+			                                view=buttons, ephemeral=True)
+			await buttons.wait()
+			create = buttons.result
+		lines = []
+		for forum in forums :
+			tag = Solved.solved_tag(forum)
+			if tag is None and create :
+				try :
+					tag = await forum.create_tag(name=Solved.SOLVED_TAG_NAME, emoji="✅", moderated=True,
+					                             reason=f"Solved tag, set up by {interaction.user}")
+				except discord.Forbidden :
+					lines.append(f"{forum.mention}: I need Manage Channels to create the tag.")
+				except discord.HTTPException as e :
+					lines.append(f"{forum.mention}: Discord refused the tag ({e.text}).")
+			settings = {"solved_tag_id" : tag.id if tag else None}
+			if lock is not None :
+				settings["lock_on_solve"] = lock
+			ForumTransactions().set_settings(forum.id, **settings)
+			current = ForumTransactions().get(forum.id)
+			lines.append(f"{forum.mention}: {f'tag **{tag.name}**' if tag else 'no Solved tag'}, solved posts "
+			             f"{'are' if current.lock_on_solve else 'are not'} locked when they close.")
+		await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 	@app_commands.command(name="add_all", description="Adds all forums to the bot.")
 	@app_commands.checks.has_permissions(manage_channels=True)

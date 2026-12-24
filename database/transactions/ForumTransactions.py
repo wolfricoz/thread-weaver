@@ -1,4 +1,4 @@
-from sqlalchemy import Select, select, text
+from sqlalchemy import Select, select, text, update as sa_update
 from sqlalchemy.orm import joinedload
 
 from database.database import ForumPatterns, Forums
@@ -41,6 +41,18 @@ class ForumTransactions(DatabaseTransactions):
 			session.add(forum)
 			self.commit(session)
 			return forum
+
+	# Settings changed through set_settings(); update() keeps its older fixed arguments.
+	SETTINGS = {"solved_tag_id", "lock_on_solve"}
+
+	def set_settings(self, channel_id: int, **settings) -> bool :
+		unknown = set(settings) - self.SETTINGS
+		if unknown :
+			raise ValueError(f"Not a forum setting: {', '.join(sorted(unknown))}")
+		with self.createsession() as session :
+			result = session.execute(sa_update(Forums).where(Forums.id == channel_id).values(**settings))
+			self.commit(session)
+			return result.rowcount > 0
 
 	def delete(self, channel_id: int) -> None :
 		with self.createsession() as session:

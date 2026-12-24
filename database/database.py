@@ -7,7 +7,7 @@ import pymysql
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, VARCHAR, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, close_all_sessions, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import NullPool
-from sqlalchemy.sql import func
+from sqlalchemy.sql import false as sa_false, func
 from sqlalchemy_utils import create_database, database_exists
 
 from data.env.loader import env, load_environment
@@ -68,6 +68,9 @@ class Forums(Base) :
 	minimum_characters: Mapped[int] = mapped_column(BigInteger, default=0)
 	duplicates: Mapped[bool] = mapped_column(Boolean, default=True)
 	reminder: Mapped[str] = mapped_column(String(2000), nullable=True)
+	# Solved workflow (section 02): the tag solved posts get, and whether they are locked when they close.
+	solved_tag_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	lock_on_solve: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
 	patterns: Mapped[List["ForumPatterns"]] = relationship("ForumPatterns", back_populates="forum",
 	                                                       cascade="all, delete-orphan")
 	cleanup: Mapped[List["ForumCleanup"]] = relationship("ForumCleanup", back_populates="forum",
@@ -119,6 +122,17 @@ class ForumThreads(Base) :
 	staff_locked: Mapped[bool] = mapped_column(Boolean, default=False)
 	first_staff_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	sla_alerted: Mapped[bool] = mapped_column(Boolean, default=False)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ForumSolveCredits(Base) :
+	"""Who helped solve a forum post, as picked by whoever marked it solved (section 02)."""
+	__tablename__ = "forum_solve_credits"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	thread_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	helper_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	credited_by: Mapped[int] = mapped_column(BigInteger)
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

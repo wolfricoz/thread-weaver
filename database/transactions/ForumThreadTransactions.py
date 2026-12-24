@@ -1,4 +1,4 @@
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 
 from database.database import ForumThreads
 from database.transactions.DatabaseTransactions import DatabaseTransactions
@@ -25,6 +25,15 @@ class ForumThreadTransactions(DatabaseTransactions) :
 	def get(self, thread_id: int) -> ForumThreads | None :
 		with self.createsession() as session :
 			return session.get(ForumThreads, thread_id)
+
+	def solved_ids(self, thread_ids: list[int]) -> set[int] :
+		"""Which of these posts are marked solved."""
+		if not thread_ids :
+			return set()
+		with self.createsession() as session :
+			query = select(ForumThreads.thread_id).where(ForumThreads.thread_id.in_(thread_ids),
+			                                             ForumThreads.solved_at.is_not(None))
+			return set(session.scalars(query))
 
 	def update(self, thread_id: int, **changes) -> bool :
 		unknown = set(changes) - UPDATABLE

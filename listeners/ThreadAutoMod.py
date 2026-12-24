@@ -11,6 +11,7 @@ from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from views.forum import PostCompanion
+from classes.discordcontrollers.forum import Similar  # noqa: F401  (adds its section to the companion message)
 from classes.kernel import Modules
 
 logger = logging.getLogger(__name__)
