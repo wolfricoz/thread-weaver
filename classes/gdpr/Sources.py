@@ -9,15 +9,19 @@ from datetime import datetime, timezone
 
 from sqlalchemy import delete, func, insert, or_, select, update
 
+from classes.automod import Infractions
 from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
+from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
-from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
-	Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
-	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
-	SuggestionVotes, Suggestions, Tags
+from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Boosts, ChannelSnapshots, \
+	Config, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
+	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
+	RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, \
+	Tags, TicketTypes, Tickets
+from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -183,6 +187,20 @@ register("Moderation cases", _cases, None, tables=("mod_cases", "mod_case_edits"
                     "Ask the server's staff about them.")
 
 
+# == Automod infractions (03) ==
+# As with cases, whether a removal erases these is for the GDPR review. Each server's own period deletes them anyway.
+
+def _automod(user_id: int) -> list[Record] :
+	return [Record(f"{day(row.created_at)}: {Infractions.rule_label(row.rule_type)} in channel {row.channel_id}, "
+	               f"{DONE_LABELS.get(row.action, row.action)}", row.server_id)
+	        for row in AutoModInfractionTransactions().for_member(user_id)]
+
+
+register("Automod rules you broke", _automod, None, tables=("automod_infractions",),
+         on_removal="They stay, so that the server can see patterns, until the server's own period is over: a year by "
+                    "default and at most two, or as long as the case they led to. What you wrote is never stored.")
+
+
 # == AFK (13) ==
 
 def _away(user_id: int) -> list[AfkStatus] :
@@ -217,6 +235,62 @@ register("Server boosts", _boosts, lambda user_id : GdprTransactions().apply(
 	delete(Boosts).where(Boosts.member_id == user_id, Boosts.ended_at.is_not(None))), tables=("boosts",),
          on_removal="Boosts that have ended are deleted. While you boost a server, I need to know that for the booster "
                     "perks. That goes 90 days after you stop.")
+
+
+# == Tickets (07) ==
+# Proposed for the GDPR review: closed tickets are deleted on request, an open one stays until it closes.
+
+def _tickets(user_id: int) -> list[Record] :
+	records = []
+	with DatabaseTransactions().createsession() as session :
+		rows = session.execute(select(Tickets, TicketTypes.name).join(TicketTypes, TicketTypes.id == Tickets.type_id, isouter=True)
+		                       .where(or_(Tickets.opener_id == user_id, Tickets.claimed_by == user_id,
+		                                  Tickets.closed_by == user_id)).order_by(Tickets.id)).all()
+	for ticket, kind in rows :
+		name = f"Ticket {ticket.number}{f', {kind}' if kind else ''}"
+		if ticket.opener_id == user_id :
+			records.append(Record(
+				f"{name}: yours ({ticket.source}), thread {ticket.thread_id}, opened {day(ticket.opened_at)}, last activity "
+				f"{day(ticket.last_activity_at)}, closed {day(ticket.closed_at)}, reason: {ticket.close_reason or '-'}",
+				ticket.server_id, kept=ticket.closed_at is None))
+		if ticket.claimed_by == user_id :
+			records.append(Record(f"{name}: you handled it", ticket.server_id))
+		if ticket.closed_by == user_id and ticket.opener_id != user_id :
+			records.append(Record(f"{name}: you closed it, {day(ticket.closed_at)}", ticket.server_id))
+	return records
+
+
+def _erase_tickets(user_id: int) -> int :
+	return GdprTransactions().apply(
+		delete(Tickets).where(Tickets.opener_id == user_id, Tickets.closed_at.is_not(None)),
+		update(Tickets).where(Tickets.claimed_by == user_id).values(claimed_by=None),
+		update(Tickets).where(Tickets.closed_by == user_id).values(closed_by=None))
+
+
+register("Tickets", _tickets, _erase_tickets, tables=("tickets",),
+         on_removal="The records of your closed tickets are deleted, and your name is taken off tickets you handled. A ticket "
+                    "that is still open needs its record; that goes 90 days after it closes. The threads themselves are on "
+                    "Discord: ask the server's staff about them.")
+
+
+# Blocks have no end date yet; proposed for the GDPR review: kept until staff lift them.
+
+def _modmail_blocks(user_id: int) -> list[Record] :
+	with DatabaseTransactions().createsession() as session :
+		rows = session.scalars(select(ModmailBlocks).where(
+			or_(ModmailBlocks.user_id == user_id, ModmailBlocks.blocked_by == user_id)).order_by(ModmailBlocks.id)).all()
+	return [Record(f"{day(row.created_at)}: you can't message the staff through me. Reason: {row.reason}", row.server_id, kept=True)
+	        if row.user_id == user_id else Record(f"{day(row.created_at)}: you blocked a member from modmail", row.server_id)
+	        for row in rows]
+
+
+def _erase_modmail_blocks(user_id: int) -> int :
+	return GdprTransactions().apply(update(ModmailBlocks).where(ModmailBlocks.blocked_by == user_id).values(blocked_by=None))
+
+
+register("Modmail blocks", _modmail_blocks, _erase_modmail_blocks, tables=("modmail_blocks",),
+         on_removal="A block stays until the server's staff lift it, or it wouldn't stop anyone. Your name is taken off blocks "
+                    "that you placed.")
 
 
 # == Permission changes and channel snapshots (14, 11) ==
@@ -263,6 +337,45 @@ def _snapshots(user_id: int) -> list[Record] :
 register("Channel backups", _snapshots, None, tables=("channel_snapshots",),
          on_removal="They are deleted after 7 days by themselves. New ones only name you while a channel on Discord has "
                     "permissions set for you.")
+
+
+# == Anti-nuke (03) ==
+
+def _trusted(user_id: int) -> list[Record] :
+	return [Record(f"You {'are on' if row.user_id == user_id else 'added someone to'} anti-nuke's trusted list, "
+	               f"{day(row.added_at)}", row.server_id)
+	        for row in GdprTransactions().rows(select(AntiNukeTrusted).where(
+			or_(AntiNukeTrusted.user_id == user_id, AntiNukeTrusted.added_by == user_id)).order_by(AntiNukeTrusted.id))]
+
+
+register("Anti-nuke's trusted list", _trusted, lambda user_id : GdprTransactions().apply(
+	delete(AntiNukeTrusted).where(AntiNukeTrusted.user_id == user_id),
+	update(AntiNukeTrusted).where(AntiNukeTrusted.added_by == user_id).values(added_by=NOBODY)),
+         tables=("antinuke_trusted",),
+         on_removal="You are taken off the trusted lists. Where you added someone, only your ID is removed.")
+
+register("Roles taken by anti-nuke", lambda user_id : [
+	Record(f"{row.roles.count(',') + 1} role(s) were taken from you, {day(row.created_at)}: {row.reason.replace('_', ' ')}",
+	       row.server_id) for row in
+	GdprTransactions().rows(select(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id))],
+         lambda user_id : GdprTransactions().apply(
+	         delete(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id)),
+         tables=("antinuke_quarantine",),
+         on_removal="The list of your roles is deleted, so the bot can't give them back any more.")
+
+
+# == Locked channels (03) ==
+
+def _locked_channels(user_id: int) -> list[Record] :
+	rows = GdprTransactions().rows(select(LockdownSnapshots).where(LockdownSnapshots.overwrites.contains(str(user_id)))
+	                               .order_by(LockdownSnapshots.id))
+	return [Record(f"Channel {row.channel_id}, locked since {day(row.created_at)}, had permissions set for you",
+	               row.server_id)
+	        for row in rows if any(o["type"] == 1 and str(o["id"]) == str(user_id) for o in json.loads(row.overwrites))]
+
+
+register("Locked channels", _locked_channels, None, tables=("lockdown_snapshots",),
+         on_removal="They are deleted when the channels are unlocked and have their own permissions back.")
 
 
 # == Things staff made ==

@@ -36,12 +36,28 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   Moderation module.
 - **Points and escalation.** Every warning, timeout and kick gives a member points for 30 days. With `/escalation` you
   choose what they're worth, and at how many points someone is timed out or kicked automatically.
+- **Automod.** `/automod rule add` makes rules that check every new and edited message: words, invites, links, phishing
+  links, mass mentions, floods, repeats, capitals, emoji, file types, invisible text, and channels for only media or only
+  text. Each rule can log, delete, warn, time out or kick, and can skip roles and channels. `/history` and
+  `/automod infractions` show who broke which rule; what they wrote is never stored. This is the new **Automod** module;
+  switch it on with `/modules switch`. The checks you set per forum with `/forum` now need this module as well.
+- **Spam-bot check.** An automod rule for hacked accounts: whoever posts the same image several times gets a timeout,
+  every copy is deleted, and staff get an alert with buttons to undo it or kick.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Channel permissions.** `/permissions` copies permissions between channels, syncs channels to their category and
   applies templates: *read-only*, *staff-only*, *hidden* or your own. You see what would change before it happens, and
   `/permissions undo` puts the last change back for up to 7 days. For Administrators, and staff groups the server owner
   allows. This is part of the new **Safety** module; switch it on with `/modules switch`.
+- **Anti-nuke.** `/antinuke` stops a staff account or bot that takes the server apart: deleting channels or roles, kicking,
+  banning or pruning members, making webhooks, handing out staff permissions or adding bots. Past a limit the bot takes
+  their roles and alerts you, with a button to give them back. The server owner switches it on, sets the limits and picks
+  who is trusted. Part of the Safety module.
+- **Raid detection.** `/raid` notices when many members join, or many messages are posted, within seconds. It locks the
+  channels you picked, pauses invites and times out new members who write something, until it's quiet again. Off until you
+  switch it on. Part of the Safety module.
+- **Panic mode.** `/panic on` makes every channel read-only and pauses invites at once; `/panic off` puts everything back
+  exactly as it was. `/safety status` shows what is on and which permissions the bot is missing.
 - **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
   log channel only; the bot doesn't store it.
 - **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
@@ -71,6 +87,7 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
   part of the new **Utility** module; switch it on with `/modules switch`.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
+  The message has to follow the server's automod rules about words, invites and links.
   Staff can show `[AFK]` in nicknames with `/config toggles`. Also part of the Utility module.
 - **Boosts.** `/boost setup` gives boosters extra roles, which they keep until 3 days after their boost ends, and thanks
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
@@ -81,6 +98,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   can have 5 feeds, checked every 15 minutes. `/feed test` shows what it looks like, and a feed that stops working is
   paused and reported to staff. YouTube and Twitch only work if whoever runs the bot has set them up. This is the new
   **Feeds** module; switch it on with `/modules switch`.
+- **Tickets.** `/ticket panel create` and `/ticket type add` make a message with buttons where members open a ticket: a
+  private thread with your staff role, or a post in a forum. A type can ask up to five questions first. Staff can claim a
+  ticket; staff and the member can close and reopen it, and it closes by itself after 3 quiet days. The records of
+  tickets are deleted 90 days after they close. This is the new **Tickets** module; switch it on with `/modules switch`.
+- **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
+  and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
+  gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
@@ -95,6 +119,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 **Fixed**
 
+- **`/cleanup regex` works now.** It never deleted anything before. **If you set it up earlier, it starts now:** messages that
+  match your regex and are older than your number of days are deleted, up to 100 per post every hour. Opening messages and
+  pinned messages stay. Check it with `/cleanup regex` and choose List, or Remove to stop it.
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
 - The forum automod log no longer pings the people and roles it mentions.

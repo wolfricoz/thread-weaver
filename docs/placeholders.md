@@ -16,6 +16,7 @@ thank-you message for boosters (`/boost setup`). The bot replaces them when it p
 | `{user_id}` | The member's Discord ID |
 | `{server}` | The server's name |
 | `{member_count}` | How many members the server has |
+| `{ticket}` | The ticket's number (only in the first message of a ticket) |
 
 Only in the thank-you message for boosters:
 

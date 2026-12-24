@@ -248,18 +248,19 @@ class TestRefresh(CompanionTestCase) :
 class TestListeners(CompanionTestCase) :
 
 	def test_new_post_gets_the_companion(self) :
+		from classes.automod.Engine import Verdict
 		from listeners.ThreadAutoMod import ThreadAutoMod
 		cog = ThreadAutoMod(MagicMock())
 		cog.send_reminder = MagicMock(return_value="reminder")
 		for result, tracked, expected in ((True, True, 1), (None, True, 1), (False, True, 0), (True, False, 0)) :
 			with self.subTest(result=result, tracked=tracked), \
 					patch("listeners.ThreadAutoMod.AutoMod") as automod, \
+					patch("listeners.ThreadAutoMod.Engine.check", new=AsyncMock(return_value=Verdict(result is False, forum=result))), \
 					patch("listeners.ThreadAutoMod.Queue") as queue, \
 					patch("listeners.ThreadAutoMod.TagRules.on_new_post", new=MagicMock()), \
 					patch("listeners.ThreadAutoMod.Templates.begin") as begin, \
 					patch("listeners.ThreadAutoMod.PostCompanion.start", new=MagicMock(return_value="start")) as start, \
 					patch.object(ConfigData(), "is_ignored", return_value=False) :
-				automod.return_value.run = AsyncMock(return_value=result)
 				automod.return_value.is_enabled.return_value = tracked
 				thread = MagicMock(spec=discord.Thread, id=THREAD, guild=SimpleNamespace(id=GUILD))
 				thread.parent = MagicMock(spec=discord.ForumChannel)

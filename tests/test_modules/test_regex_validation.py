@@ -18,7 +18,7 @@ create_bot_database()
 from modules import CleanUp as cleanup_module  # noqa: E402
 from modules import Forums as forums_module  # noqa: E402
 
-from classes.support.regex import verify_regex_length, verify_regex_pattern
+from classes.support.regex import first_match, stored_pattern, verify_regex_length, verify_regex_pattern
 from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 
 
@@ -44,6 +44,36 @@ class TestRegexPattern(unittest.TestCase) :
 
 	def test_invalid_pattern_is_refused(self) :
 		self.assertIs(verify_regex_pattern(r"(unclosed"), False)
+
+	def test_what_only_python_understands_is_refused(self) :
+		"""Patterns run on re2, which has no look-arounds or back-references."""
+		for pattern in (r"(?=nitro)free", r"(?<!no )spam", r"(ab)\1") :
+			self.assertIs(verify_regex_pattern(pattern), False, pattern)
+
+
+class TestStoredPatterns(unittest.TestCase) :
+	"""first_match() keeps working with a pattern that was saved before it was checked properly."""
+
+	def test_a_bad_pattern_skips_only_itself_and_is_logged_once(self) :
+		stored_pattern.cache_clear()
+		patterns = [r"(free\s+nitro)", r"((?=bad)bad word)", r"(scam)"]
+		with self.assertLogs(level="WARNING") as logs :
+			self.assertEqual(first_match(patterns, "a SCAM").group(0), "SCAM")
+			self.assertEqual(first_match(patterns, "Free  Nitro here").group(0), "Free  Nitro")
+			self.assertIsNone(first_match(patterns, "bad word"))
+		self.assertEqual(len(logs.output), 1)
+		self.assertIn("bad word", logs.output[0])
+
+	def test_the_first_place_in_the_text_wins(self) :
+		self.assertEqual(first_match(["(two)", "(one)"], "one two").group(0), "one")
+
+	def test_patterns_that_only_work_alone(self) :
+		with patch("classes.support.regex.verify_regex_pattern", return_value=False) :
+			self.assertEqual(first_match(["(two)", "(one)"], "one two").group(0), "one")
+			self.assertIsNone(first_match(["(two)", "(one)"], "three"))
+
+	def test_nothing_to_look_for(self) :
+		self.assertIsNone(first_match([], "text"))
 
 
 class CommandTestCase(unittest.TestCase) :
@@ -85,17 +115,18 @@ class TestCleanupRegexCommand(CommandTestCase) :
 		# Before 01-5 the compiled pattern object was saved instead of the text.
 		self.run_regex(r"discord\.gg/\w+")
 		self.assertEqual(self.saved, [r"discord\.gg/\w+"])
-		self.assertTrue(all("will be automatically removed" in r for r in self.replies))
+		self.assertEqual(len(self.replies), 1)
+		self.assertIn("older than 7 days will be deleted", self.replies[0])
 
 	def test_failed_checks_stop_the_command(self) :
-		for pattern in ("abc", "x" * (REGEX_MAX_LIMIT + 1), "(unclosed") :
+		for pattern in (None, "abc", "x" * (REGEX_MAX_LIMIT + 1), "(unclosed", "(?=look)ahead") :
 			with self.subTest(pattern=pattern) :
 				self.saved.clear()
 				self.replies.clear()
 				self.run_regex(pattern)
 				self.assertEqual(self.saved, [])
 				self.assertEqual(len(self.replies), 1)
-				self.assertNotIn("will be automatically removed", self.replies[0])
+				self.assertNotIn("will be deleted", self.replies[0])
 
 
 class TestForumPatternsCommand(CommandTestCase) :
@@ -110,7 +141,7 @@ class TestForumPatternsCommand(CommandTestCase) :
 		self.assertEqual(self.saved, [r"(free\s+nitro)"])
 
 	def test_failed_checks_stop_the_command(self) :
-		for pattern in ("abc", "(unclosed") :
+		for pattern in ("abc", "(unclosed", "(?=look)ahead") :
 			with self.subTest(pattern=pattern) :
 				self.saved.clear()
 				self.replies.clear()

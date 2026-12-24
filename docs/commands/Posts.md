@@ -2,7 +2,7 @@
 layout: default
 title: Posts
 parent: Commands
-nav_order: 20
+nav_order: 22
 ---
 
 <h1>Posts</h1>

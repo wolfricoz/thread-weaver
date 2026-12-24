@@ -31,7 +31,7 @@ from classes.kernel import StaffScopes
 from classes.permissions import Overrides
 from classes.permissions.Overrides import Override, ROLE, Target, bits
 from classes.permissions.Roles import safe_name
-from classes.permissions.Writer import Change, change
+from classes.permissions.Writer import Change, change, may_set
 from classes.support.PermissionNotice import humanize_permission
 from database.transactions.PermissionTemplateTransactions import PermissionTemplateTransactions
 
@@ -76,14 +76,19 @@ class TemplateError(Exception) :
 
 # == Applying ==
 
-def plan(guild: discord.Guild, name: str, channels: Iterable[discord.abc.GuildChannel]) -> list[Change] :
-	"""The changes that apply a template to these channels. Raises TemplateError."""
+def plan(guild: discord.Guild, name: str, channels: Iterable[discord.abc.GuildChannel],
+         fitted: bool = False) -> list[Change] :
+	"""The changes that apply a template to these channels. Raises TemplateError.
+
+	fitted: for locks in an emergency. A built-in template then leaves out the permissions the bot can't change in a
+	channel, instead of the writer refusing that channel. If it can't change any, they stay in and the writer says why.
+	"""
 	built_in = name.strip().casefold()
 	if built_in in BUILT_IN :
 		staff = set(staff_roles(guild))
 		if built_in == STAFF_ONLY and not staff :
 			raise TemplateError(NO_STAFF)
-		return [item for channel in channels for item in _built_in(channel, built_in, staff)]
+		return [item for channel in channels for item in _built_in(channel, built_in, staff, fitted)]
 	entries = get(guild.id, name).entries
 	targets = _targets(guild, entries)
 	return [item for channel in channels for item in _custom(channel, targets)]
@@ -98,12 +103,14 @@ def staff_roles(guild: discord.Guild) -> list[Target] :
 	return [Target(ROLE, group.role_id) for group in StaffScopes.groups(guild.id) if guild.get_role(group.role_id)]
 
 
-def _built_in(channel: discord.abc.GuildChannel, name: str, staff: set[Target]) -> list[Change] :
+def _built_in(channel: discord.abc.GuildChannel, name: str, staff: set[Target], fitted: bool) -> list[Change] :
 	guild, current = channel.guild, Overrides.read(channel)
 	taken = VIEW
 	if name == READ_ONLY :
 		silent = isinstance(channel, (discord.TextChannel, discord.ForumChannel))
 		taken = WRITE if silent else WRITE | TALK
+	if fitted :
+		taken = taken & may_set(channel) or taken
 	everyone, bot = Target(ROLE, guild.id), Target.of(guild.me)
 	wanted = {everyone : current.get(everyone, Override()).merge(deny=taken)}
 	if keeps := taken & Overrides.held_with(guild.me, current) :

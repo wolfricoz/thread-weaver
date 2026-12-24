@@ -158,9 +158,10 @@ class Job :
 	"""One confirmed purge. start() queues it; `report` gets the texts for the staff member."""
 
 	def __init__(self, channel, targets: list[Target], filters: Filters, by: discord.Member,
-	             report: Callable[[str], Awaitable[None]]) :
+	             report: Callable[[str], Awaitable[None]], reason: str | None = None) :
 		self.channel, self.guild, self.by, self.report = channel, channel.guild, by, report
 		self.filters = filters
+		self.reason = reason or f"/purge by {by}"
 		new = [target for target in targets if not target.is_old]
 		self.bulks = [new[i :i + BULK] for i in range(0, len(new), BULK)]
 		self.old = [target for target in targets if target.is_old]
@@ -188,7 +189,7 @@ class Job :
 
 	async def _delete_bulk(self, targets: list[Target]) -> None :
 		try :
-			await self.channel.delete_messages(targets, reason=f"/purge by {self.by}")
+			await self.channel.delete_messages(targets, reason=self.reason)
 			self.deleted += len(targets)
 		except discord.NotFound :  # only for a single message, or when the channel is gone
 			pass

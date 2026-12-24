@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import discord
 
 from classes.support import Durations
+from data.enums.AutoMod import Action, DONE_LABELS
 from data.enums.Cases import CASE_LABELS, SOURCE_LABELS
 from resources.configs.ConfigMapping import channels, log_channels, roles
 
@@ -27,6 +28,8 @@ class LogEntry :
 	member: discord.Member | discord.User | None = None
 	# Name and content of a file to post with it.
 	file: tuple[str, bytes] | None = None
+	# Buttons, or a whole layout (then without text). Such an entry gets a message of its own.
+	view: discord.ui.View | discord.ui.LayoutView | None = None
 
 
 def one_line(text) -> str :
@@ -78,6 +81,30 @@ def feeds_paused(text: str) -> LogEntry :
 def role_panel(text: str) -> LogEntry :
 	"""A change to a role panel, or a problem with one. No member, so the ignore lists never hide it."""
 	return LogEntry(text)
+
+
+def ticket_setting(text: str) -> LogEntry :
+	"""A change to a ticket panel or type (classes/tickets/Panels.py). No member, so the ignore lists never hide it."""
+	return LogEntry(text)
+
+
+def ticket(thread_id: int | None, number: int, kind: str, what: str, by: str | None = None, channel=None) -> LogEntry :
+	"""Something happened to a ticket: "opened", "closed". Never who opened it or what was said: more staff can read the
+	log than the ticket, and the ticket can be about one of them."""
+	where = f" (<#{thread_id}>)" if thread_id else ""
+	return LogEntry(f"🎫 Ticket #{number}{where}, {discord.utils.escape_markdown(one_line(kind))}: **{what}**"
+	                f"{f' {by}' if by else ''}.", channel=channel)
+
+
+def ticket_problem(kind: str, why: str) -> LogEntry :
+	"""A member couldn't open this kind of ticket, and staff can fix it."""
+	return LogEntry(f"⚠️ Members can't open the ticket **{discord.utils.escape_markdown(one_line(kind))}**. {why}")
+
+
+def modmail_block(user, by, blocked: bool) -> LogEntry :
+	"""The reason is in /modmail blocks."""
+	return LogEntry(f"📨 {by.mention} {'blocked' if blocked else 'unblocked'} {who(user)} "
+	                f"{'from' if blocked else 'for'} modmail.")
 
 
 def permission_template(user_id: int, action: str, name: str) -> LogEntry :
@@ -158,6 +185,12 @@ def purged(by, channel, total: int, filters: str) -> LogEntry :
 	"""A finished /purge. `filters` says which messages it was limited to; it can't ping and quotes no message."""
 	only = f"\n-# Only messages {filters}" if filters else ""
 	return LogEntry(f"🧹 {who(by)} deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> with `/purge`.{only}")
+
+
+def regex_cleanup(channel, total: int) -> LogEntry :
+	"""What the forum clean-up deleted in one post."""
+	return LogEntry(f"🧹 Automated clean-up deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> that matched "
+	                f"the forum's regex.")
 
 
 def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :
@@ -278,5 +311,72 @@ def escalation_failed(member_id: int, points: int, action: str, problem: str) ->
 	return LogEntry(f"⚠️ <@{member_id}> reached {points} points, but the {action} for that didn't happen: {problem}")
 
 
+def _run_by(user_id: int | None, otherwise: str) -> str :
+	return f"by <@{user_id}>" if user_id else otherwise
+
+
+def panic_on(run_by: int | None, cause: str, fresh: bool, report: str) -> LogEntry :
+	"""`cause` is "by anti-nuke" and the like, for when nobody ran it. The report's names are escaped already."""
+	return LogEntry(f"🚨 **Panic mode {'switched on' if fresh else 'run again'}** {_run_by(run_by, cause)}. {report}")
+
+
+def panic_off(run_by: int | None, report: str) -> LogEntry :
+	return LogEntry(f"🔓 **Panic mode ended** {_run_by(run_by, 'by itself')}. {report}")
+
+
+def antinuke(report: str) -> LogEntry :
+	"""The names in the report are escaped already."""
+	return LogEntry(report)
+
+
+def raid(report: str) -> LogEntry :
+	return LogEntry(report)
+
+
+def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
+	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
+	                f"trusted list.")
+
+
+def antinuke_restored(by: discord.Member, report: str) -> LogEntry :
+	return LogEntry(f"🛡️ {by.mention} undid anti-nuke's quarantine. {report}")
+
+
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
+
+
+# == Automod hits (classes/automod/Engine.py). A hit that became a case is logged by the case. ==
+
+def automod_hit(member_id: int, channel_id: int, broken: list[tuple[str, str]], done) -> LogEntry :
+	"""The rules a message broke (label, detail) and what was done; never the message itself. No member is given, so
+	the ignore lists never hide a hit."""
+	lines = [f"🛡️ **Automod** · <@{member_id}> in <#{channel_id}>: {automod_done(done)}"]
+	lines += [f"-# {label}{f': {plain(detail, 200)}' if detail else ''}" for label, detail in broken]
+	return LogEntry("\n".join(lines))
+
+
+def automod_done(done) -> str :
+	"""What happened, in words: a classes/automod/rules Done."""
+	parts = []
+	if done.case :
+		length = f" for {Durations.describe(done.case.case.duration)}" if done.case.case.duration else ""
+		parts.append(f"{DONE_LABELS[done.action]}{length} (case #{done.case.case.number})")
+	if done.deleted :
+		parts.append(DONE_LABELS[Action.DELETE])
+	if done.repeat :
+		parts.append("already punished for this")
+	if done.problem :
+		parts.append(f"⚠️ {done.problem}")
+	return ", ".join(parts) or "only logged"
+
+
+def spam_bot(member_id: int, evidence, text: str, done, view) -> LogEntry :
+	"""The alert of the spam-bot check: who, where, the text and image, what was done, and buttons for staff. The only
+	automod entry that quotes a message, so staff can tell a spam bot from a mistake."""
+	where = ", ".join(f"<#{channel_id}>" for channel_id in evidence.channel_ids[:15])
+	lines = [f"🚨 **Possible spam bot or hacked account** · <@{member_id}> (`{member_id}`)",
+	         f"The same image {evidence.copies} times in {where}", f"What I did: {automod_done(done)}"]
+	if text.strip() :
+		lines.append(f"Text: {plain(text, 500)}")
+	return LogEntry("\n".join(lines), file=evidence.image, view=view)

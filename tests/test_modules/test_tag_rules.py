@@ -256,14 +256,15 @@ class TestAlert(TagRuleTestCase) :
 class TestListeners(TagRuleTestCase) :
 
 	def test_edit_of_the_first_message_only(self) :
+		from classes.automod.Engine import Verdict
 		from listeners.ThreadAutoMod import ThreadAutoMod
 		cog = ThreadAutoMod(MagicMock())
 		self.assertIn(TagRules.FIX_KIND, Scheduler._handlers)
 		for message_id, result, expected in ((THREAD, True, 1), (THREAD, None, 1), (THREAD, False, 0), (5, True, 0)) :
-			with self.subTest(message_id=message_id, result=result), patch("listeners.ThreadAutoMod.AutoMod") as automod, \
+			with self.subTest(message_id=message_id, result=result), patch("listeners.ThreadAutoMod.AutoMod"), \
+					patch("listeners.ThreadAutoMod.Engine.check", new=AsyncMock(return_value=Verdict(result is False, forum=result))), \
 					patch("listeners.ThreadAutoMod.Queue"), \
 					patch.object(TagRules, "on_first_message_edit", new=MagicMock()) as check :
-				automod.return_value.run = AsyncMock(return_value=result)
 				thread = self.thread()
 				after = SimpleNamespace(id=message_id, channel=thread, guild=thread.guild)
 				run(cog.on_message_edit(None, after))
