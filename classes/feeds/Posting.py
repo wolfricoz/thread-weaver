@@ -87,7 +87,7 @@ def problem(guild: discord.Guild, channel_id: int) -> tuple[FeedPause, str] | No
 	"""Why nothing can be posted in this channel, or None."""
 	channel = guild.get_channel(channel_id)
 	if channel is None :
-		return FeedPause.NO_CHANNEL, "their channel was deleted. Pick another one with `/feed edit`."
+		return FeedPause.NO_CHANNEL, "the channel was deleted. Pick another one with `/feed edit`."
 	if missing := check_missing_channel_permissions(channel, PERMISSIONS) :
 		needed = ", ".join(f"**{humanize_permission(permission)}**" for permission in missing)
 		return FeedPause.NO_PERMISSION, (f"I'm missing {needed} in {channel.mention} (#{channel.name}). Give me that, then "

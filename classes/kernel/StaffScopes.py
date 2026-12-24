@@ -82,6 +82,7 @@ MANAGE_ENGAGEMENT = "engagement.manage"
 DECIDE_SUGGESTIONS = "suggestions.decide"
 PURGE_MESSAGES = "messages.purge"
 MANAGE_BOOSTS = "boosts.manage"
+MANAGE_FEEDS = "feeds.manage"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -106,6 +107,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope("cases.settings", "change the settings for cases and escalation", ADMINS, ("manage_guild",), serverwide=True),
 	Scope(MANAGE_ENGAGEMENT, "set up counting, suggestions and the starboard", SENIORS_UP, ("manage_guild",)),
 	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
+	Scope(MANAGE_FEEDS, "set up feeds", SENIORS_UP, ("manage_guild",)),
 	Scope(PURGE_MESSAGES, "delete many messages at once", MODERATORS_UP, ("manage_messages",)),
 )}
 

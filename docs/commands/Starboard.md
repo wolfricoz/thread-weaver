@@ -2,7 +2,7 @@
 layout: default
 title: Starboard
 parent: Commands
-nav_order: 25
+nav_order: 26
 ---
 
 <h1>Starboard</h1>
