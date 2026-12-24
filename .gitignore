@@ -7,3 +7,6 @@ tests/test_modules/.env.test
 /playground/
 /logs/
 /compliance/
+/backups/
+/.switchover-done
+/.update-pending
