@@ -43,6 +43,8 @@ AUTOMATION = "AUTOMATION"
 ROLES = "ROLES"
 SAFETY = "SAFETY"
 UTILITY = "UTILITY"
+AUTOMOD = "AUTOMOD"
+ENGAGEMENT = "ENGAGEMENT"
 BOOSTS = "BOOSTS"
 TICKETS = "TICKETS"
 
@@ -51,23 +53,34 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module("CORE", "Core", "Setup, help, the health check and this switch. Always on.",
 	       covers=("Config", "General", "ModuleSwitch", "Gdpr", "SavedEmbedCommands"), core=True),
 	Module(FORUMS, "Forums",
-	       "Forum automod, patterns, reminders, thread pings, keep-alive, clean-up and archive recovery.",
+	       "Post tools, reminders, thread pings, keep-alive, clean-up, and forum automod (if Automod is on too).",
 	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts", "PostCommands",
 	               "KeepAliveCommands", "PostPromotion")),
 	Module(AUTOMATION, "Automation", "Autoresponders, and tags: saved answers that members post with /tag.",
-	       covers=("AutoresponderCommands", "AutoresponderListener",
+	       covers=("AutoresponderCommands",
 	               "TagCommands")),
 	Module(ROLES, "Roles", "Role panels: members pick their own roles with buttons or a dropdown.",
 	       covers=("RolePanelCommands",)),
-	Module(SAFETY, "Safety", "Channel permissions: copy them, set many at once, use templates, and undo.",
-	       covers=("PermissionCommands",)),
+	Module(SAFETY, "Safety",
+	       "Anti-nuke, raid detection, panic mode, and channel permissions: copy, set in bulk, templates, undo.",
+	       covers=("PermissionCommands",
+	               "SafetyCommands",
+	               "RaidMessages")),
 	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.",
 	       covers=("ServerLogs", "MessageLogs", "MemberLogs", "VoiceLogs")),
 	Module(MODERATION, "Moderation",
 	       "Staff groups, cases (warnings, timeouts, kicks and notes) and automatic escalation.",
-	       covers=("StaffCommands", "ModerationCommands")),
+	       covers=("StaffCommands", "ModerationCommands",
+	               "PurgeCommands")),
 	Module(UTILITY, "Utility", "Details about members, roles and the server, and `/afk` for members who are away.",
 	       covers=("InfoCommands", "AfkCommands", "AfkListener")),
+	Module(AUTOMOD, "Automod", "Checks messages against your rules, and forum posts against the settings in `/forum`.",
+	       covers=("AutoModCommands", "AutoModListener", "PhishingFeedTask")),
+	Module(ENGAGEMENT, "Engagement", "Counting channels, voting on suggestions in a forum, and a starboard.",
+	       covers=("CountingCommands",
+	               "CountingListener",
+	               "SuggestionCommands",
+	               "StarboardCommands", "StarboardListener")),
 	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, gives boosters extra roles and thanks them.",
 	       covers=("BoostCommands", "BoostListener", "BoostTask")),
 	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",

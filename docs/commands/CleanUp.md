@@ -2,7 +2,7 @@
 layout: default
 title: CleanUp
 parent: Commands
-nav_order: 4
+nav_order: 5
 ---
 
 <h1>CleanUp</h1>
@@ -52,7 +52,7 @@ Permissions:
 
 **Usage:** `/cleanup regex <operation> <pattern> <days>`
 
-> Toggle the removal of threads threads based on a regex, allowing for pings or other content to automatically be removed after x amount of days.
+> Deletes messages that match a regex once they are older than a number of days, such as pings that are no longer needed. The posts stay, and so do their opening messages and pinned messages. At most 100 messages per post are deleted each time the clean-up runs. A forum can have one regex; a new one replaces it.
 
 Permissions:
 - Manage guild

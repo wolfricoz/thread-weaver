@@ -16,7 +16,7 @@ Forum Manager is designed to handle the operational overhead of running a commun
 The cleanup suite automates forum maintenance based on specific triggers:
 * **Inactive Threads:** Automatically remove or archive threads after a defined period of inactivity.
 * **Orphaned Content:** Clean up threads from users who have left the server or threads missing their original starter message.
-* **Pattern Matching:** Use Regex to target and remove threads containing specific pings or content patterns.
+* **Pattern Matching:** Use regex to delete old messages in forum posts that contain specific pings or content patterns.
 
 ### Proactive Automod
 Maintain high-quality discussions with automated filters that catch low-effort or repetitive posts:
@@ -46,6 +46,12 @@ See [Placeholders](placeholders.md) for what you can fill in automatically.
 Let members pick their own roles with buttons or a dropdown:
 * **Modes:** One role, a limited number, only adding or only removing, and a role members need first.
 * **Checks:** Roles with staff permissions can't be on a panel, and every role is checked again when it's given.
+
+### Engagement
+Things for members to do together:
+* **Counting:** A channel where members count up in turns, with a record and an optional role for whoever ruins it.
+* **Suggestions:** Voting buttons on the posts in a forum, and a decision by staff with a reason.
+* **Starboard:** A channel with the messages that got the most stars, forum posts included.
 
 ### Utility Commands
 Streamlined tools to help staff manage and manipulate forum structures on the fly:

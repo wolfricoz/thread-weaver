@@ -14,6 +14,7 @@ from classes.analytics import Counters
 from classes.analytics.Counters import Metric
 from classes.automation.common import Refused
 from classes.discordcontrollers.forum import KeepAlive, Nudge
+from classes.automod.rules.SpamBot import Evidence, SpamBot  # noqa: E402
 from classes.kernel import Modules
 from classes.support import RetentionPolicy
 from classes.tickets import Panels, Tickets
@@ -552,11 +553,22 @@ class TestPrivacy(LifecycleCase) :
 		self.log.reset_mock()
 		with patch.object(Modules, "is_enabled", return_value=True) :
 			for thread in (private, public) :
-				await logs.on_raw_message_delete(SimpleNamespace(guild_id=GUILD, channel_id=thread.id, cached_message=message))
+				await logs.on_raw_message_delete(SimpleNamespace(
+					guild_id=GUILD, channel_id=thread.id, message_id=5, cached_message=message))
 				await logs.on_raw_message_edit(SimpleNamespace(
 					guild_id=GUILD, channel_id=thread.id, cached_message=None, message=message))
 			self.assertEqual(self.log.call_count, 2)
 			self.assertNotIn(f"<#{private.id}>", self.logged())
+
+	async def test_a_spam_alert_quotes_nothing_from_a_private_ticket(self) :
+		_, private = await self.open(self.type("Private"))
+		_, public = await self.open(self.type("Public", channel=FORUM))
+		seen = SimpleNamespace(text="secret", message=SimpleNamespace(author=self.by(MEMBER), guild=self.guild))
+		done = SimpleNamespace(repeat=False, case=None, deleted=True, problem=None)
+		for places, quoted in (((public.id,), True), ((public.id, private.id), False)) :
+			evidence = Evidence(places, 3, ("SPOILER_image.png", b"image"))
+			entry = SpamBot({}).entry(seen, SimpleNamespace(data=evidence), done)
+			self.assertEqual(("secret" in entry.text, entry.file is not None), (quoted, quoted))
 
 	async def test_private_tickets_are_recognised_without_their_record(self) :
 		ticket, thread = await self.open()

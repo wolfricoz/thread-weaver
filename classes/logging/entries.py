@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import discord
 
 from classes.support import Durations
+from data.enums.AutoMod import Action, DONE_LABELS
 from data.enums.Cases import CASE_LABELS, SOURCE_LABELS
 from resources.configs.ConfigMapping import channels, log_channels, roles
 
@@ -27,6 +28,8 @@ class LogEntry :
 	member: discord.Member | discord.User | None = None
 	# Name and content of a file to post with it.
 	file: tuple[str, bytes] | None = None
+	# Buttons, or a whole layout (then without text). Such an entry gets a message of its own.
+	view: discord.ui.View | discord.ui.LayoutView | None = None
 
 
 def one_line(text) -> str :
@@ -51,6 +54,11 @@ def setting_change(changes: dict, user_name: str | None) -> LogEntry :
 def role_not_given(member: discord.Member, reason: str) -> LogEntry :
 	"""An automatic role the bot refused to give (classes/automation/Actions.py). `reason` can't ping."""
 	return LogEntry(f"⚠️ {member.mention} didn't get an automatic role. {reason}", member=member)
+
+
+def temporary_role_stuck(user_id: int, reason: str) -> LogEntry :
+	"""A temporary role the bot can't take off. No member, so the ignore lists never hide it."""
+	return LogEntry(f"⚠️ I can't take a temporary role off <@{user_id}>, and will keep trying. {reason}")
 
 
 def role_not_taken(member: discord.Member, role: discord.Role, reason: str) -> LogEntry :
@@ -166,6 +174,18 @@ def messages_deleted(channel, messages: list[discord.Message], total: int) -> Lo
 		head = f"[{message.created_at:%Y-%m-%d %H:%M:%S} UTC] {one_line(str(message.author))} ({message.author.id})"
 		blocks.append("\n".join([head, *body]))
 	return LogEntry(text, channel=channel, file=("deleted-messages.txt", "\n\n".join(blocks).encode()))
+
+
+def purged(by, channel, total: int, filters: str) -> LogEntry :
+	"""A finished /purge. `filters` says which messages it was limited to; it can't ping and quotes no message."""
+	only = f"\n-# Only messages {filters}" if filters else ""
+	return LogEntry(f"🧹 {who(by)} deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> with `/purge`.{only}")
+
+
+def regex_cleanup(channel, total: int) -> LogEntry :
+	"""What the forum clean-up deleted in one post."""
+	return LogEntry(f"🧹 Automated clean-up deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> that matched "
+	                f"the forum's regex.")
 
 
 def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :
@@ -286,5 +306,72 @@ def escalation_failed(member_id: int, points: int, action: str, problem: str) ->
 	return LogEntry(f"⚠️ <@{member_id}> reached {points} points, but the {action} for that didn't happen: {problem}")
 
 
+def _run_by(user_id: int | None, otherwise: str) -> str :
+	return f"by <@{user_id}>" if user_id else otherwise
+
+
+def panic_on(run_by: int | None, cause: str, fresh: bool, report: str) -> LogEntry :
+	"""`cause` is "by anti-nuke" and the like, for when nobody ran it. The report's names are escaped already."""
+	return LogEntry(f"🚨 **Panic mode {'switched on' if fresh else 'run again'}** {_run_by(run_by, cause)}. {report}")
+
+
+def panic_off(run_by: int | None, report: str) -> LogEntry :
+	return LogEntry(f"🔓 **Panic mode ended** {_run_by(run_by, 'by itself')}. {report}")
+
+
+def antinuke(report: str) -> LogEntry :
+	"""The names in the report are escaped already."""
+	return LogEntry(report)
+
+
+def raid(report: str) -> LogEntry :
+	return LogEntry(report)
+
+
+def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
+	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
+	                f"trusted list.")
+
+
+def antinuke_restored(by: discord.Member, report: str) -> LogEntry :
+	return LogEntry(f"🛡️ {by.mention} undid anti-nuke's quarantine. {report}")
+
+
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
+
+
+# == Automod hits (classes/automod/Engine.py). A hit that became a case is logged by the case. ==
+
+def automod_hit(member_id: int, channel_id: int, broken: list[tuple[str, str]], done) -> LogEntry :
+	"""The rules a message broke (label, detail) and what was done; never the message itself. No member is given, so
+	the ignore lists never hide a hit."""
+	lines = [f"🛡️ **Automod** · <@{member_id}> in <#{channel_id}>: {automod_done(done)}"]
+	lines += [f"-# {label}{f': {plain(detail, 200)}' if detail else ''}" for label, detail in broken]
+	return LogEntry("\n".join(lines))
+
+
+def automod_done(done) -> str :
+	"""What happened, in words: a classes/automod/rules Done."""
+	parts = []
+	if done.case :
+		length = f" for {Durations.describe(done.case.case.duration)}" if done.case.case.duration else ""
+		parts.append(f"{DONE_LABELS[done.action]}{length} (case #{done.case.case.number})")
+	if done.deleted :
+		parts.append(DONE_LABELS[Action.DELETE])
+	if done.repeat :
+		parts.append("already punished for this")
+	if done.problem :
+		parts.append(f"⚠️ {done.problem}")
+	return ", ".join(parts) or "only logged"
+
+
+def spam_bot(member_id: int, evidence, text: str, done, view) -> LogEntry :
+	"""The alert of the spam-bot check: who, where, the text and image, what was done, and buttons for staff. The only
+	automod entry that quotes a message, so staff can tell a spam bot from a mistake."""
+	where = ", ".join(f"<#{channel_id}>" for channel_id in evidence.channel_ids[:15])
+	lines = [f"🚨 **Possible spam bot or hacked account** · <@{member_id}> (`{member_id}`)",
+	         f"The same image {evidence.copies} times in {where}", f"What I did: {automod_done(done)}"]
+	if text.strip() :
+		lines.append(f"Text: {plain(text, 500)}")
+	return LogEntry("\n".join(lines), file=evidence.image, view=view)

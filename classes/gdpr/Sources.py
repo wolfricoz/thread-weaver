@@ -7,15 +7,20 @@ import re
 import zlib
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, insert, or_, select, update
 
+from classes.automod import Infractions
+from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
+from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
-from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
-	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
-	ModmailBlocks, Servers, Staff, Tags, Tickets, TicketTypes
+from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Boosts, ChannelSnapshots, \
+	Config, CountingChannels, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, LockdownSnapshots, \
+	ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, \
+	ScheduledActions, Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets
+from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -181,6 +186,20 @@ register("Moderation cases", _cases, None, tables=("mod_cases", "mod_case_edits"
                     "Ask the server's staff about them.")
 
 
+# == Automod infractions (03) ==
+# As with cases, whether a removal erases these is for the GDPR review. Each server's own period deletes them anyway.
+
+def _automod(user_id: int) -> list[Record] :
+	return [Record(f"{day(row.created_at)}: {Infractions.rule_label(row.rule_type)} in channel {row.channel_id}, "
+	               f"{DONE_LABELS.get(row.action, row.action)}", row.server_id)
+	        for row in AutoModInfractionTransactions().for_member(user_id)]
+
+
+register("Automod rules you broke", _automod, None, tables=("automod_infractions",),
+         on_removal="They stay, so that the server can see patterns, until the server's own period is over: a year by "
+                    "default and at most two, or as long as the case they led to. What you wrote is never stored.")
+
+
 # == AFK (13) ==
 
 def _away(user_id: int) -> list[AfkStatus] :
@@ -319,6 +338,45 @@ register("Channel backups", _snapshots, None, tables=("channel_snapshots",),
                     "permissions set for you.")
 
 
+# == Anti-nuke (03) ==
+
+def _trusted(user_id: int) -> list[Record] :
+	return [Record(f"You {'are on' if row.user_id == user_id else 'added someone to'} anti-nuke's trusted list, "
+	               f"{day(row.added_at)}", row.server_id)
+	        for row in GdprTransactions().rows(select(AntiNukeTrusted).where(
+			or_(AntiNukeTrusted.user_id == user_id, AntiNukeTrusted.added_by == user_id)).order_by(AntiNukeTrusted.id))]
+
+
+register("Anti-nuke's trusted list", _trusted, lambda user_id : GdprTransactions().apply(
+	delete(AntiNukeTrusted).where(AntiNukeTrusted.user_id == user_id),
+	update(AntiNukeTrusted).where(AntiNukeTrusted.added_by == user_id).values(added_by=NOBODY)),
+         tables=("antinuke_trusted",),
+         on_removal="You are taken off the trusted lists. Where you added someone, only your ID is removed.")
+
+register("Roles taken by anti-nuke", lambda user_id : [
+	Record(f"{row.roles.count(',') + 1} role(s) were taken from you, {day(row.created_at)}: {row.reason.replace('_', ' ')}",
+	       row.server_id) for row in
+	GdprTransactions().rows(select(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id))],
+         lambda user_id : GdprTransactions().apply(
+	         delete(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id)),
+         tables=("antinuke_quarantine",),
+         on_removal="The list of your roles is deleted, so the bot can't give them back any more.")
+
+
+# == Locked channels (03) ==
+
+def _locked_channels(user_id: int) -> list[Record] :
+	rows = GdprTransactions().rows(select(LockdownSnapshots).where(LockdownSnapshots.overwrites.contains(str(user_id)))
+	                               .order_by(LockdownSnapshots.id))
+	return [Record(f"Channel {row.channel_id}, locked since {day(row.created_at)}, had permissions set for you",
+	               row.server_id)
+	        for row in rows if any(o["type"] == 1 and str(o["id"]) == str(user_id) for o in json.loads(row.overwrites))]
+
+
+register("Locked channels", _locked_channels, None, tables=("lockdown_snapshots",),
+         on_removal="They are deleted when the channels are unlocked and have their own permissions back.")
+
+
 # == Things staff made ==
 
 def _made(title: str, one: str, model, nobody: int | None = None, name: str = "name") -> None :
@@ -335,6 +393,70 @@ _made("Permission templates", "permission template", PermissionTemplates, NOBODY
 _made("Role panels", "role panel", RolePanels, NOBODY, name="title")
 _made("Saved embeds", "embed", SavedEmbeds)
 _made("Tags", "tag", Tags)
+
+
+# == Counting (08) ==
+
+register("Counting", lambda user_id : [
+	Record(f"You sent the last number that counted in channel {row.channel_id}", row.server_id)
+	for row in GdprTransactions().rows(select(CountingChannels).where(CountingChannels.last_counter_id == user_id))],
+         lambda user_id : GdprTransactions().apply(update(CountingChannels).where(
+	         CountingChannels.last_counter_id == user_id).values(last_counter_id=None)), tables=("counting_channels",),
+         on_removal="The count stays, and I no longer know that you sent its last number.")
+
+
+# == Suggestions (08) ==
+
+def _suggestions(user_id: int) -> list[Record] :
+	records = []
+	for row in GdprTransactions().rows(select(Suggestions).where(
+			or_(Suggestions.author_id == user_id, Suggestions.decided_by == user_id)).order_by(Suggestions.thread_id)) :
+		if row.author_id == user_id :
+			why = f" on {day(row.decided_at)}, reason: {row.reason or '-'}" if row.decided_at else ""
+			records.append(Record(f"Post {row.thread_id} is your suggestion: {row.status}{why}", row.server_id))
+		if row.decided_by == user_id :
+			records.append(Record(f"Post {row.thread_id}: you decided on it, {day(row.decided_at)}", row.server_id))
+	return records
+
+
+register("Suggestions", _suggestions, lambda user_id : GdprTransactions().apply(
+	update(Suggestions).where(Suggestions.author_id == user_id).values(author_id=NOBODY, reason=None),
+	update(Suggestions).where(Suggestions.decided_by == user_id).values(decided_by=None)), tables=("suggestions",),
+         on_removal="I no longer know which suggestions are yours or which ones you decided on. The posts and messages "
+                    "themselves stay on Discord.")
+
+
+def _votes(user_id: int) -> list[Record] :
+	with DatabaseTransactions().createsession() as session :
+		return [Record(f"You voted {'for' if up else 'against'} the suggestion in post {thread_id}", server_id)
+		        for thread_id, up, server_id in session.execute(
+				select(SuggestionVotes.thread_id, SuggestionVotes.up, Suggestions.server_id)
+				.join(Suggestions, Suggestions.thread_id == SuggestionVotes.thread_id)
+				.where(SuggestionVotes.user_id == user_id).order_by(SuggestionVotes.thread_id))]
+
+
+register("Votes on suggestions", _votes, lambda user_id : GdprTransactions().apply(
+	delete(SuggestionVotes).where(SuggestionVotes.user_id == user_id)), tables=("suggestion_votes",),
+         on_removal="Your votes are deleted and no longer count.")
+
+
+# == Starboard (08) ==
+
+def _erase_stars(user_id: int) -> int :
+	"""The copies are on Discord, so a timed action that is due at once takes them down (classes/engagement/Starboard.py)."""
+	rows = GdprTransactions().rows(select(StarboardEntries).where(StarboardEntries.author_id == user_id))
+	return GdprTransactions().apply(
+		*(insert(ScheduledActions).values(server_id=row.server_id, kind=Starboard.REMOVE_KIND, target_id=row.message_id,
+		                                  run_at=func.now()) for row in rows),
+		update(StarboardEntries).where(StarboardEntries.author_id == user_id).values(author_id=NOBODY))
+
+
+register("Starboard", lambda user_id : [
+	Record(f"Your message {row.message_id} in channel {row.channel_id} is on the starboard, with {row.stars} stars",
+	       row.server_id) for row in
+	GdprTransactions().rows(select(StarboardEntries).where(StarboardEntries.author_id == user_id))],
+         _erase_stars, tables=("starboard_entries",),
+         on_removal="The copies of your messages on starboards are deleted. The messages themselves stay on Discord.")
 
 
 # == The bot itself ==

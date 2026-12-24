@@ -216,12 +216,12 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 		return None
 
 	@app_commands.command(name="regex",
-	                      description=f"Toggle the removal of threads if regex is found (ADVANCED). Disabled by default")
+	                      description="Delete messages that match a regex after a number of days, per forum (ADVANCED). Off by default")
 	@app_commands.choices(operation=OPERATION_CHOICES)
 	@app_commands.checks.has_permissions(manage_channels=True)
 	@AccessControl().check_premium()
-	async def regex(self, interaction: discord.Interaction, operation: Choice['str'], pattern:str, days: int = 0) :
-		"""Toggle the removal of threads threads based on a regex, allowing for pings or other content to automatically be removed after x amount of days.
+	async def regex(self, interaction: discord.Interaction, operation: Choice['str'], pattern: str = None, days: int = 0) :
+		"""Deletes messages that match a regex once they are older than a number of days, such as pings that are no longer needed. The posts stay, and so do their opening messages and pinned messages. At most 100 messages per post are deleted each time the clean-up runs. A forum can have one regex; a new one replaces it.
 
 		Permissions:
 		- Manage guild
@@ -233,7 +233,7 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 		forums = []
 		if not operation.value.lower() == "list" :
 			forums, new_interaction = await ForumController.select_forums(interaction,
-			                                  f"Please select the forum channel(s) where you want to cleanup posts older than {days} days:")
+			                                  f"Please select the forum channel(s) where you want to {operation.value} the regex cleanup:")
 		controller: ForumPatternController = ForumPatternController(interaction.guild.id)
 
 		# Process:
@@ -242,6 +242,8 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 
 		match operation.value.lower() :
 			case "add" :
+				if not pattern :
+					return await send_response(interaction, "Please fill in `pattern`: the regex to look for.", ephemeral=True)
 				valid_length = verify_regex_length(pattern)
 				if not valid_length:
 					return await send_response(interaction, f"The provided pattern is too long ({REGEX_MAX_LIMIT}) or too short ({REGEX_MIN_LIMIT})", ephemeral=True)
@@ -261,9 +263,10 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 						ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
 					success.append(forum)
 					ForumCleanupTransactions().add(forum.id, _key, days=days, extra=pattern)
-					await send_response(interaction,
-					                    f"Posts with {pattern} in {', '.join([forum.mention for forum in success])} will be automatically removed.",
-					                    ephemeral=True)
+				await send_response(interaction,
+				                    f"Messages that match `{pattern}` and are older than {days} days will be deleted in {', '.join([forum.mention for forum in success])}. "
+				                    f"The posts themselves, their opening messages and pinned messages stay.",
+				                    ephemeral=True)
 				return None
 			case "remove" :
 				for forum in forums :
@@ -279,12 +282,12 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 				return None
 			case "list" :
 				forums = ForumTransactions().get_all(interaction.guild.id)
-				formatted_message = f"Forum's with old post cleanup:\n"
+				formatted_message = "Forums with regex cleanup:\n"
 				for forum in forums :
 					result = ForumCleanupTransactions().get(forum.id, _key)
 					if not result :
 						continue
-					formatted_message += f"- {forum.name}: {result.days}\n"
+					formatted_message += f"- {forum.name}: `{result.extra}`, older than {result.days} days\n"
 				await send_response(interaction, formatted_message, ephemeral=True)
 				return None
 		return None

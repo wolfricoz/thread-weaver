@@ -2,7 +2,7 @@
 layout: default
 title: Tickets
 parent: Commands
-nav_order: 25
+nav_order: 31
 ---
 
 <h1>Tickets</h1>

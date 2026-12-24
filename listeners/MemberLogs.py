@@ -26,11 +26,6 @@ class MemberLogs(Cog) :
 	def __init__(self, bot: Bot) :
 		self.bot = bot
 
-	@Cog.listener("on_audit_log_entry_create")
-	async def on_audit_log_entry_create(self, entry: discord.AuditLogEntry) :
-		if Modules.is_enabled(entry.guild.id, Modules.LOGGING) :
-			AuditTrail.note(entry)
-
 	@Cog.listener("on_raw_member_remove")
 	async def on_raw_member_remove(self, payload: discord.RawMemberRemoveEvent) :
 		"""The raw event: the other one isn't sent for a member the bot didn't have in memory."""

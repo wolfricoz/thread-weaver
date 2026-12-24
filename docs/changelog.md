@@ -31,14 +31,33 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Cases.** `/warn`, `/timeout`, `/kick` and `/note` save a numbered case per server, post it to the moderation log and
   tell the member by DM (not for notes). `/history` shows someone's cases and `/case` looks up, edits and deletes them.
   `/case message` changes the DMs, and `/case require_reason` makes a reason mandatory. Part of the Moderation module.
+- **Purge.** `/purge` deletes up to 1,000 messages at once, filtered by member, bots, text, regex, files, links, embeds or
+  age. You see how many it is about, with examples, before anything is deleted. Pinned messages always stay. Part of the
+  Moderation module.
 - **Points and escalation.** Every warning, timeout and kick gives a member points for 30 days. With `/escalation` you
   choose what they're worth, and at how many points someone is timed out or kicked automatically.
+- **Automod.** `/automod rule add` makes rules that check every new and edited message: words, invites, links, phishing
+  links, mass mentions, floods, repeats, capitals, emoji, file types, invisible text, and channels for only media or only
+  text. Each rule can log, delete, warn, time out or kick, and can skip roles and channels. `/history` and
+  `/automod infractions` show who broke which rule; what they wrote is never stored. This is the new **Automod** module;
+  switch it on with `/modules switch`. The checks you set per forum with `/forum` now need this module as well.
+- **Spam-bot check.** An automod rule for hacked accounts: whoever posts the same image several times gets a timeout,
+  every copy is deleted, and staff get an alert with buttons to undo it or kick.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Channel permissions.** `/permissions` copies permissions between channels, syncs channels to their category and
   applies templates: *read-only*, *staff-only*, *hidden* or your own. You see what would change before it happens, and
   `/permissions undo` puts the last change back for up to 7 days. For Administrators, and staff groups the server owner
   allows. This is part of the new **Safety** module; switch it on with `/modules switch`.
+- **Anti-nuke.** `/antinuke` stops a staff account or bot that takes the server apart: deleting channels or roles, kicking,
+  banning or pruning members, making webhooks, handing out staff permissions or adding bots. Past a limit the bot takes
+  their roles and alerts you, with a button to give them back. The server owner switches it on, sets the limits and picks
+  who is trusted. Part of the Safety module.
+- **Raid detection.** `/raid` notices when many members join, or many messages are posted, within seconds. It locks the
+  channels you picked, pauses invites and times out new members who write something, until it's quiet again. Off until you
+  switch it on. Part of the Safety module.
+- **Panic mode.** `/panic on` makes every channel read-only and pauses invites at once; `/panic off` puts everything back
+  exactly as it was. `/safety status` shows what is on and which permissions the bot is missing.
 - **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
   log channel only; the bot doesn't store it.
 - **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
@@ -58,9 +77,17 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Role panels.** `/rolepanel` makes a message with buttons or a dropdown where members pick their own roles, up to 25 per
   panel. A panel can allow one role, a number of roles, only adding or only removing, and can ask for a role first. Roles
   with staff permissions can't be on a panel. This is the new **Roles** module; switch it on with `/modules switch`.
+- **Counting.** `/counting setup` turns a channel into a counting game: members take turns posting the next number. A
+  mistake starts over at 1 or is only deleted, and you can give whoever made it a role for 24 hours. `/counting stats`
+  shows the record. This is part of the new **Engagement** module; switch it on with `/modules switch`.
+- **Suggestions.** `/suggestion setup` picks a forum where every new post gets voting buttons. Staff approve, deny or
+  implement a suggestion with a reason; the post gets the matching tag and its author a DM. Part of the Engagement module.
+- **Starboard.** `/starboard setup` picks a channel that messages with enough ⭐ are copied to. Forum posts are shown as a
+  whole, and a copy goes when its message is deleted. Part of the Engagement module.
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
   part of the new **Utility** module; switch it on with `/modules switch`.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
+  The message has to follow the server's automod rules about words, invites and links.
   Staff can show `[AFK]` in nicknames with `/config toggles`. Also part of the Utility module.
 - **Boosts.** `/boost setup` gives boosters extra roles, which they keep until 3 days after their boost ends, and thanks
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
@@ -86,6 +113,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 **Fixed**
 
+- **`/cleanup regex` works now.** It never deleted anything before. **If you set it up earlier, it starts now:** messages that
+  match your regex and are older than your number of days are deleted, up to 100 per post every hour. Opening messages and
+  pinned messages stay. Check it with `/cleanup regex` and choose List, or Remove to stop it.
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
 - The forum automod log no longer pings the people and roles it mentions.

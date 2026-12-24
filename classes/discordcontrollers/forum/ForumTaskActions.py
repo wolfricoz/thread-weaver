@@ -4,11 +4,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import discord
-import re2
 from discord import Thread
 from discord.ext import commands
 from discord_py_utilities.messages import send_message
 
+from classes.discordcontrollers.forum import RegexCleanup
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.support.ThreadArchive import ThreadArchive
@@ -119,27 +119,13 @@ class ForumTask :
 
 		return False, ""
 
-	async def check_regex(self, thread):
-		conf = self.fetch_cleanup_data(CleanUpTypes.REGEX)
-		if not conf.extra or len(conf.extra) < 2:
-			logging.warning(f"Failed to find regex")
-			return False, ""
-
-		try :
-			options = re2.Options()
-			options.case_sensitive = False
-			regex = re2.compile(r"|".join([pattern.extra for pattern in conf]), options=options)
-			message: discord.Message
-			async for message in thread.history(limit=1000, oldest_first=False):
-
-				result = regex.search(message.content)
-				if result :
-					Queue().add(message.delete(delay=5), 0)
-
-		except re2.error as e :
-			logging.warning(e, exc_info=True)
-			return None, None
-		return None, None
+	async def check_regex(self, thread: discord.Thread) -> None :
+		"""Deletes messages that match the forum's regex and are older than its number of days. The post itself stays."""
+		for conf in self.fetch_cleanup_data(CleanUpTypes.REGEX) or [] :
+			if not conf.extra or not conf.days or conf.days < 1 :
+				logging.warning(f"The regex clean-up of forum {self.forum.name} has no pattern or no number of days")
+				continue
+			await RegexCleanup.clean(thread, [conf.extra], conf.days)
 
 
 	async def check_first_message(self, thread: discord.Thread) -> tuple[bool, str] :

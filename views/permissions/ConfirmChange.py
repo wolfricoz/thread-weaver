@@ -3,7 +3,7 @@
 	await interaction.response.defer(ephemeral=True, thinking=True)
 	await propose(interaction, PermissionWriter(...))
 
-propose() refuses what the person or the bot may not do, shows the writer's preview, and starts the change only when the
+propose() refuses what the person or the bot may not do and channels that are locked (panic mode, a raid, a lock), shows the writer's preview, and starts the change only when the
 person who ran the command confirms. Everything is checked again at that moment.
 """
 from collections.abc import Callable, Iterable
@@ -12,6 +12,7 @@ import discord
 
 from classes.permissions import Access
 from classes.permissions.Writer import ChangeRefused, Outcome, PermissionWriter, report_problems
+from classes.safety import Lockdown
 from classes.templating import fit
 from database.exceptions.CommitError import CommitError
 from views.permissions.RunnerOnly import RunnerOnly
@@ -31,7 +32,7 @@ async def propose(interaction: discord.Interaction, writer: PermissionWriter, no
 	done: called with the outcome when the change is finished.
 	"""
 	preview = writer.preview()
-	if why := Access.refusal(interaction.user, writer) :
+	if why := _refusal(interaction.user, writer) :
 		await interaction.followup.send(fit(why), ephemeral=True, allowed_mentions=SILENT)
 		return
 	if problems := writer.problems() :
@@ -45,6 +46,12 @@ async def propose(interaction: discord.Interaction, writer: PermissionWriter, no
 	await interaction.followup.send("Nothing has changed yet. You can undo the change for 7 days with `/permissions undo`.",
 	                                embed=embed, view=ConfirmChange(interaction.user.id, writer, recheck, done),
 	                                ephemeral=True, allowed_mentions=SILENT)
+
+
+def _refusal(member: discord.Member, writer: PermissionWriter) -> str | None :
+	"""Why this change may not be made now, or None."""
+	return Access.refusal(member, writer) \
+		or Lockdown.refusal(writer.guild.id, writer.channels + writer.followers())
 
 
 class ConfirmChange(RunnerOnly, discord.ui.View) :
@@ -64,7 +71,7 @@ class ConfirmChange(RunnerOnly, discord.ui.View) :
 			await interaction.response.defer()
 			return
 		self.stop()
-		why = (self.recheck() if self.recheck else None) or Access.refusal(interaction.user, self.writer)
+		why = (self.recheck() if self.recheck else None) or _refusal(interaction.user, self.writer)
 		if why :
 			await interaction.response.edit_message(content=fit(why), embed=None, view=None, allowed_mentions=SILENT)
 			return

@@ -224,9 +224,9 @@ class TestBotsOwnPosts(PromotionTestCase) :
 		from listeners.ThreadAutoMod import ThreadAutoMod
 		cog = ThreadAutoMod(SimpleNamespace(user=SimpleNamespace(id=BOT)))
 		message = SimpleNamespace(id=5, guild=self.guild, channel=self.thread, author=SimpleNamespace(id=BOT))
-		with patch("listeners.ThreadAutoMod.AutoMod") as automod, patch.object(ConfigData(), "is_ignored", return_value=False) :
+		with patch("listeners.ThreadAutoMod.Engine.check") as check, patch.object(ConfigData(), "is_ignored", return_value=False) :
 			run(cog.on_message(message))
-		automod.return_value.run.assert_not_called()
+		check.assert_not_called()
 		self.thread.id, self.thread.owner_id, self.thread.created_at = 5, BOT, datetime.now(timezone.utc)
 		self.assertIsNone(track_existing(self.thread), "so it's never nudged either")
 
