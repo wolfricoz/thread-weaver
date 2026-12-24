@@ -12,7 +12,7 @@ from classes.discordcontrollers.forum.AutoMod import AutoMod, AutoModActions
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
-from classes.discordcontrollers.forum import Solved
+from classes.discordcontrollers.forum import Solved, TagRules
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
@@ -20,6 +20,7 @@ from classes.support.ThreadArchive import ThreadArchive
 from classes.support.Transformers import ForumOption
 from classes.support.regex import verify_regex_length, verify_regex_pattern
 from data.enums.PatternTypes import ForumPatterns
+from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransactions
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
@@ -447,6 +448,172 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 			lines.append(f"{forum.mention}: {f'tag **{tag.name}**' if tag else 'no Solved tag'}, solved posts "
 			             f"{'are' if current.lock_on_solve else 'are not'} locked when they close.")
 		await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+	# === Tag rules (classes/discordcontrollers/forum/TagRules.py) ===
+	tagrule = app_commands.Group(name="tagrule", description="Rules for the tags on forum posts")
+
+	async def _tag_autocomplete(self, interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+		picked = interaction.namespace.forum
+		forum = interaction.guild.get_channel(picked.id) if picked else None
+		if not isinstance(forum, discord.ForumChannel) :
+			return []
+		return [Choice(name=tag.name, value=str(tag.id)) for tag in forum.available_tags
+		        if current.lower() in tag.name.lower()][:25]
+
+	async def _rule_autocomplete(self, interaction: discord.Interaction, current: str) -> list[Choice[int]] :
+		picked = interaction.namespace.forum
+		forum = interaction.guild.get_channel(picked.id) if picked else None
+		if not isinstance(forum, discord.ForumChannel) :
+			return []
+		names = [(f"{rule.id}: {TagRules.describe(rule, forum).replace('**', '')}", rule.id)
+		         for rule in ForumTagRuleTransactions().for_forum(forum.id)]
+		return [Choice(name=name[:100], value=value) for name, value in names if current.lower() in name.lower()][:25]
+
+	@staticmethod
+	def _find_tag(forum: discord.ForumChannel, value: str) -> discord.ForumTag | None :
+		"""By id (what the suggestions send) or by name (typed by hand)."""
+		return discord.utils.find(lambda tag : str(tag.id) == value or tag.name.lower() == value.strip().lower(),
+		                          forum.available_tags)
+
+	async def _tag_rule_forum(self, interaction: discord.Interaction, forum: discord.ForumChannel) -> bool :
+		if ForumTransactions().get(forum.id) :
+			return True
+		await send_response(interaction, f"{forum.mention} isn't set up with the bot yet: use `/forum add` first.",
+		                    ephemeral=True)
+		return False
+
+	@tagrule.command(name="require", description="Require a minimum number of tags on every post")
+	@app_commands.describe(minimum="How many tags a post needs at least")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def tagrule_require(self, interaction: discord.Interaction, forum: ForumOption,
+	                          minimum: app_commands.Range[int, 1, Solved.MAX_TAGS]) :
+		"""
+		Requires at least this many tags. A forum has one such rule; setting it again replaces it.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._tag_rule_forum(interaction, forum) :
+			return
+		ForumTagRuleTransactions().delete_type(forum.id, TagRules.RuleType.REQUIRE)
+		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.REQUIRE, [], minimum=minimum)
+		await send_response(interaction, f"Posts in {forum.mention} now need at least {minimum} tag(s).", ephemeral=True)
+
+	@tagrule.command(name="forbid", description="Forbid using certain tags together")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@app_commands.autocomplete(tag1=_tag_autocomplete, tag2=_tag_autocomplete, tag3=_tag_autocomplete)
+	async def tagrule_forbid(self, interaction: discord.Interaction, forum: ForumOption, tag1: str, tag2: str,
+	                         tag3: str | None = None) :
+		"""
+		Forbids a combination of two or three tags; a post breaks the rule when it has all of them.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._tag_rule_forum(interaction, forum) :
+			return
+		tags = [self._find_tag(forum, value) for value in (tag1, tag2, tag3) if value]
+		if None in tags or len({tag.id for tag in tags}) != len(tags) :
+			await send_response(interaction, f"Pick two or three different tags of {forum.mention}.", ephemeral=True)
+			return
+		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.FORBID, [tag.id for tag in tags])
+		await send_response(interaction, f"{' + '.join(tag.name for tag in tags)} can no longer be used together in "
+		                                 f"{forum.mention}.", ephemeral=True)
+
+	@tagrule.command(name="autotag", description="Add a tag to new posts that match a pattern (regex)")
+	@app_commands.describe(pattern="Checked against the title and the first message; not case-sensitive")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@app_commands.autocomplete(tag=_tag_autocomplete)
+	async def tagrule_autotag(self, interaction: discord.Interaction, forum: ForumOption, tag: str, pattern: str) :
+		"""
+		Adds a tag to new posts whose title or first message matches the pattern, within Discord's 5-tag limit.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._tag_rule_forum(interaction, forum) :
+			return
+		found = self._find_tag(forum, tag)
+		if found is None :
+			await send_response(interaction, f"{forum.mention} has no such tag.", ephemeral=True)
+			return
+		if not verify_regex_length(pattern) :
+			await send_response(interaction, f"A pattern needs {REGEX_MIN_LIMIT} to {REGEX_MAX_LIMIT} characters.",
+			                    ephemeral=True)
+			return
+		try :
+			TagRules.compile_pattern(pattern)
+		except re.error :
+			await send_response(interaction, "That pattern isn't valid. Look-arounds and backreferences aren't supported.",
+			                    ephemeral=True)
+			return
+		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.AUTOTAG, [found.id], pattern=pattern)
+		await send_response(interaction, f"New posts in {forum.mention} that match `{pattern}` now get **{found.name}**.",
+		                    ephemeral=True)
+
+	@tagrule.command(name="alert", description="Alert a role or a staff channel when a post gets a tag")
+	@app_commands.describe(role="The role to ping", channel="Where to post the alert (default: in the post itself)",
+	                       cooldown="Minutes between two alerts for this tag")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@app_commands.autocomplete(tag=_tag_autocomplete)
+	async def tagrule_alert(self, interaction: discord.Interaction, forum: ForumOption, tag: str,
+	                        role: discord.Role | None = None, channel: discord.TextChannel | None = None,
+	                        cooldown: app_commands.Range[int, 1, 1440] = 10) :
+		"""
+		Pings a role and/or posts in a staff channel when a post gets this tag, at most once per cooldown.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._tag_rule_forum(interaction, forum) :
+			return
+		found = self._find_tag(forum, tag)
+		if found is None :
+			await send_response(interaction, f"{forum.mention} has no such tag.", ephemeral=True)
+			return
+		if role is None and channel is None :
+			await send_response(interaction, "Pick a role to ping, a channel to post in, or both.", ephemeral=True)
+			return
+		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.ALERT, [found.id], cooldown=cooldown,
+		                               alert_role=role.id if role else None, alert_channel=channel.id if channel else None)
+		await send_response(interaction, f"Posts tagged **{found.name}** in {forum.mention} now alert "
+		                                 f"{' in '.join(t.mention for t in (role, channel) if t)}.", ephemeral=True)
+
+	@tagrule.command(name="remove", description="Remove a tag rule")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	@app_commands.autocomplete(rule=_rule_autocomplete)
+	async def tagrule_remove(self, interaction: discord.Interaction, forum: ForumOption, rule: int) :
+		"""
+		Removes one tag rule; its number is in the suggestions and in `/forum tagrule list`.
+
+		Permissions:
+		- Manage guild
+		"""
+		removed = ForumTagRuleTransactions().delete(forum.id, rule)
+		await send_response(interaction, f"Removed rule {rule}." if removed else f"{forum.mention} has no rule {rule}.",
+		                    ephemeral=True)
+
+	@tagrule.command(name="list", description="List a forum's tag rules")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def tagrule_list(self, interaction: discord.Interaction, forum: ForumOption) :
+		"""
+		Lists the forum's tag rules with their numbers.
+
+		Permissions:
+		- Manage guild
+		"""
+		rules = ForumTagRuleTransactions().for_forum(forum.id)
+		pages = [f"Tag rules in {forum.mention}:" if rules else f"No tag rules in {forum.mention}."]
+		for rule in rules :
+			line = f"`{rule.id}` {TagRules.describe(rule, forum)}"
+			if len(pages[-1]) + len(line) > 1900 :
+				pages.append(line)
+			else :
+				pages[-1] += f"\n{line}"
+		await send_response(interaction, pages[0], ephemeral=True)
+		for page in pages[1 :] :
+			# Not send_response(): once answered, it would post in the channel for everyone.
+			await interaction.followup.send(page, ephemeral=True)
 
 	@app_commands.command(name="add_all", description="Adds all forums to the bot.")
 	@app_commands.checks.has_permissions(manage_channels=True)

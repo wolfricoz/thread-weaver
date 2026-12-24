@@ -7,7 +7,7 @@ from database.transactions.DatabaseTransactions import DatabaseTransactions
 
 
 class ScheduledActionTransactions(DatabaseTransactions) :
-	"""Rows of the scheduled_actions table. Use classes/kernel/Scheduler.py rather than calling this directly."""
+	"""Rows of the scheduled_actions table. Use classes/kernel/Scheduler.py instead of this."""
 
 	def add(self, server_id: int, kind: str, run_at: datetime, target_id: int | None = None,
 	        details: str | None = None) -> int :

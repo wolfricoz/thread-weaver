@@ -18,6 +18,7 @@ import discord
 from discord_py_utilities.messages import send_message
 
 from classes.discordcontrollers.forum.AutoMod import AutoMod
+from classes.discordcontrollers.forum.PostThreads import bot_locks, expect_lock_change, fetch_thread
 from classes.kernel import Scheduler
 from classes.kernel.ConfigData import ConfigData
 from classes.support.PermissionNotice import PermissionNotice
@@ -118,8 +119,11 @@ async def reopen(thread: discord.Thread, post: ForumThreads, by: discord.Member)
 		if tag and any(t.id == tag.id for t in thread.applied_tags) :
 			await thread.remove_tags(tag, reason=f"Reopened by {by}")
 		if thread.archived or (thread.locked and not post.staff_locked) :
+			if thread.locked and not post.staff_locked :
+				expect_lock_change(thread)
 			await thread.edit(archived=False, locked=bool(post.staff_locked), reason=f"Reopened by {by}")
 	except discord.Forbidden :
+		bot_locks.discard(thread.id)
 		await _missing_permission(thread)
 		outcome.notes.append("I couldn't remove the Solved tag or open the post: I need Manage Threads.")
 	await send_message(thread, f"🔄 Reopened by {by.mention}.")
@@ -132,17 +136,17 @@ async def close_after_grace(bot: discord.Client, action: Scheduler.Action) -> No
 	post = ForumThreadTransactions().get(action.target_id)
 	if post is None or post.solved_at is None :
 		return
-	thread = bot.get_channel(action.target_id)
+	thread = await fetch_thread(bot, action.target_id)
 	if thread is None :
-		try :
-			thread = await bot.fetch_channel(action.target_id)
-		except (discord.NotFound, discord.Forbidden) :
-			return
+		return
 	settings = ForumTransactions().get(post.forum_id)
 	lock = bool(settings and settings.lock_on_solve) or bool(post.staff_locked)
+	if lock and not thread.locked :
+		expect_lock_change(thread)
 	try :
 		await thread.edit(archived=True, locked=lock, reason="Solved: grace period over")
 	except discord.Forbidden :
+		bot_locks.discard(thread.id)
 		await _missing_permission(thread)
 
 
@@ -163,6 +167,7 @@ async def _add_tag(thread: discord.Thread, outcome: Outcome, staff: bool) -> Non
 	try :
 		await thread.add_tags(tag, reason="Marked solved")
 	except discord.Forbidden :
+		bot_locks.discard(thread.id)
 		await _missing_permission(thread)
 		outcome.notes.append("I couldn't add the Solved tag: I need Manage Threads.")
 

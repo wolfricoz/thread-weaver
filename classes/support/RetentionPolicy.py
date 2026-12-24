@@ -26,7 +26,7 @@ _DATED_LOG = re.compile(r"^log(?:-(\d{2}-\d{2}-\d{4})\.txt|\.txt\.(\d{2}-\d{2}-\
 
 @dataclass(frozen=True)
 class Purge :
-	"""One feature's purge: its name, how many days it keeps data, and the function that removes older data."""
+	"""One feature's purge: its name, how many days it keeps data, and the function that purges the rest."""
 	name: str
 	days: int
 	run: Callable[[int], int]
