@@ -87,6 +87,7 @@ DECIDE_SUGGESTIONS = "suggestions.decide"
 PURGE_MESSAGES = "messages.purge"
 MANAGE_BOOSTS = "boosts.manage"
 MANAGE_STICKY = "channels.sticky"
+LOCK_CHANNELS = "channels.lock"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -118,6 +119,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(PURGE_MESSAGES, "delete many messages at once", MODERATORS_UP, ("manage_messages",)),
 	Scope(MANAGE_STICKY, "set up sticky messages", MODERATORS_UP, ("manage_messages",)),
+	Scope(LOCK_CHANNELS, "lock and unlock channels", MODERATORS_UP, ("manage_channels",)),
 )}
 
 

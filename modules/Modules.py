@@ -9,6 +9,7 @@ from classes.kernel import Modules
 from classes.kernel.Queue import Queue
 from classes.kernel.config.utils import ConfigUtils
 from classes.safety.Protected import why_not_off
+from classes.utility import ChannelLocks
 
 
 class ModuleSwitch(GroupCog, name="modules", description="Switch the bot's modules on or off for this server") :
@@ -45,6 +46,9 @@ class ModuleSwitch(GroupCog, name="modules", description="Switch the bot's modul
 		"""
 		enabled = state.value == "on"
 		if module.value == Modules.SAFETY and not enabled and (why := why_not_off(interaction.user)) :
+			await send_response(interaction, f"❌ {why}", ephemeral=True)
+			return
+		if module.value == Modules.UTILITY and not enabled and (why := ChannelLocks.why_not_off(interaction.guild)) :
 			await send_response(interaction, f"❌ {why}", ephemeral=True)
 			return
 		Modules.set_enabled(interaction.guild.id, module.value, enabled)

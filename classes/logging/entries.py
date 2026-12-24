@@ -406,6 +406,12 @@ def _run_by(user_id: int | None, otherwise: str) -> str :
 	return f"by <@{user_id}>" if user_id else otherwise
 
 
+def lock_stuck(failed: list) -> LogEntry :
+	"""Channels that should have opened by themselves: (channel, reason) pairs."""
+	names = ", ".join(f"<#{channel.id}> ({reason})" for channel, reason in failed[:10])
+	return LogEntry(f"⚠️ I can't open these locked channels, and stopped trying: {names}. Fix that, then use `/unlock`.")
+
+
 def panic_on(run_by: int | None, cause: str, fresh: bool, report: str) -> LogEntry :
 	"""`cause` is "by anti-nuke" and the like, for when nobody ran it. The report's names are escaped already."""
 	return LogEntry(f"🚨 **Panic mode {'switched on' if fresh else 'run again'}** {_run_by(run_by, cause)}. {report}")

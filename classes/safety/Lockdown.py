@@ -60,7 +60,7 @@ LOCKING, LOCKED, RELEASING = "locking", "locked", "releasing"
 NAMES = {
 	PANIC : "panic mode is on (`/panic off` ends it)",
 	RAID  : "raid protection is on (`/raid end` ends it)",
-	LOCK  : "it's locked",
+	LOCK  : "it's locked (`/unlock` opens it)",
 }
 INVITES_DISABLED = "INVITES_DISABLED"
 # Seconds to wait for Discord's own events before checking that every channel came back.
@@ -105,6 +105,14 @@ def get(guild_id: int, reason: str) -> Lockdowns | None :
 	return LockdownTransactions().get(guild_id, reason)
 
 
+def reasons(guild_id: int) -> dict[int, set[str]] :
+	"""Why each closed channel is closed. A channel opens when it has no reason left."""
+	found: dict[int, set[str]] = {}
+	for row in LockdownTransactions().channels(guild_id) :
+		found.setdefault(row.channel_id, set()).add(row.reason)
+	return found
+
+
 def refusal(guild_id: int, channels: Iterable[discord.abc.GuildChannel]) -> str | None :
 	"""Why these channels' permissions can't be changed now, or None. A change would open a locked channel, and would be
 	lost when the channel is put back."""
@@ -140,25 +148,27 @@ def _loaded(guild: discord.Guild) -> None :
 # == Channels ==
 
 async def lock(guild: discord.Guild, reason: str, channels: Iterable[discord.abc.GuildChannel], run_by: int | None = None,
-               *, summary: str, progress: Progress | None = None) -> Outcome :
+               *, summary: str, progress: Progress | None = None, inside: bool = True) -> Outcome :
 	"""Makes these channels, and every channel in the categories among them, read-only until unlock(). Raises
-	LockdownError if nothing was done because it couldn't be saved."""
+	LockdownError if nothing was done because it couldn't be saved. inside=False: only the channels that are named."""
 	async with _turn(guild.id) :
-		return await _lock(guild, reason, channels, run_by, summary, progress)
+		return await _lock(guild, reason, channels, run_by, summary, progress, inside)
 
 
 async def unlock(guild: discord.Guild, reason: str, channels: Iterable[discord.abc.GuildChannel] | None = None,
-                 run_by: int | None = None, *, summary: str, progress: Progress | None = None) -> Outcome :
-	"""Restores the channels that are locked for this reason: all of them, or these (and what's in them)."""
+                 run_by: int | None = None, *, summary: str, progress: Progress | None = None,
+                 inside: bool = True) -> Outcome :
+	"""Restores the channels that are locked for this reason: all of them, or these and what's in them. inside=False:
+	only the channels that are named; others in a category stay locked. Then anything with an id will do."""
 	async with _turn(guild.id) :
-		only = None if channels is None else {channel.id for channel in with_inside(channels, True)}
+		only = None if channels is None else {channel.id for channel in with_inside(channels, inside)}
 		return await _unlock(guild, reason, only, run_by, summary, progress)
 
 
 async def _lock(guild: discord.Guild, reason: str, channels: Iterable[discord.abc.GuildChannel], run_by: int | None,
-                summary: str, progress: Progress | None = None) -> Outcome :
+                summary: str, progress: Progress | None = None, inside: bool = True) -> Outcome :
 	_loaded(guild)
-	wanted = with_inside(channels, True)
+	wanted = with_inside(channels, inside)
 	writer = PermissionWriter(guild, Templates.plan(guild, Templates.READ_ONLY, wanted, fitted=True), _kind(reason),
 	                          run_by, summary)
 	blocked = {problem.channel.id for problem in writer.problems()}
@@ -190,9 +200,9 @@ async def _unlock(guild: discord.Guild, reason: str, only: set[int] | None, run_
 	if not mine :
 		return total
 	LockdownTransactions().set_state(guild.id, reason, [row.channel_id for row in mine], RELEASING)
-	# Still locked for another reason: that one restores them, from the same saved state. Here they only have to stay as
-	# they are, also when their category changes.
-	held = {row.channel_id for row in rows if row.reason != reason}
+	# Still locked, for another reason or because only some channels open: they are restored later, from the same saved
+	# state. Here they only have to stay as they are, also when their category changes.
+	held = {row.channel_id for row in rows if row.reason != reason or (only is not None and row.channel_id not in only)}
 	saved = {row.channel_id : _load(row.overwrites) for row in mine if row.channel_id not in held}
 	saved |= {channel_id : Overrides.read(channel) for channel_id in held if (channel := guild.get_channel(channel_id))}
 	for attempt in range(2) :
@@ -346,5 +356,5 @@ async def resume(guild: discord.Guild) -> None :
 			channels = [channel for row in rows if row.reason == reason and row.state == state
 			            and (channel := guild.get_channel(row.channel_id))]
 			if channels :
-				await finish(guild, reason, channels, summary=f"Finished {'a lock' if finish is lock else 'an unlock'} "
-				                                              f"after a restart")
+				await finish(guild, reason, channels, inside=False,
+				             summary=f"Finished {'a lock' if finish is lock else 'an unlock'} after a restart")
