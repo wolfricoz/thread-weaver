@@ -11,7 +11,7 @@ from classes.kernel.Queue import Queue
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from views.forum import PostCompanion
-from classes.discordcontrollers.forum import TagRules
+from classes.discordcontrollers.forum import TagRules, Templates
 from classes.discordcontrollers.forum import Similar  # noqa: F401  (adds its section to the companion message)
 from classes.kernel import Modules, Scheduler
 
@@ -23,6 +23,7 @@ class ThreadAutoMod(Cog) :
   def __init__(self, bot: Bot) :
    self.bot = bot
    Scheduler.register(TagRules.FIX_KIND, lambda action : TagRules.close_unfixed(bot, action))
+   Templates.register(bot)
 
   @Cog.listener('on_thread_create')
   async def on_thread_create(self, thread: discord.Thread) :
@@ -89,6 +90,7 @@ class ThreadAutoMod(Cog) :
    # False: automod removed the post. None: the forum isn't set up, or a warning had no log channel to go to.
    if result is False or not AutoMod().is_enabled(thread) :
     return
+   Templates.begin(thread, message.author)  # before the companion message, which then carries the form's button
    Queue().add(PostCompanion.start(thread, message.author.id))
    Queue().add(TagRules.on_new_post(thread, message))
    if result :

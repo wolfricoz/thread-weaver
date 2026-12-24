@@ -12,7 +12,7 @@ from classes.discordcontrollers.forum.AutoMod import AutoMod, AutoModActions
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
-from classes.discordcontrollers.forum import Solved, TagRules
+from classes.discordcontrollers.forum import Solved, TagRules, Templates
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
@@ -21,6 +21,7 @@ from classes.support.Transformers import ForumOption
 from classes.support.regex import verify_regex_length, verify_regex_pattern
 from data.enums.PatternTypes import ForumPatterns
 from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransactions
+from database.transactions.ForumTemplateTransactions import ForumTemplateTransactions
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
@@ -475,7 +476,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		return discord.utils.find(lambda tag : str(tag.id) == value or tag.name.lower() == value.strip().lower(),
 		                          forum.available_tags)
 
-	async def _tag_rule_forum(self, interaction: discord.Interaction, forum: discord.ForumChannel) -> bool :
+	async def _set_up(self, interaction: discord.Interaction, forum: discord.ForumChannel) -> bool :
 		if ForumTransactions().get(forum.id) :
 			return True
 		await send_response(interaction, f"{forum.mention} isn't set up with the bot yet: use `/forum add` first.",
@@ -493,7 +494,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		Permissions:
 		- Manage guild
 		"""
-		if not await self._tag_rule_forum(interaction, forum) :
+		if not await self._set_up(interaction, forum) :
 			return
 		ForumTagRuleTransactions().delete_type(forum.id, TagRules.RuleType.REQUIRE)
 		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.REQUIRE, [], minimum=minimum)
@@ -510,7 +511,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		Permissions:
 		- Manage guild
 		"""
-		if not await self._tag_rule_forum(interaction, forum) :
+		if not await self._set_up(interaction, forum) :
 			return
 		tags = [self._find_tag(forum, value) for value in (tag1, tag2, tag3) if value]
 		if None in tags or len({tag.id for tag in tags}) != len(tags) :
@@ -531,7 +532,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		Permissions:
 		- Manage guild
 		"""
-		if not await self._tag_rule_forum(interaction, forum) :
+		if not await self._set_up(interaction, forum) :
 			return
 		found = self._find_tag(forum, tag)
 		if found is None :
@@ -565,7 +566,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		Permissions:
 		- Manage guild
 		"""
-		if not await self._tag_rule_forum(interaction, forum) :
+		if not await self._set_up(interaction, forum) :
 			return
 		found = self._find_tag(forum, tag)
 		if found is None :
@@ -614,6 +615,60 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		for page in pages[1 :] :
 			# Not send_response(): once answered, it would post in the channel for everyone.
 			await interaction.followup.send(page, ephemeral=True)
+
+	# === Post templates (classes/discordcontrollers/forum/Templates.py) ===
+	template = app_commands.Group(name="template", description="A form for the authors of new forum posts")
+
+	@template.command(name="add", description="Add a question to a forum's form")
+	@app_commands.describe(question="Up to 100 characters", required="Whether it must be answered")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def template_add(self, interaction: discord.Interaction, forum: ForumOption,
+	                       question: app_commands.Range[str, 1, Templates.MAX_QUESTION], required: bool = True) :
+		"""
+		Adds a question (up to 5). Once a forum has questions, authors of new posts must fill in the form: they get a
+		reminder after 10 minutes, and the post closes after 30. Staff are exempt.
+
+		Permissions:
+		- Manage guild
+		"""
+		if not await self._set_up(interaction, forum) :
+			return
+		if len(ForumTemplateTransactions().questions(forum.id)) >= Templates.MAX_QUESTIONS :
+			await send_response(interaction, f"A form can have {Templates.MAX_QUESTIONS} questions at most.", ephemeral=True)
+			return
+		number = ForumTemplateTransactions().add(forum.id, question, required)
+		await send_response(interaction, f"Added question {number} to the form for new posts in {forum.mention}.",
+		                    ephemeral=True)
+
+	@template.command(name="remove", description="Remove a question from a forum's form")
+	@app_commands.describe(number="The question's number in /forum template list")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def template_remove(self, interaction: discord.Interaction, forum: ForumOption,
+	                          number: app_commands.Range[int, 1, Templates.MAX_QUESTIONS]) :
+		"""
+		Removes a question. A forum without questions has no form.
+
+		Permissions:
+		- Manage guild
+		"""
+		removed = ForumTemplateTransactions().remove(forum.id, number)
+		await send_response(interaction, f"Removed question {number}." if removed else
+		f"{forum.mention} has no question {number}.", ephemeral=True)
+
+	@template.command(name="list", description="List the questions of a forum's form")
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def template_list(self, interaction: discord.Interaction, forum: ForumOption) :
+		"""
+		Lists the form's questions with their numbers.
+
+		Permissions:
+		- Manage guild
+		"""
+		questions = ForumTemplateTransactions().questions(forum.id)
+		lines = [f"{q.position}. {discord.utils.escape_markdown(q.question)}{'' if q.required else ' (optional)'}"
+		         for q in questions]
+		await send_response(interaction, "\n".join([f"Form for new posts in {forum.mention}:", *lines]) if lines else
+		f"{forum.mention} has no form.", ephemeral=True)
 
 	@app_commands.command(name="add_all", description="Adds all forums to the bot.")
 	@app_commands.checks.has_permissions(manage_channels=True)
