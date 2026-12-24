@@ -78,7 +78,9 @@ async def switch(by: discord.Member, on: bool) -> str :
 	if not on :
 		_save(by, ConfigMapping.STAFFMODE_ENABLED, "DISABLED")
 		_log(by, "switched staff mode off.")
-		return "Staff mode is off."
+		from classes.staffmode import Watch  # it uses this file
+		await Watch.look(guild)
+		return "Staff mode is off, and nobody is in it any more."
 	if not Settings.requesters(guild.id) :
 		raise StaffModeError("Nobody could ask for it yet. Choose who can with `/staffmode setup`.")
 	made = await Role.ready(guild)

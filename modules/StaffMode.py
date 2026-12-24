@@ -7,11 +7,11 @@ import logging
 
 import discord
 from discord import app_commands
-from discord.ext.commands import Bot
+from discord.ext.commands import Bot, Cog
 from sqlalchemy.exc import SQLAlchemyError
 
 from classes.kernel.Modules import ModuleCog, SAFETY, is_enabled
-from classes.staffmode import Role, Settings, Setup
+from classes.staffmode import Approvals, Role, Sessions, Settings, Setup, Watch
 from classes.staffmode.Settings import StaffModeError
 from classes.support.Transformers import TextChannelOption
 from classes.templating import fit
@@ -65,6 +65,57 @@ class StaffModeCommands(ModuleCog) :
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
+		self._started = False
+		Approvals.register(bot)
+		Sessions.register(bot.get_guild)
+
+	@Cog.listener("on_ready")
+	async def check_after_a_start(self) :
+		"""Sessions that ended while the bot was away end now. Also on servers where the module is off."""
+		self._started = True
+		await Watch.look_everywhere(self.bot.get_guild)
+
+	@Cog.listener("on_guild_available")
+	async def check_after_an_outage(self, guild: discord.Guild) :
+		"""Discord sends this at the start too: on_ready does those."""
+		if self._started :
+			await Watch.look(guild)
+
+	# == For staff ==
+
+	@staffmode.command(name="request", description="Ask for staff mode")
+	@app_commands.describe(duration="How long you need it", reason="What you are going to do")
+	@app_commands.choices(duration=DURATIONS)
+	@explained
+	async def request(self, interaction: discord.Interaction, duration: app_commands.Choice[int],
+	                  reason: app_commands.Range[str, Sessions.MIN_REASON, Sessions.MAX_REASON]) :
+		"""
+		If the server wants approval, your request goes to everyone who can approve it. Without an answer within 15 minutes it's
+		denied. You get the Staff mode role for the time you chose, and it comes off by itself.
+
+		What you do in staff mode is noted, and a summary goes to the moderation log. If you delete too many channels, roles or
+		webhooks, your staff mode ends at once.
+
+		Permissions:
+		- A staff role that the server owner chose with `/staffmode requester`
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await say(interaction, await Approvals.request(interaction.user, duration.value, reason))
+
+	@staffmode.command(name="extend", description="Ask for more time in staff mode")
+	@app_commands.describe(duration="How much time to add", reason="Why you need more time")
+	@app_commands.choices(duration=DURATIONS)
+	@explained
+	async def extend(self, interaction: discord.Interaction, duration: app_commands.Choice[int],
+	                 reason: app_commands.Range[str, Sessions.MIN_REASON, Sessions.MAX_REASON]) :
+		"""
+		Needs approval again, if the server wants approval. All together staff mode can't last longer than the server's maximum.
+
+		Permissions:
+		- Someone in staff mode
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await say(interaction, await Approvals.request_extension(interaction.user, duration.value, reason))
 
 	# == The owner's settings ==
 

@@ -96,6 +96,18 @@ class StaffModeTransactions(DatabaseTransactions) :
 		return self._change(update(StaffModeSessions).where(
 			StaffModeSessions.id == row_id, StaffModeSessions.status == PENDING).values(status=status, **columns)) > 0
 
+	def change(self, row_id: int, **columns) -> None :
+		self._change(update(StaffModeSessions).where(StaffModeSessions.id == row_id).values(**columns))
+
+	def delete(self, row_id: int) -> None :
+		self._change(delete(StaffModeSessions).where(StaffModeSessions.id == row_id))
+
+	def unfinished_messages(self, server_id: int) -> list[StaffModeSessions] :
+		"""Requests that were answered, while there are still messages with buttons for them."""
+		return self._all(select(StaffModeSessions).where(
+			StaffModeSessions.server_id == server_id, StaffModeSessions.status != PENDING,
+			StaffModeSessions.messages != "[]"))
+
 	def finish(self, row_id: int, status: str, now: datetime, by: int | None, reason: str) -> StaffModeSessions | None :
 		"""Ends a session. Returns its row as it is now, or None if it had ended already."""
 		with self.createsession() as session :
