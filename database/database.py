@@ -101,6 +101,27 @@ class ForumCleanup(Base) :
 		UniqueConstraint("forum_id", "key", name="forum_cleanup_forum_id_key_unique"),
 	)
 
+class ForumThreads(Base) :
+	"""One row per forum post the bot tracks: its owner, state and companion message (section 02)."""
+	__tablename__ = "forum_threads"
+	thread_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	# Cascades with the server, so the 30-day server purge also removes its posts.
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	forum_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The member who owns the post now: the author, or whoever it was handed over to.
+	owner_id: Mapped[int] = mapped_column(BigInteger)
+	companion_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	solved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	solved_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	nudge_stage: Mapped[int] = mapped_column(BigInteger, default=0)
+	last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	form_filled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+	staff_locked: Mapped[bool] = mapped_column(Boolean, default=False)
+	first_staff_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	sla_alerted: Mapped[bool] = mapped_column(Boolean, default=False)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"
