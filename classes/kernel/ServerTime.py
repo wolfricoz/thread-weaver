@@ -13,11 +13,18 @@ When the clock changes, a clock time still comes round once on its day:
   hour, or one in it and one after it, never swap places.
 - A time that happens twice (02:30 when 03:00 becomes 02:00) is the first of the two.
 
-A booked time doesn't move when the server picks another zone: a feature that books times books them again then.
+A booked time doesn't move when the server picks another zone. A feature that books times adds a function to
+ON_ZONE_CHANGE that books them again:
+
+	if rebook not in ServerTime.ON_ZONE_CHANGE :          # in a cog's __init__, which also runs when it's reloaded
+		ServerTime.ON_ZONE_CHANGE.append(rebook)          # def rebook(guild_id: int) -> None
+
+Only set_zone() calls them. The dashboard writes its settings straight to the database, so a feature that must follow
+that as well checks its bookings now and then too, as the digest does.
 """
 import logging
 import zoneinfo
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import datetime, time, timedelta, timezone, tzinfo
 from functools import cache
 
@@ -26,6 +33,8 @@ from resources.configs.ConfigMapping import ConfigMapping
 
 UTC = "UTC"
 EVERY_DAY = range(7)
+# Called with the server's ID after its zone was saved. If one fails, that is logged and the next one still runs.
+ON_ZONE_CHANGE: list[Callable[[int], None]] = []
 
 
 # == The server's zone ==
@@ -59,6 +68,11 @@ def set_zone(guild_id: int, text: str) -> str | None :
 	name = find(text)
 	if name is not None :
 		ConfigData().add_key(guild_id, ConfigMapping.TIMEZONE, name, overwrite=True)
+		for handler in ON_ZONE_CHANGE :
+			try :
+				handler(guild_id)
+			except Exception as e :
+				logging.error(f"{handler.__name__} failed after a new time zone in {guild_id}: {e}", exc_info=True)
 	return name
 
 

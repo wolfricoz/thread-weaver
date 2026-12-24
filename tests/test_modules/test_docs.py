@@ -24,6 +24,7 @@ from classes.boosts import ThankYou  # noqa: E402
 from project.data import CACHE  # noqa: E402
 from resources.configs.ConfigMapping import (  # noqa: E402
 	automod_settings,
+	analytics_settings,
 	boost_settings,
 	case_settings,
 	channel_lists,
@@ -92,7 +93,8 @@ class TestDocs(unittest.TestCase) :
 		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists + server_settings + case_settings \
 				+ automod_settings \
 				+ engagement_settings \
-				+ boost_settings :
+				+ boost_settings \
+				+ analytics_settings :
 			self.assertIn(f"### {key}\n", page)
 			self.assertIn(key, docs)
 

@@ -11,6 +11,7 @@ from data.env.loader import load_environment
 from project.data import CACHE, VERSION
 from resources.configs.ConfigMapping import (
     automod_settings,
+    analytics_settings,
     boost_settings,
     case_settings,
     channel_lists,
@@ -213,6 +214,10 @@ nav_order: {nav}
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Boosts</h2>")
             for c in boost_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Analytics</h2>")
+            for c in analytics_settings:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
 

@@ -73,6 +73,12 @@ def boost_channel_gone() -> LogEntry :
 	                "`/boost setup`.")
 
 
+def digest_channel_gone(server: str) -> LogEntry :
+	"""The weekly digest stopped (classes/analytics/Digest.py). Names the server, because the owner can get it by DM."""
+	return LogEntry(f"⚠️ The weekly digest of **{plain(server)}** has stopped: its channel was deleted. Pick another one "
+	                f"with `/digest channel`.")
+
+
 def role_panel(text: str) -> LogEntry :
 	"""A change to a role panel, or a problem with one. No member, so the ignore lists never hide it."""
 	return LogEntry(text)

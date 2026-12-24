@@ -151,3 +151,7 @@ The text that thanks a new booster. Change it with `/boost setup`.
 
 ### BOOST_THANKS_EMBED
 The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.
+<h2>Analytics</h2>
+
+### DIGEST_CHANNEL
+Where the weekly digest is posted, every Monday at 09:00 in the server's time zone (`/config timezone`). Use a channel only staff can see. Set it with `/digest channel`.

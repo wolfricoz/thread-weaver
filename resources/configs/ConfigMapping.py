@@ -48,6 +48,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_AUTOMOD = "MODULE_AUTOMOD"
 	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
 	MODULE_BOOSTS = "MODULE_BOOSTS"
+	MODULE_ANALYTICS = "MODULE_ANALYTICS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -96,6 +97,8 @@ class ConfigMapping(StrEnum) :
 	BOOST_THANKS_TEXT = "BOOST_THANKS_TEXT"
 	# The ID of a saved embed.
 	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
+	# === Analytics (section 09; written by /digest) ===
+	DIGEST_CHANNEL = "DIGEST_CHANNEL"
 
 
 channels = [
@@ -181,6 +184,11 @@ boost_settings = [
 	ConfigMapping.BOOST_THANKS_EMBED,
 ]
 
+# Set with /digest, not /config.
+analytics_settings = [
+	ConfigMapping.DIGEST_CHANNEL,
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -252,5 +260,7 @@ docs = {
 	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",
 	ConfigMapping.BOOST_THANKS_TEXT: "The text that thanks a new booster. Change it with `/boost setup`.",
 	ConfigMapping.BOOST_THANKS_EMBED: "The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.",
+	# === Analytics ===
+	ConfigMapping.DIGEST_CHANNEL: "Where the weekly digest is posted, every Monday at 09:00 in the server's time zone (`/config timezone`). Use a channel only staff can see. Set it with `/digest channel`.",
 
 }
