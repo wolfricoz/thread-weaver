@@ -65,7 +65,7 @@ class SlaTestCase(unittest.TestCase) :
 		self.channel = SimpleNamespace(id=CHANNEL, send=AsyncMock(), mention=f"<#{CHANNEL}>")
 		self.forum = MagicMock(spec=discord.ForumChannel, id=FORUM, mention="#help", threads=[])
 		self.members = {i : self.member(i) for i in (OWNER, STAFF, OTHER)}
-		self.guild = SimpleNamespace(id=GUILD, get_member=self.members.get,
+		self.guild = SimpleNamespace(id=GUILD, me=None, get_member=self.members.get,
 		                             get_channel={CHANNEL : self.channel, FORUM : self.forum}.get,
 		                             get_thread=lambda i : next((t for t in self.forum.threads if t.id == i), None))
 		self.forum.guild = self.guild
