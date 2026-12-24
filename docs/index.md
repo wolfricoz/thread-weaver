@@ -40,6 +40,7 @@ Answers and announcements that staff set up once:
 * **Embeds:** Make embeds with a form and a live preview, save them by name and post or reuse them.
 * **Autoresponders:** Answer messages that match a text or regex, in the channels and for the roles you choose.
 * **Tags:** Saved answers that anyone can post with `/tag`.
+* **Feeds:** Post what's new on websites with an RSS or Atom feed, on Bluesky and on Twitch, with a role to ping.
 
 See [Placeholders](placeholders.md) for what you can fill in automatically.
 ### Role panels

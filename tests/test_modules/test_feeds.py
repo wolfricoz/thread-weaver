@@ -6,6 +6,7 @@ role is pinged. Uses the poller tests' server and fake source.
 import asyncio
 import unittest
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -14,7 +15,7 @@ import discord
 from tests.test_modules import test_feed_poller as base
 from tests.test_modules.test_feed_poller import CHANNEL, GUILD, OTHER, ROLE, STAFF, news
 
-from classes.feeds import Feeds, Poller  # noqa: E402
+from classes.feeds import Feeds, Poller, Posting  # noqa: E402
 from classes.feeds.SafeFetch import FetchError  # noqa: E402
 from classes.feeds.Source import LIVE, Batch, Found  # noqa: E402
 from classes.gdpr import Registry  # noqa: E402
@@ -357,6 +358,11 @@ class TestHelp(unittest.TestCase) :
 		               f"{Poller.MAX_FAILURES} times") :
 			self.assertIn(number, text)
 		self.assertEqual((Poller.FREE_EVERY, Poller.PREMIUM_EVERY), (timedelta(minutes=15), timedelta(minutes=5)))
+
+	def test_every_placeholder_is_documented(self) :
+		page = (Path(__file__).parents[2] / "docs" / "placeholders.md").read_text(encoding="utf-8")
+		for name, text in Posting.PLACEHOLDERS.items() :
+			self.assertIn(f"| `{{{name}}}` | {text} |", page)
 
 
 if __name__ == "__main__" :

@@ -76,6 +76,11 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
   `/modules switch`. To let boosters post what automod stops for others, pick your Server Booster role as an exemption
   in the automod rule.
+- **Feeds.** `/feed add` posts what's new from a website's RSS or Atom feed, a Bluesky profile or a Twitch channel that
+  goes live, in a channel you pick. Add your own text and one role to ping; a feed can't ping anyone else. Free servers
+  can have 5 feeds, checked every 15 minutes. `/feed test` shows what it looks like, and a feed that stops working is
+  paused and reported to staff. YouTube and Twitch only work if whoever runs the bot has set them up. This is the new
+  **Feeds** module; switch it on with `/modules switch`.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
@@ -86,6 +91,7 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   name.
 - **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
 - **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
+- **More feeds.** Up to 50 feeds, checked every 5 minutes. Without premium the 5 oldest go on, and the rest wait.
 
 **Fixed**
 
