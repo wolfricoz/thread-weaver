@@ -675,14 +675,21 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 	async def add_all(self, interaction: discord.Interaction) :
 		forums = [forum for forum in interaction.guild.channels if forum.type == discord.ChannelType.forum]
 		for forum in forums :
-			ForumTransactions().add(forum.id, interaction.user.id, forum.name)
+			ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
+		AutoMod().clear_cache()
 		await send_response(interaction, f"Successfully added all forums to the config in {interaction.guild.name}!")
 
 	# TODO: upgrade this command to work with archived threads.
 	@app_commands.command(name="purge")
+	@app_commands.checks.has_permissions(manage_guild=True)
 	async def purge(self, interaction: discord.Interaction, forum: ForumOption, notify_user: bool = True,
 	                archive: bool = False) :
-		"""Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it."""
+		"""
+		Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it.
+
+		Permissions:
+		- Manage guild
+		"""
 		buttons = ConfirmButtons()
 		result = await buttons.send_confirmation(interaction,
 		                                         f"Are you sure you want to purge all threads in `{forum.name}`? This action cannot be undone.")
