@@ -72,8 +72,11 @@ def save_pattern(guild_id: int, forum: discord.ForumChannel, name: str, pattern:
 	if ForumTransactions().count_patterns(forum.id) >= FREE_BLACKLIST_WORD_LIMIT and not AccessControl().is_premium(guild_id) :
 		raise Refused(f"You have reached the limit of {FREE_BLACKLIST_WORD_LIMIT} blacklisted words for {forum.name}. "
 		              f"Please remove some words or upgrade to premium to add more.")
-	return ForumTransactions().add_pattern(channel_id=forum.id, name=name.lower(), action=action.upper(),
-	                                       pattern=pattern.lower())
+	action = action.upper()
+	# A regex stays as typed: in lower case \S would become \s. Matching ignores case anyway.
+	if action == ForumPatterns.blacklist :
+		pattern = pattern.lower()
+	return ForumTransactions().add_pattern(channel_id=forum.id, name=name.lower(), action=action, pattern=pattern)
 
 
 # == Clean-up ==

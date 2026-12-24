@@ -148,6 +148,9 @@ class TestForumRoutes(SetupApiTests, SetupApiTestCase) :
 		self.assertEqual([(p["name"], p["pattern"], p["action"]) for p in made], [("ads", "(free nitro)", "BLOCK")])
 		made = self.ok("POST", f"{ONE}/patterns", WORD)["patterns"]
 		self.assertEqual((made[1]["name"], made[1]["pattern"]), ("casino", "casino"))
+		made = self.ok("POST", f"{ONE}/patterns", PATTERN | {"name" : "Code", "pattern" : r"code\S+"})["patterns"]
+		self.assertIn(r"(code\S+)", [p["pattern"] for p in made])  # in lower case, \S would mean the opposite
+		self.ok("DELETE", f"{ONE}/patterns/{made[-1]['id']}")
 		for body, says in ((PATTERN | {"pattern" : "abc"}, "too short"), (PATTERN | {"pattern" : "(?=look)ahead"}, "valid regex"),
 		                   (PATTERN | {"name" : " "}, "name"), (PATTERN | {"action" : "EXPLODE"}, ""), (WORD | {"pattern" : ""}, "")) :
 			self.refused("POST", f"{ONE}/patterns", body, says=says)
