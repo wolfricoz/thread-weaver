@@ -1,5 +1,6 @@
 /.idea/
 /.env
+/.env.part-*
 /error.txt
 /.env.test
 tests/.env.test

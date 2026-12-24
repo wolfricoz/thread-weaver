@@ -33,13 +33,9 @@ You need to install and configure a MySQL server.
 Sensitive information like your bot token and database credentials are stored in an environment file.
 
 1.  In the project's root directory, you will find a file named `.env.example`. Make a copy of this file and name it `.env`.
-2.  Open the new `.env` file with a text editor and fill in the required values:
-    - `TOKEN`: Your Discord bot's token.
-    - `DEV`: The ID of your development/testing Discord server.
-    - `DB_USER`: The MySQL username you created (`your_user`).
-    - `DB_PASSWORD`: The password for the MySQL user (`your_password`).
-    - `DB_HOST`: The address of your database server (usually `localhost`).
-    - `DB_DATABASE`: The name of the database you created (`your_database_name`).
+2.  Open the new `.env` file with a text editor and fill it in. Each setting is explained above it, and the ones marked `[required]` can't be left empty.
+
+Or, after step 4, run `python -m scripts.check_env`. It makes the file and asks for each setting. `update.sh` runs it too, so a setting that an update adds isn't missed.
 
 ### 4. Install Dependencies
 Open your terminal or command prompt, navigate to the project directory, and run the following command to install the necessary Python libraries listed in `requirements.txt`.
