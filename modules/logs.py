@@ -6,6 +6,8 @@ This module:
 - Uses a SafeFormatter to avoid issues when log messages mix %-style formatting.
 - Applies a GatewayPreFormatFilter to work around known discord.gateway formatting mismatches.
 - Provides a Logging Cog that centralizes error handling and logs command usage.
+- Reports unexpected command errors to Sentry (scrubbed by classes/sentry_privacy.py) and puts the event id in
+  the AUDIT notice and the user's failure message, so a report can be matched to its Sentry issue.
 
 Notes for new programmers:
 - The bot's DEVCHANNEL (public #status) and AUDIT (staff-only) channel IDs are expected in the environment.
@@ -22,6 +24,7 @@ from datetime import datetime, timedelta
 from sys import platform
 
 import discord.utils
+import sentry_sdk
 from discord import Interaction, app_commands
 from discord.app_commands import AppCommandError, CheckFailure, command
 from discord.ext import commands
@@ -29,6 +32,7 @@ from discord_py_utilities.exceptions import NoPermissionException
 from discord_py_utilities.messages import send_message, send_response
 from discord_py_utilities.permissions import check_missing_channel_permissions, find_first_accessible_text_channel
 
+from classes.sentry_privacy import redact_arguments
 from classes.support.Transformers import ChannelAccessError
 from classes.support.devroom import notify_audit
 from dotenv import load_dotenv
@@ -69,13 +73,11 @@ def extract_datetime_from_logfile(filename) :
 
 
 class SafeFormatter(logging.Formatter) :
-	"""A logging.Formatter subclass that avoids TypeError on mixed %-format args.
+	"""A logging.Formatter subclass that avoids TypeError on mixed %-format args."""
 
-	The Discord library (and some libraries) may emit logs where the format style
-	or args are not consistent; this formatter falls back to stringifying the
-	message to avoid crashing the logging machinery.
-	"""
 	def format(self, record: logging.LogRecord) -> str :
+		"""The Discord library (and some others) may emit records whose format style and args don't match;
+		this falls back to stringifying the message instead of crashing the logging machinery."""
 		try :
 			return super().format(record)
 		except TypeError :
@@ -86,13 +88,11 @@ class SafeFormatter(logging.Formatter) :
 
 
 class GatewayPreFormatFilter(logging.Filter) :
-	"""Filter to pre-format known discord.gateway heartbeat warnings.
+	"""Filter to pre-format known discord.gateway heartbeat warnings."""
 
-	The discord gateway sometimes produces log records where mapping-style tokens
-	(e.g., '%(sid)s') and tuple-style args are mixed causing formatting errors.
-	This filter attempts a best-effort pre-render to avoid TypeErrors later.
-	"""
 	def filter(self, record: logging.LogRecord) -> bool :
+		"""The gateway sometimes mixes mapping-style tokens (e.g. '%(sid)s') with tuple-style args, which
+		breaks formatting; this does a best-effort pre-render to avoid TypeErrors later."""
 		if record.name == "discord.gateway" :
 			# If mapping style tokens present but args is a tuple, render safely.
 			if "%(" in str(record.msg) and isinstance(record.args, tuple) :
@@ -155,6 +155,10 @@ logging.basicConfig(handlers=handlers, level=logging.INFO, force=True)
 # Root level loggers configuration (silence or set levels for noisy libraries).
 logging.getLogger().setLevel(logging.INFO)
 
+# Optional base URL to build a clickable Sentry link from an event id, e.g. https://your-org.sentry.io/issues/?query=
+SENTRY_URL = env("SENTRY_URL")
+
+
 def error_file(text: str) -> discord.File :
 	"""An error.txt built in memory, so concurrent errors don't overwrite a shared file on disk."""
 	return discord.File(io.BytesIO(text.encode('utf-8')), "error.txt")
@@ -179,6 +183,40 @@ class Logging(commands.Cog) :
 		self._old_tree_error = None
 		self.bot = bot
 
+	@staticmethod
+	def _format_options(interaction: Interaction) -> str :
+		"""The command's options for logs and Sentry, with free text redacted (classes/sentry_privacy.py)."""
+		try :
+			return redact_arguments(interaction.data.get("options"))
+		except AttributeError :
+			return "No data"
+
+	@staticmethod
+	def _capture(error: BaseException, *, guild, user, command_name: str | None, arguments: str) -> str | None :
+		"""Reports an unexpected error to Sentry with context; returns the event id (None without Sentry)."""
+		with sentry_sdk.new_scope() as scope :
+			if guild is not None :
+				scope.set_tag("guild.id", guild.id)
+				scope.set_context("guild", {"name" : guild.name, "id" : guild.id})
+			if user is not None :
+				# The id ties an error to a support ticket; the username adds nothing to that.
+				scope.set_user({"id" : user.id})
+			if command_name is not None :
+				scope.set_tag("command", command_name)
+			scope.set_context("command", {"name" : command_name, "arguments" : arguments})
+			return sentry_sdk.capture_exception(error)
+
+	async def _notify_audit(self, header: str, event_id: str | None, tb: str) -> None :
+		"""Posts an error to the staff-only AUDIT channel with its Sentry reference, or the traceback as a file
+		when Sentry isn't configured. The header names the server and user, so never the public #status channel."""
+		if event_id :
+			reference = f"\nSentry event: `{event_id}`"
+			if SENTRY_URL :
+				reference += f"\n{SENTRY_URL}{event_id}"
+			await notify_audit(self.bot, f"{header}{reference}")
+			return
+		await notify_audit(self.bot, header, file=error_file(tb))
+
 	@commands.Cog.listener("on_command_error")
 	async def on_command_error(self, ctx: commands.Context, error: commands.CommandError) :
 		"""Handles errors raised during chat (text prefix) commands.
@@ -196,13 +234,14 @@ class Logging(commands.Cog) :
 		elif isinstance(error, commands.MemberNotFound) :
 			await ctx.send("User not found")
 		else :
-			# Unexpected error: log details, send a traceback file to the staff-only AUDIT channel
-			# (the header names the server and user, so never the public #status channel).
-			logger.warning(f"\n{ctx.guild.name} {ctx.guild.id} {ctx.command.name}: {error}")
-			await notify_audit(self.bot, f"{ctx.guild.name} {ctx.guild.id}: {ctx.author}: {ctx.command.name}",
-			                   file=error_file(str(error)))
-			print('error logged')
-			print(traceback.format_exc())
+			# Unexpected error: Sentry, then the staff-only AUDIT channel.
+			guild = ctx.guild
+			command_name = ctx.command.name if ctx.command else "unknown"
+			guild_label = f"{guild.name} {guild.id}" if guild else f"DM {ctx.author.id}"
+			event_id = self._capture(error, guild=guild, user=ctx.author, command_name=command_name, arguments="")
+			logger.warning(f"\n{guild_label} {command_name}: {error}")
+			await self._notify_audit(f"{guild_label}: {ctx.author}: {command_name}", event_id,
+			                         "".join(traceback.format_exception(error)))
 
 	def cog_load(self) :
 		"""Replace the bot.tree on_error with our own error handler when cog loads."""
@@ -289,11 +328,7 @@ class Logging(commands.Cog) :
 		This tries to interpret many common error types and respond/help the user,
 		and otherwise sends a traceback to the staff-only AUDIT channel.
 		"""
-		try :
-			data = [f"{a['name']}: {a['value']}" for a in interaction.data['options']]
-			formatted_data = ", ".join(data)
-		except KeyError :
-			formatted_data = "KeyError/No data"
+		formatted_data = self._format_options(interaction)
 		if isinstance(error, CheckFailure) :
 			return await self.on_fail_message(interaction, "You do not have permission.")
 
@@ -323,16 +358,21 @@ class Logging(commands.Cog) :
 			return await self.on_fail_message(interaction,
 			                                  f"The bot does not have sufficient permission to run this command. Please check: \n* if the bot has permission to post in the channel \n* if the bot is above the role its trying to assign")
 
-		# Unexpected error path: send the full traceback to the staff-only AUDIT channel. The header names the
-		# server, the user and their arguments, so it never goes to the public #status channel.
+		# Unexpected error path: Sentry, the user's notice (with the reference), then the staff-only AUDIT channel.
+		guild = interaction.guild
+		command_name = interaction.command.name if interaction.command else "unknown"
+		guild_label = f"{guild.name} {guild.id}" if guild else f"DM {interaction.user.id}"
 		tb = "".join(traceback.format_exception(error))
-		await notify_audit(self.bot,
-		                   f"{interaction.guild.name} {interaction.guild.id}: {interaction.user}: {interaction.command.name} with arguments {formatted_data}",
-		                   file=error_file(tb))
-		logger.warning(
-			f"\n{interaction.guild.name} {interaction.guild.id} {interaction.command.name} with arguments {formatted_data}: {traceback.format_exc()}")
+		event_id = self._capture(error, guild=guild, user=interaction.user, command_name=command_name,
+		                         arguments=formatted_data)
+		logger.warning(f"\n{guild_label} {command_name} with arguments {formatted_data}: {tb}")
 
-		await self.on_fail_message(interaction, f"Command failed: {error} \nreport this to Rico")
+		notice = f"Command failed: {error} \nreport this to Rico"
+		if event_id :
+			notice += f"\n(ref: `{event_id}`)"
+		await self.on_fail_message(interaction, notice)
+		await self._notify_audit(f"{guild_label}: {interaction.user}: {command_name} with arguments {formatted_data}",
+		                         event_id, tb)
 		return None
 
 	@commands.Cog.listener(name='on_command')
@@ -348,14 +388,11 @@ class Logging(commands.Cog) :
 		"""Logs when an app (slash) command completes. Tries to include arguments."""
 		server = interaction.guild
 		user = interaction.user
-		try :
-			logging.debug(
-				f'\n{server.name}({server.id}): {user}({user.id}) issued appcommand: `{commandname.name}` with arguments: {interaction.data["options"]}')
-		except KeyError :
-			logging.debug(
-				f'\n{server.name}({server.id}): {user}({user.id}) issued appcommand: `{commandname.name}` with no arguments.')
-		except AttributeError :
-			logging.debug(f'\n{server.name}({server.id}): {user}({user.id}) issued a command with no data or name.')
+		location = f"{server.name}({server.id})" if server else f"DM({user.id})"
+		name = getattr(commandname, "name", "unknown")
+		logging.debug(f'\n{location}: {user}({user.id}) issued appcommand: `{name}` with arguments: '
+		              f'{self._format_options(interaction)}')
+		sentry_sdk.add_breadcrumb(category="command", level="info", message=f"{name} by {user.id} in {location}")
 
 
 # @app_commands.command(name="getlog")
