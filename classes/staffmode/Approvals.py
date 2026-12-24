@@ -28,7 +28,8 @@ from classes.staffmode.Settings import StaffModeError
 from classes.templating import fit
 from database.database import StaffModeSessions
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
-from database.transactions.StaffModeTransactions import ACTIVE, APPROVED, DENIED, PENDING, StaffModeTransactions
+from database.transactions.StaffModeTransactions import ACTIVE, APPROVED, DENIED, ENDED, PENDING, REVOKED, \
+	StaffModeTransactions
 
 PATIENCE = timedelta(minutes=15)
 MAX_DMS = 25
@@ -191,6 +192,53 @@ def withdraw(guild: discord.Guild, member_id: int) -> bool :
 		return False
 	log(guild, f"<@{member_id}> withdrew their request for staff mode.")
 	return True
+
+
+# == Ending ==
+
+async def end(by: discord.Member, member_id: int | None = None) -> str :
+	"""/staffmode end: someone's own session, or for an approver or the owner anyone's. A request that is still open is
+	closed too. Raises StaffModeError."""
+	guild, own = by.guild, member_id in (None, by.id)
+	if own :
+		if await Sessions.end(guild, by.id, ENDED, "they ended it", by.id) :
+			return "Your staff mode has ended."
+		if withdraw(guild, by.id) :
+			await close_messages(guild)
+			return "You withdrew your request."
+		raise StaffModeError("You aren't in staff mode, and have no open request.")
+	if cant_approve(guild, by) :
+		raise StaffModeError("Only the server owner and approvers can end someone else's staff mode.")
+	if await Sessions.end(guild, member_id, REVOKED, "it was ended by someone else", by.id) :
+		return f"The staff mode of <@{member_id}> has ended."
+	row = StaffModeTransactions().open_row(guild.id, member_id)
+	if row is None or row.status != PENDING :
+		raise StaffModeError(f"<@{member_id}> isn't in staff mode, and has no open request.")
+	await _deny(guild, row, by.id, "it was denied")
+	await close_messages(guild)
+	return f"You denied the request of <@{member_id}>."
+
+
+async def end_all(by: discord.Member) -> str :
+	"""/staffmode endall: every session ends and every request is denied, now. For the owner only."""
+	guild = by.guild
+	if by.id != guild.owner_id :
+		raise StaffModeError("Only the server owner can end everyone's staff mode. To end one, use `/staffmode end`.")
+	members = list(Sessions.running(guild.id))
+	await asyncio.gather(*(Sessions.end(guild, member_id, REVOKED, "the server owner ended everyone's", by.id)
+	                       for member_id in members))
+	requests = [row for row in StaffModeTransactions().pending(guild.id) if row.extends_id is None]
+	for row in requests :
+		try :
+			await _deny(guild, row, by.id, "it was denied")
+		except StaffModeError :
+			pass  # answered just now
+	await Sessions.sweep(guild)  # a request that was approved just now, and whoever has the role without a session
+	for member_id in list(Sessions.running(guild.id)) :
+		await Sessions.end(guild, member_id, REVOKED, "the server owner ended everyone's", by.id)
+	await close_messages(guild)
+	return (f"Nobody is in staff mode any more. I ended {len(members)} session{'' if len(members) == 1 else 's'} and denied "
+	        f"{len(requests)} open request{'' if len(requests) == 1 else 's'}. To keep it that way, use `/staffmode switch`.")
 
 
 async def sweep(guild: discord.Guild) -> None :

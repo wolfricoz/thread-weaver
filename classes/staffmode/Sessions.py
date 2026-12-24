@@ -249,6 +249,8 @@ async def end(guild: discord.Guild, member_id: int, status: str, reason: str, by
 	row = running(guild.id).get(member_id)
 	if row is None :
 		return None
+	from classes.staffmode import Summary  # it uses this file
+	Summary.ending(guild.id, member_id, row.id)
 	_took[guild.id, member_id] = time.monotonic()
 	ended = _close(guild.id, row.id, status, by, reason)
 	async with _turn(guild.id, member_id) :
@@ -261,6 +263,8 @@ async def end(guild: discord.Guild, member_id: int, status: str, reason: str, by
 
 def _after(guild: discord.Guild, row: StaffModeSessions) -> None :
 	"""What comes after the role is gone: this may fail, or wait."""
+	from classes.staffmode import Summary  # it uses this file
+	spawn(Summary.post(guild, row.id), "the summary of a staff mode session")
 	try :
 		Scheduler.cancel(guild.id, END_KIND, row.member_id)
 		if waiting := StaffModeTransactions().pending_extension(row.id) :

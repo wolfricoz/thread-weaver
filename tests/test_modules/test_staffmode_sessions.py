@@ -4,6 +4,7 @@ A session lasts as long as was chosen and always ends: also when the bot was awa
 down, when the module is switched off, and after a crash halfway the start. Nobody keeps the role without one.
 """
 import asyncio
+import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -18,7 +19,7 @@ from classes.kernel import Modules, Scheduler
 from classes.kernel.ConfigData import ConfigData
 from classes.permissions.Overrides import bits
 from classes.safety import AntiNuke, Panic, ServerSnapshots
-from classes.staffmode import Approvals, ApproverGuards, Givers, Protected, Role, Sessions, Settings, Setup, Watch
+from classes.staffmode import Approvals, ApproverGuards, DeleteCap, Givers, Protected, Role, Sessions, Settings, Setup, Summary, Watch
 from classes.staffmode.Settings import StaffModeError
 from classes.support import RetentionPolicy
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -39,12 +40,14 @@ class SessionCase(base.StaffModeCase) :
 
 	def setUp(self) :
 		super().setUp()
-		for store in (Sessions.reset, ServerSnapshots.reset, ApproverGuards.reset, Givers.reset, Protected.reset) :
+		for store in (Sessions.reset, ServerSnapshots.reset, ApproverGuards.reset, Givers.reset, Protected.reset, DeleteCap.reset,
+		              Summary.reset) :
 			store()
 			self.addCleanup(store)
-		who = patch.object(Givers, "WAIT", 0)
-		who.start()
-		self.addCleanup(who.stop)
+		for place, name in ((Givers, "WAIT"), (Summary, "LATE")) :
+			patcher = patch.object(place, name, 0 if name == "WAIT" else 0.05)
+			patcher.start()
+			self.addCleanup(patcher.stop)
 		self.addCleanup(Scheduler._handlers.pop, Sessions.END_KIND, None)
 		self.addCleanup(Approvals.register, None)
 
@@ -83,6 +86,8 @@ class SessionCase(base.StaffModeCase) :
 		ApproverGuards.reset()
 		Givers.reset()
 		Protected.reset()
+		DeleteCap.reset()
+		Summary.reset()
 
 	async def due(self, when) :
 		"""The minute's check of timed actions."""
@@ -370,6 +375,133 @@ class TestWithoutASession(SessionCase) :
 		await self.settled(MemberRoles(None).on_member_update(before, self.member(MOD)))
 		self.assertTrue(self.elevated())
 		self.alerts.assert_not_called()
+
+
+class TestEndingByHand(SessionCase) :
+
+	async def end(self, by, user_id=None) -> str :
+		return await self.settled(Approvals.end(self.member(by), user_id))
+
+	async def test_by_the_member(self) :
+		await self.set_up()
+		await self.start()
+		self.assertIn("Your staff mode has ended", await self.end(MOD))
+		self.assertFalse(self.elevated())
+		self.assertEqual((self.session().status, self.session().ended_by), ("ended", MOD))
+		self.assertEqual(Scheduler.pending(GUILD, Sessions.END_KIND), [])
+		with self.assertRaisesRegex(StaffModeError, "aren't in staff mode") :
+			await self.end(MOD)
+
+	async def test_by_an_approver_or_the_owner(self) :
+		await self.set_up()
+		Setup.add_approver(self.owner, self.member(base.APPROVER))
+		for by in (base.APPROVER, OWNER) :
+			await self.start()
+			self.assertIn("has ended", await self.end(by, MOD))
+			self.assertFalse(self.elevated())
+			self.assertEqual((self.session().status, self.session().ended_by), ("revoked", by))
+			self.assertIn(f"ended by <@{by}>", self.logged())
+
+	async def test_not_by_anyone_else(self) :
+		await self.set_up()
+		await self.start()
+		for by in (OTHER, ADMIN, SECOND) :
+			with self.assertRaisesRegex(StaffModeError, "Only the server owner and approvers") :
+				await self.end(by, MOD)
+			with self.assertRaisesRegex(StaffModeError, "Only the server owner can end everyone") :
+				await Approvals.end_all(self.member(by))
+		self.assertTrue(self.elevated())
+
+	async def test_everyone(self) :
+		await self.set_up()
+		await self.start()
+		await self.start(SECOND)
+		self.server.add_member(OTHER, [MEMBERS, Settings.role_id(GUILD)])  # by hand
+		self.assertIn("ended 2 sessions", await self.settled(Approvals.end_all(self.owner)))
+		for user_id in (MOD, SECOND, OTHER) :
+			self.assertFalse(self.elevated(user_id))
+		self.assertEqual(Sessions.running(GUILD), {})
+
+	async def test_requests_are_closed_too(self) :
+		await self.set_up(approval=True)
+		for work in (lambda : self.end(MOD), lambda : self.end(OWNER, MOD), lambda : Approvals.end_all(self.owner)) :
+			Sessions.ask(self.member(MOD), 15, REASON)
+			await self.settled(work())
+			self.assertEqual(self.session().status, "denied")
+		with self.assertRaisesRegex(StaffModeError, "no open request") :
+			await self.end(OWNER, MOD)
+
+	async def test_the_commands(self) :
+		await self.set_up()
+		self.assertIn("is in staff mode", await self.staffmode("request", SimpleNamespace(value=15), REASON, user_id=MOD))
+		self.assertIn("now ends", await self.staffmode("extend", SimpleNamespace(value=15), REASON, user_id=MOD))
+		self.assertIn(f"now:** <@{MOD}> (until", await self.staffmode("status"))
+		self.assertIn("has ended", await self.staffmode("end", user_id=MOD))
+		self.assertIn("now:** nobody", await self.staffmode("status"))
+		self.assertIn("Only the server owner", await self.staffmode("endall", user_id=ADMIN))
+		self.assertIn("ended 0 sessions", await self.staffmode("endall"))
+
+
+class TestSummary(SessionCase) :
+
+	def summaries(self) -> list[str] :
+		return [text for text in (call.args[2].text for call in self.log.call_args_list) if "Staff mode summary" in text]
+
+	async def finish(self) -> str :
+		await self.settled(Sessions.end(self.guild, MOD, "ended", "they ended it", MOD))
+		self.assertEqual(len(self.summaries()), 1)
+		return self.summaries()[0]
+
+	async def test_what_they_did(self) :
+		await self.set_up()
+		await self.start()
+		actions = discord.AuditLogAction
+		await self.happens(actions.channel_create, actions.channel_create, target=500, by=MOD)
+		await self.happens(actions.channel_update, target=501, by=MOD)
+		await self.happens(actions.channel_delete, target=502, by=MOD)
+		await self.happens(actions.kick, target=OTHER, by=MOD)
+		await self.happens(actions.channel_create, target=503, by=SECOND)
+		text = await self.finish()
+		for line in ("Channels made: **2**", "Channels changed: **1**", "Channels deleted: **1**", "Members kicked: **1**", REASON,
+		             "they ended it", "No approval", "<#500>, <#501>") :
+			self.assertIn(line, text)
+		for other in ("502", "503", f"<@{OTHER}>") :
+			self.assertNotIn(other, text)
+
+	async def test_nothing_done(self) :
+		await self.set_up()
+		await self.start()
+		self.assertIn("changed nothing", await self.finish())
+
+	async def test_after_a_restart(self) :
+		await self.set_up()
+		await self.start()
+		await self.happens(discord.AuditLogAction.channel_create, target=500, by=MOD)
+		self.restart()
+		await self.happens(discord.AuditLogAction.channel_create, target=501, by=MOD)
+		self.assertIn("Channels made: **2**", await self.finish())
+
+	async def test_what_arrives_late(self) :
+		await self.set_up()
+		await self.start()
+		entries = [self.entry(action, target=500, by=MOD) for action in
+		           (discord.AuditLogAction.channel_update, discord.AuditLogAction.channel_delete)]
+
+		async def end_first() :
+			await Sessions.end(self.guild, MOD, "ended", "they ended it", MOD)
+			for entry in entries :
+				Summary.on_entry(entry)
+
+		await self.settled(end_first())
+		self.assertIn("Channels changed: **1**", self.summaries()[0])
+		self.assertIn("Channels deleted: **1**", self.summaries()[0])
+
+	async def test_it_stays_small(self) :
+		await self.set_up()
+		await self.start()
+		await self.happens(*[self.entry(discord.AuditLogAction.channel_update, target=5000 + i, by=MOD) for i in range(60)])
+		self.assertEqual(len(json.loads(self.session().actions)["touched"]), Summary.MAX_TOUCHED)
+		self.assertIn("Channels changed: **60**", await self.finish())
 
 
 if __name__ == "__main__" :

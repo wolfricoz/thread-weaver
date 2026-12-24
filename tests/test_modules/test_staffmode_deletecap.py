@@ -151,6 +151,17 @@ class TestTheCap(CapCase) :
 			self.later(hours=1)
 			DeleteCap.reset()
 
+	async def test_starting_again_right_after_it(self) :
+		"""Without approval someone can be back at once. The first deletion then ends it again."""
+		await self.set_up()
+		await self.start()
+		await self.deletes(GENERAL, VOICE, FORUM)
+		await self.start()
+		self.assertTrue(self.elevated())
+		await self.deletes(SYNCED)
+		self.assertFalse(self.elevated())
+		self.assertTrue(self.named("synced"))
+
 	async def test_what_goes_in_the_last_moment_comes_back_too(self) :
 		await self.set_up()
 		before = self.names()

@@ -145,6 +145,20 @@ class StaffModeTransactions(DatabaseTransactions) :
 			row.actions = json.dumps(actions, separators=(",", ":"))
 			self.commit(session)
 
+	def touch(self, row_id: int, action: str, target: tuple[str, int] | None, most: int) -> None :
+		"""Counts something else the member did. `target` is kept once per action, for the first `most`."""
+		with self.createsession() as session :
+			row = session.scalar(select(StaffModeSessions).where(StaffModeSessions.id == row_id).with_for_update())
+			if row is None :
+				return
+			actions = json.loads(row.actions)
+			counts, touched = actions.setdefault("counts", {}), actions.setdefault("touched", [])
+			counts[action] = counts.get(action, 0) + 1
+			if target and len(touched) < most and [action, *target] not in touched :
+				touched.append([action, *target])
+			row.actions = json.dumps(actions, separators=(",", ":"))
+			self.commit(session)
+
 	def recent(self, server_id: int, member_id: int, since: datetime) -> list[StaffModeSessions] :
 		"""The member's sessions that run, or ended after `since`."""
 		return self._all(select(StaffModeSessions).where(

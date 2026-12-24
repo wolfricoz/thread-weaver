@@ -43,14 +43,13 @@ COUNTED = {
 	AuditLogAction.webhook_delete : "webhook",
 }
 MAX_TARGETS = 50  # deletions kept per session
-# After the role came off: seconds until the last deletions are in the audit log, and until a new one is no longer part of it.
+# After the role came off: seconds until the last deletions are in the audit log, and how often to look for more.
 SETTLE = 3
-AFTER = 300
 ROUNDS = 3
 
 Deleted = tuple[float, str, int]  # when (Unix time), what, its ID
 _deleted: dict[Sessions.Member, list[Deleted]] = {}
-_caught: dict[Sessions.Member, float] = {}
+_caught: dict[Sessions.Member, int] = {}  # the session that stop() is busy with
 
 
 def reset() -> None :
@@ -72,22 +71,26 @@ def on_entry(entry: discord.AuditLogEntry) -> None :
 		return
 	guild, key, now = entry.guild, (entry.guild.id, entry.user_id), _now()
 	deleted = now, what, getattr(entry.target, "id", None) or 0
-	if now - _caught.get(key, 0) < AFTER :
-		_deleted.setdefault(key, []).append(deleted)  # stop() is busy with them, and picks this up
-		return
 	session = Sessions.running(guild.id).get(entry.user_id)
-	if session is None :
+	session_id = session.id if session else _caught.get(key)
+	if session_id is None :
 		return
 	since = now - Settings.window(guild.id).total_seconds()
 	times = [*_known(key, since), deleted]
 	_deleted[key] = times
 	try :
-		StaffModeTransactions().note(session.id, entry.action.name, int(now), deleted[1:], MAX_TARGETS)
+		StaffModeTransactions().note(session_id, entry.action.name, int(now), deleted[1:], MAX_TARGETS)
 	except SQLAlchemyError as e :
 		logging.error(f"Staff mode: a deletion in {guild.id} couldn't be saved: {type(e).__name__}")
-	if len(times) > Settings.cap(guild.id) :
-		_caught[key] = now
-		spawn(stop(guild, entry.user_id), "the delete cap")
+	# If stop() is busy with this session, it picks this one up. A new session of the same member is stopped by itself.
+	if len(times) > Settings.cap(guild.id) and _caught.get(key) != session_id :
+		_caught[key] = session_id
+		spawn(stop(guild, entry.user_id, session_id), "the delete cap")
+
+
+def is_busy(key: Sessions.Member) -> bool :
+	"""Whether this member is being stopped now: on_entry() then also notes what they deleted at the last moment."""
+	return key in _caught
 
 
 def _known(key: Sessions.Member, since: float) -> list[Deleted] :
@@ -111,12 +114,11 @@ def _forget_old() -> None :
 	oldest = _now() - Settings.MAX_WINDOW * 60
 	for key in [key for key, found in _deleted.items() if not found or found[-1][0] < oldest] :
 		_deleted.pop(key)
-		_caught.pop(key, None)
 
 
 # == Stopping them ==
 
-async def stop(guild: discord.Guild, member_id: int) -> None :
+async def stop(guild: discord.Guild, member_id: int, session_id: int) -> None :
 	"""The role first, then the alert, then the channels."""
 	key = guild.id, member_id
 	since = _now() - Settings.window(guild.id).total_seconds()
@@ -131,8 +133,12 @@ async def stop(guild: discord.Guild, member_id: int) -> None :
 		lines.append("I'm bringing the channels back now. You get another message when that's done.")
 	log(guild, "\n".join(lines))
 	Alerts.send(guild, "\n".join(lines))
-	await _restore(guild, key, since)
-	_deleted.pop(key, None)
+	try :
+		await _restore(guild, key, since)
+	finally :
+		if _caught.get(key) == session_id :
+			_caught.pop(key)
+			_deleted.pop(key, None)  # the database has them, for a next session
 
 
 def _count(found: Iterable[Deleted]) -> str :

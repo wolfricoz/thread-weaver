@@ -117,6 +117,33 @@ class StaffModeCommands(ModuleCog) :
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		await say(interaction, await Approvals.request_extension(interaction.user, duration.value, reason))
 
+	@staffmode.command(name="end", description="End your staff mode, or someone else's")
+	@app_commands.describe(member="Whose staff mode; leave empty for your own")
+	@explained
+	async def end(self, interaction: discord.Interaction, member: discord.User | None = None) :
+		"""
+		The Staff mode role comes off at once. This also withdraws your open request, or denies someone else's.
+
+		Permissions:
+		- Your own: nothing
+		- Someone else's: server owner or an approver
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await say(interaction, await Approvals.end(interaction.user, member.id if member else None))
+
+	@staffmode.command(name="endall", description="End everyone's staff mode now")
+	@explained
+	async def end_all(self, interaction: discord.Interaction) :
+		"""
+		Takes the Staff mode role from everyone, and denies every open request. Staff can ask again after this; switch staff
+		mode off to prevent that.
+
+		Permissions:
+		- Server owner
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await say(interaction, await Approvals.end_all(interaction.user))
+
 	# == The owner's settings ==
 
 	@staffmode.command(name="setup", description="Start using staff mode")
@@ -339,6 +366,9 @@ class StaffModeCommands(ModuleCog) :
 			f"**Allows:** {Setup.describe_permissions(guild_id)}",
 			f"**Delete cap:** {Setup.describe_cap(guild_id)}",
 			f"**Protected:** {', '.join(channel.mention for channel in Protected.picked(guild)) or 'no channels yet'}"]
+		now = [f"<@{user_id}> (until {discord.utils.format_dt(row.ends_at, 't')})" for user_id, row in
+		       Sessions.running(guild_id).items()]
+		lines.append(f"**In staff mode now:** {', '.join(now) or 'nobody'}")
 		if why := Role.problem(guild) :
 			lines.append(f"❗ {why}")
 		if not guild.me.guild_permissions.view_audit_log :
