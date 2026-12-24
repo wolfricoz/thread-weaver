@@ -13,7 +13,8 @@ from typing import Annotated
 import discord
 from pydantic import Field, StrictBool
 
-from api.helpers.setup import Body, Id, MAX_ID, asks, channel_of, not_found, setup_router, text_id, text_ids
+from api.helpers.setup import ANY_CHANNEL, Body, Id, MAX_ID, asks, channel_of, member_of, not_found, \
+	setup_router, text_id, text_ids
 from classes.automation.common import Refused
 from classes.kernel.Modules import SAFETY
 from classes.kernel.StaffScopes import PANIC_MODE
@@ -23,8 +24,6 @@ from resources.configs.ConfigMapping import ConfigMapping
 
 router = setup_router()
 
-ANY_CHANNEL = (discord.TextChannel, discord.ForumChannel, discord.VoiceChannel, discord.StageChannel,
-               discord.CategoryChannel)
 # What a request calls the numbers of raid detection.
 RAID_NUMBERS = {
 	"joins"           : ConfigMapping.RAID_JOINS,
@@ -131,13 +130,7 @@ async def change_antinuke(guildid: int, changes: AntiNukeSettings, by: discord.M
 @router.post("/safety/{guildid}/antinuke/trusted", status_code=201)
 async def trust(guildid: int, new: Trusted, by: discord.Member = asks(SAFETY, owner=True)) :
 	"""Owner only: lets anti-nuke ignore a member or bot of this server."""
-	user = by.guild.get_member(new.member_id)
-	if user is None :
-		try :
-			user = await by.guild.fetch_member(new.member_id)
-		except discord.NotFound :
-			raise not_found("Member") from None
-	AntiNuke.trust(by, user)
+	AntiNuke.trust(by, await member_of(by.guild, new.member_id))
 	return as_data(by.guild)
 
 

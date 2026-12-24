@@ -94,6 +94,7 @@ def channel(guild, kind, channel_id, **extra) :
 	made.id, made.guild, made.name, made.mention = channel_id, guild, f"channel{channel_id}", f"<#{channel_id}>"
 	made.category_id = made.category = None
 	made.overwrites, made.threads = {}, []
+	made.overwrites_for = lambda target : discord.PermissionOverwrite()
 	made.type = {discord.TextChannel : discord.ChannelType.text, discord.ForumChannel : discord.ChannelType.forum,
 	             discord.VoiceChannel : discord.ChannelType.voice, discord.CategoryChannel : discord.ChannelType.category,
 	             discord.Thread : discord.ChannelType.public_thread}[kind]

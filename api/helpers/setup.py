@@ -152,6 +152,9 @@ async def member_who_asks(guild: discord.Guild, user_id: str | None) -> discord.
 
 TEXT = (discord.TextChannel,)
 FORUM = (discord.ForumChannel,)
+# Where members write.
+MESSAGES = (discord.TextChannel, discord.ForumChannel, discord.VoiceChannel, discord.StageChannel)
+ANY_CHANNEL = (*MESSAGES, discord.CategoryChannel)
 
 
 def channel_of(guild: discord.Guild, channel_id: int | None, types: tuple[type, ...] = TEXT) :
@@ -184,6 +187,16 @@ def role_of(guild: discord.Guild, role_id: int | None) -> discord.Role | None :
 	if role is None :
 		raise not_found(f"Role {role_id}")
 	return role
+
+
+async def member_of(guild: discord.Guild, member_id: int) -> discord.Member :
+	found = guild.get_member(member_id)
+	if found is None :
+		try :
+			found = await guild.fetch_member(member_id)
+		except discord.NotFound :
+			raise not_found("Member") from None
+	return found
 
 
 def text_id(number: int | None) -> str | None :

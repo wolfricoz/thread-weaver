@@ -13,7 +13,7 @@ from typing import Annotated
 import discord
 from pydantic import Field, StrictBool, StrictInt
 
-from api.helpers.setup import Body, Id, MAX_ID, asks, channel_of, log, not_found, readable, role_of, setup_router, \
+from api.helpers.setup import Body, Id, MAX_ID, MESSAGES, asks, channel_of, log, not_found, readable, role_of, setup_router, \
 	text_id, text_ids
 from classes.automation.common import Refused
 from classes.automod import Infractions, Rules
@@ -34,7 +34,6 @@ from views.automod.RuleForm import MAX_LENGTH
 
 router = setup_router()
 
-WATCHED = (discord.TextChannel, discord.ForumChannel, discord.VoiceChannel, discord.StageChannel)
 STAFF_PLACES = (discord.TextChannel, discord.ForumChannel, discord.CategoryChannel)
 Seconds = Annotated[int, Field(ge=0, le=int(MAX_TIMEOUT.total_seconds()))]
 Ids = Annotated[list[Id], Field(max_length=Rules.MAX_EXEMPT)]
@@ -146,7 +145,7 @@ def places(by: discord.Member, changes: RuleChanges) -> dict :
 	if changes.role_ids is not None :
 		found["roles"] = [role_of(by.guild, i).id for i in changes.role_ids]
 	if changes.channel_ids is not None :
-		found["channels"] = [channel_of(by.guild, i, WATCHED).id for i in changes.channel_ids]
+		found["channels"] = [channel_of(by.guild, i, MESSAGES).id for i in changes.channel_ids]
 	return found
 
 
