@@ -549,7 +549,7 @@ class TestPrivacy(LifecycleCase) :
 		_, public = await self.open(self.type("Public", channel=FORUM))
 		logs = MessageLogs(SimpleNamespace(get_guild=lambda _ : self.guild))
 		message = SimpleNamespace(author=self.by(MEMBER), content="secret", attachments=[], stickers=[], embeds=[],
-		                          created_at=NOW, edited_at=NOW, jump_url="link", id=5)
+		                          created_at=NOW, edited_at=discord.utils.utcnow(), jump_url="link", id=5)
 		self.log.reset_mock()
 		with patch.object(Modules, "is_enabled", return_value=True) :
 			for thread in (private, public) :
