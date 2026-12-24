@@ -93,7 +93,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   every 15 seconds and pings nobody. Free servers can have 3; premium has no limit and can add link buttons. Part of the
   Utility module.
 - **Locks.** `/lock` makes a channel, or every channel in a category, read-only until `/unlock` or for a time you pick.
-  Unlocking puts the permissions back exactly as they were. Part of the Utility module.
+  Unlocking puts the permissions back exactly as they were, and opens channels that were made in a locked category
+  meanwhile. Part of the Utility module.
 - **Scheduled locks.** `/schedule lock add` locks a channel or category at set hours, on the days you pick, in the server's
   time zone. Free servers can have 3; premium has no limit. Part of the Utility module.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.

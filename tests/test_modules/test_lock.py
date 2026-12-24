@@ -15,15 +15,16 @@ from classes.kernel import Modules, Scheduler, StaffScopes
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.permissions import Writer
+from classes.permissions.Overrides import MEMBER, Override, Target, bits
 from classes.safety import Lockdown, Panic
 from classes.safety.Lockdown import LOCK, LockdownError
 from classes.utility import ChannelLocks
 from database.database import LockdownSnapshots, ScheduledActions
 from modules.Lock import LockCommands
 from tests.test_modules import test_permission_access as access
-from tests.test_modules.test_panic import DOWN, SafetyCase
+from tests.test_modules.test_panic import ALL, BEFORE, DOWN, MODS, SafetyCase
 from tests.test_modules.test_permission_access import (ADMIN, CATEGORY, FORUM, GENERAL, GUILD, MOD, MOD_ROLE, OTHER,
-                                                       SEND, SYNCED, VOICE)
+                                                       SEND, SYNCED, VIEW, VOICE)
 
 
 class LockCase(SafetyCase) :
@@ -262,6 +263,136 @@ class TestTimer(LockCase) :
 		self.assertIsNone(ChannelLocks.why_not_off(self.guild))
 		await self.wait(60)
 		self.assertEqual((self.rows(ScheduledActions), self.rows(LockdownSnapshots)), (0, 0))
+
+
+class TestNewChannels(LockCase) :
+	"""Discord copies a category's overrides to a channel made in it. During a lock that's the locked state."""
+
+	EXTRA = {MODS : Override(allow=bits("manage_messages"))}
+
+	def create(self, overrides=None, **ids) -> int :
+		"""Makes a channel in the category as Discord's client does, with a role added, and returns its id."""
+		channel_id = ids.get("channel_id") or discord.utils.time_snowflake(datetime.now(timezone.utc)) + len(self.guild.channels)
+		self.server.add(discord.TextChannel, channel_id, "new", 0, parent=CATEGORY)
+		copied = self.server.get(CATEGORY) | self.EXTRA
+		self.server.set(channel_id, copied if overrides is None else overrides)
+		return channel_id
+
+	def assert_open(self, channel_id) :
+		self.assertEqual(self.server.get(channel_id), BEFORE[CATEGORY] | self.EXTRA)
+
+	async def test_it_opens_with_its_category(self) :
+		await self.ask("lock", CATEGORY)
+		new = self.create()
+		self.assert_locked(new)
+		await self.ask("unlock", CATEGORY)
+		self.assert_open(new)
+		self.assertEqual(self.rows(LockdownSnapshots), 0)
+
+	async def test_by_the_timer(self) :
+		await self.ask("lock", CATEGORY, duration="1h")
+		new = self.create()
+		await self.wait(60)
+		self.assert_open(new)
+		self.assertEqual(self.rows(LockdownSnapshots), 0)
+
+	async def test_panic_mode_and_raid_protection(self) :
+		for reason in (Lockdown.PANIC, Lockdown.RAID) :
+			with self.subTest(reason) :
+				begin = Lockdown.start(self.guild, reason, self.guild.channels, cause=Lockdown.STAFF, summary="On")
+				await self.settled(begin)
+				new = self.create()
+				await self.settled(Lockdown.stop(self.guild, reason, summary="Off"))
+				self.assert_open(new)
+				self.assertEqual(self.rows(LockdownSnapshots), 0)
+
+	async def test_panic_mode_twice(self) :
+		"""The second time saves the new channel, but not in its locked state."""
+		await self.settled(Panic.on(self.guild, ADMIN))
+		new = self.create()
+		await self.settled(Panic.on(self.guild, ADMIN))
+		await self.settled(Panic.off(self.guild, ADMIN))
+		self.assert_open(new)
+
+	async def test_two_reasons_in_any_order(self) :
+		for first in ("panic", "lock") :
+			with self.subTest(first) :
+				await self.ask("lock", CATEGORY, duration="1h")
+				new = self.create()
+				await self.settled(Panic.on(self.guild, ADMIN))
+				ends = [Panic.off(self.guild, ADMIN), ChannelLocks.unlock(self.guild, self.server.channel(CATEGORY), ADMIN)]
+				if first == "lock" :
+					ends.reverse()
+				await self.settled(ends[0])
+				self.assert_locked(new, CATEGORY)
+				await self.settled(ends[1])
+				self.assert_open(new)
+				self.assertEqual(self.rows(LockdownSnapshots), 0)
+
+	async def test_opened_by_itself(self) :
+		await self.ask("lock", CATEGORY, duration="1h")
+		new = self.create()
+		self.assertEqual(await self.ask("unlock", new), f"🔓 <#{new}> is open again.")
+		self.assert_open(new)
+		self.assert_locked(CATEGORY, SYNCED)
+
+	async def test_made_while_the_category_opens(self) :
+		await self.ask("lock", CATEGORY)
+		made, edit = [], self.server.edit
+
+		async def slow(channel_id, **data) :
+			if not made :
+				made.append(self.create())
+			return await edit(channel_id, **data)
+
+		self.server.state.http.edit_channel.side_effect = slow
+		await self.ask("unlock", CATEGORY)
+		self.assert_open(made[0])
+
+	async def test_tried_again_when_it_fails(self) :
+		await self.ask("lock", CATEGORY)
+		new = self.create()
+		self.server.errors = {new : access.writer_tests.http_error(500)}
+		self.assertIn(f"<#{new}>", await self.ask("unlock", CATEGORY))
+		self.assert_locked(new)
+		self.server.errors = {}
+		await self.ask("unlock", CATEGORY)
+		self.assert_open(new)
+
+	async def test_a_new_channel_that_staff_made_private_stays_private(self) :
+		bot = Target(MEMBER, self.guild.me.id)
+		await self.ask("lock", CATEGORY)
+		new, hidden = self.create(), self.create()  # the second one is hidden from the bot too
+		locked = self.server.get(new)
+		private = locked | {ALL : locked[ALL].merge(deny=VIEW)}
+		self.server.set(new, private | {bot : locked[bot].merge(allow=VIEW)})
+		self.server.set(hidden, private)
+		self.assertIn("is open again", await self.ask("unlock", CATEGORY))
+		self.assertFalse(self.allowed(OTHER, new).view_channel or self.allowed(OTHER, hidden).view_channel)
+		self.assertEqual((self.server.get(new)[ALL], self.server.get(hidden)), (Override(deny=VIEW), private))
+		self.assertEqual(self.rows(LockdownSnapshots), 0)
+
+	async def test_permissions_that_staff_set_are_left_alone(self) :
+		own = {ALL : Override(deny=SEND)}, {ALL : Override(deny=VIEW), MODS : Override(allow=VIEW)}, {}
+		await self.ask("lock", CATEGORY)
+		made = [self.create(overrides) for overrides in own]
+		await self.ask("unlock", CATEGORY)
+		self.assertEqual([self.server.get(channel_id) for channel_id in made], list(own))
+		self.assertEqual(self.rows(LockdownSnapshots), 0)
+
+	async def test_an_older_channel_is_left_alone(self) :
+		"""One that was read-only before the lock, and opened by itself, isn't new."""
+		await self.ask("lock", CATEGORY)
+		old = self.create(channel_id=502)
+		looks = self.server.get(old)
+		await self.ask("unlock", CATEGORY)
+		self.assertEqual(self.server.get(old), looks)
+
+	async def test_its_permissions_cannot_be_changed_meanwhile(self) :
+		await self.ask("lock", CATEGORY)
+		new, own = self.create(), self.create({})
+		self.assertIn("/unlock", Lockdown.refusal(GUILD, [self.server.channel(new)]))
+		self.assertIsNone(Lockdown.refusal(GUILD, [self.server.channel(own)]))
 
 
 class TestTogether(LockCase) :
