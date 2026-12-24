@@ -491,6 +491,12 @@ def raid(report: str) -> LogEntry :
 	return LogEntry(report)
 
 
+def staff_mode(report: str) -> LogEntry :
+	"""Everything about staff mode (classes/staffmode/). No member, so the ignore lists never hide it: who had power, and
+	who gave it, has to be findable. Names and reasons in the report are escaped already."""
+	return LogEntry(f"🔑 {report}")
+
+
 def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
 	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
 	                f"trusted list.")

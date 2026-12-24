@@ -36,6 +36,7 @@ from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import booster_role_changed, booster_role_problem
 from classes.permissions.Dangerous import dangerous_in
 from classes.permissions.Roles import cannot_give, outranks, safe_name
+from classes.staffmode.Settings import reserved
 from database.database import BoosterRoles
 from database.transactions.BoosterRoleTransactions import BoosterRoleTransactions
 from project.data import BOT_NAME
@@ -179,7 +180,7 @@ def clean_name(guild: discord.Guild, typed: str, own_role_id: int | None = None)
 		theirs = _flat(role.name)
 		if theirs == flat :
 			raise Refused("This server already has a role with that name. Pick another one.")
-		staff = not role.is_default() and (role.id in groups or dangerous_in(role.permissions))
+		staff = not role.is_default() and (role.id in groups or dangerous_in(role.permissions) or reserved(role))
 		if staff and len(theirs) > 2 and f" {theirs} " in f" {flat} " :
 			raise Refused("That name looks like one of this server's staff roles. Pick another one.")
 	return name
