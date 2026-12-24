@@ -158,6 +158,12 @@ def purged(by, channel, total: int, filters: str) -> LogEntry :
 	return LogEntry(f"🧹 {who(by)} deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> with `/purge`.{only}")
 
 
+def regex_cleanup(channel, total: int) -> LogEntry :
+	"""What the forum clean-up deleted in one post."""
+	return LogEntry(f"🧹 Automated clean-up deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> that matched "
+	                f"the forum's regex.")
+
+
 def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :
 	"""An edited message; `before` is None when the bot no longer had it in memory."""
 	lines = [f"✏️ **Message edited** in <#{channel.id}> by {who(after.author)}: {after.jump_url}", "**Before**",
