@@ -228,7 +228,8 @@ class ConfigData(metaclass=Singleton) :
 		return channel
 
 	def get_guild(self, guild_id: int) -> dict[str, str | bool | int] :
-		if not guild_id in self.data:
+		# The cache is keyed by str(guild_id); checking the int here missed it, so every read went to the database.
+		if str(guild_id) not in self.data :
 			self.load_guild(guild_id)
 		return self.data.get(str(guild_id), {})
 

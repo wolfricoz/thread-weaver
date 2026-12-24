@@ -239,20 +239,15 @@ class CleanUp(GroupCog, name="cleanup") :
 
 		match operation.value.lower() :
 			case "add" :
-
-				await send_response(interaction,
-				                    f"Posts older than {days} days in {', '.join([forum.mention for forum in success])} will be automatically removed if they have regex: {pattern}.",
-				                    ephemeral=True)
-
 				valid_length = verify_regex_length(pattern)
 				if not valid_length:
-					await send_response(interaction, f"The provided pattern is too long ({REGEX_MAX_LIMIT}) or too short ({REGEX_MIN_LIMIT})", ephemeral=True)
+					return await send_response(interaction, f"The provided pattern is too long ({REGEX_MAX_LIMIT}) or too short ({REGEX_MIN_LIMIT})", ephemeral=True)
 
 				valid_pattern = verify_regex_pattern(pattern)
 				if not valid_pattern:
-					await send_response(interaction,
-					                    "The provided pattern is not a valid regex pattern. Please check your pattern and try again.",
-					                    ephemeral=True)
+					return await send_response(interaction,
+					                           "The provided pattern is not a valid regex pattern. Please check your pattern and try again.",
+					                           ephemeral=True)
 
 				if days < 1 :
 					return await send_response(interaction,
@@ -262,7 +257,7 @@ class CleanUp(GroupCog, name="cleanup") :
 					if not controller.check_forum_in_config(forum.id) :
 						ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
 					success.append(forum)
-					ForumCleanupTransactions().add(forum.id, _key, days=days, extra=valid_pattern)
+					ForumCleanupTransactions().add(forum.id, _key, days=days, extra=pattern)
 					await send_response(interaction,
 					                    f"Posts with {pattern} in {', '.join([forum.mention for forum in success])} will be automatically removed.",
 					                    ephemeral=True)

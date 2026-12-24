@@ -111,9 +111,9 @@ class TestGetToggle(ConfigTestCase) :
 
 class TestGuildCache(unittest.TestCase) :
 
-	def test_int_guild_ids_miss_the_cache_today(self) :
-		# Today: data is keyed by str(guild_id) but get_guild checks the int, so every read reloads from the
-		# database. Pinned so a fix shows up here.
+	def test_a_guild_is_loaded_once(self) :
+		# Before 01-5, data was keyed by str(guild_id) but get_guild checked the int, so every read reloaded
+		# from the database.
 		config = ConfigData()
 		loads = []
 
@@ -124,9 +124,8 @@ class TestGuildCache(unittest.TestCase) :
 		with patch.object(config, "load_guild", side_effect=fake_load), patch.dict(config.data, clear=True) :
 			self.assertEqual(config.get_guild(GUILD), {"KEY" : "value"})
 			self.assertEqual(config.get_guild(GUILD), {"KEY" : "value"})
-			self.assertEqual(loads, [GUILD, GUILD])
 			self.assertEqual(config.get_guild(str(GUILD)), {"KEY" : "value"})
-			self.assertEqual(len(loads), 2, "a str id hits the cache")
+			self.assertEqual(loads, [GUILD], "int and str ids both hit the cache after the first load")
 
 
 class TestTogglesCommand(unittest.TestCase) :

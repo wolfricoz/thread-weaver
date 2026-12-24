@@ -4,9 +4,8 @@ from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 
 
 def verify_regex_length(pattern):
-	if REGEX_MIN_LIMIT < len(pattern) > REGEX_MAX_LIMIT:
-		return False
-	return True
+	"""True when the pattern is between REGEX_MIN_LIMIT and REGEX_MAX_LIMIT characters long (inclusive)."""
+	return REGEX_MIN_LIMIT <= len(pattern) <= REGEX_MAX_LIMIT
 
 
 def verify_regex_pattern(pattern: str):
