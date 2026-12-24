@@ -33,7 +33,7 @@ Copies = dict[int, tuple[ChannelOverrides, frozenset[str]]]
 
 @dataclass(frozen=True)
 class LockedCategory :
-	"""What a lock did to a category: the permissions it changed, per role or member, as locked and as before."""
+	"""What a lock did to a category: the permissions it changed per role or member, before and after."""
 	id: int
 	since: datetime
 	reasons: frozenset[str]

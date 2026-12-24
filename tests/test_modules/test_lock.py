@@ -266,7 +266,7 @@ class TestTimer(LockCase) :
 
 
 class TestNewChannels(LockCase) :
-	"""Discord copies a category's overrides to a channel made in it. During a lock that's the locked state."""
+	"""Discord copies a category's overrides to a channel made in it: during a lock, the locked state."""
 
 	EXTRA = {MODS : Override(allow=bits("manage_messages"))}
 
