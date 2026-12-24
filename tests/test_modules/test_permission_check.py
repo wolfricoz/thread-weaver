@@ -248,6 +248,19 @@ class TestModules(CheckCase) :
 		self.on(Modules.BOOSTS)
 		self.assertEqual(set(self.issues()), {"Booster roles", "Boost messages"})
 
+	def test_boosters_own_roles(self) :
+		self.on(Modules.BOOSTS)
+		self.setting(ConfigMapping.BOOST_ROLE_ANCHOR, "999")  # a role that was deleted
+		self.assertIn("/boost setup", self.issues()["Booster roles"])
+
+	def test_the_weekly_digest(self) :
+		self.on(Modules.ANALYTICS)
+		self.assertEqual(self.issues(), {})
+		self.setting(ConfigMapping.DIGEST_CHANNEL, GENERAL)
+		self.assertEqual(self.issues(), {})
+		self.take(GENERAL, "send_messages")
+		self.assertIn("Send Messages", self.issues()["Weekly digest"])
+
 	def test_tickets(self) :
 		self.guild.get_role(MOD_ROLE)._permissions |= bits("view_channel", "send_messages_in_threads")
 		TicketTransactions().add_type(GUILD, name="Help", staff_role_id=MOD_ROLE, mode="thread", parent_id=GENERAL)

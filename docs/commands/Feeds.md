@@ -2,7 +2,7 @@
 layout: default
 title: Feeds
 parent: Commands
-nav_order: 11
+nav_order: 13
 ---
 
 <h1>Feeds</h1>

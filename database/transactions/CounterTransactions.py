@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from datetime import date
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from database.database import DailyCounters, Servers
@@ -32,6 +32,19 @@ class CounterTransactions(DatabaseTransactions) :
 			return list(session.scalars(select(DailyCounters).where(
 				DailyCounters.server_id == server_id, DailyCounters.day.between(first, last)).order_by(
 				DailyCounters.day, DailyCounters.metric, DailyCounters.dimension)))
+
+	def totals(self, server_id: int, first: date, last: date) -> dict[str, int] :
+		"""Each metric's total from the first up to and including the last day (UTC). Metrics without counts are left out."""
+		with self.createsession() as session :
+			return {metric : int(total) for metric, total in session.execute(
+				select(DailyCounters.metric, func.sum(DailyCounters.value)).where(
+					DailyCounters.server_id == server_id, DailyCounters.day.between(first, last))
+				.group_by(DailyCounters.metric))}
+
+	def first_day(self, server_id: int) -> date | None :
+		"""The first day something was counted on this server, as far back as the counts are kept."""
+		with self.createsession() as session :
+			return session.scalar(select(func.min(DailyCounters.day)).where(DailyCounters.server_id == server_id))
 
 	def purge_before(self, day: date) -> int :
 		"""Deletes the counts of every day before this one. Returns how many rows."""

@@ -2,7 +2,7 @@
 layout: default
 title: Info
 parent: Commands
-nav_order: 15
+nav_order: 17
 ---
 
 <h1>Info</h1>

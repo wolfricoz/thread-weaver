@@ -46,6 +46,7 @@ UTILITY = "UTILITY"
 AUTOMOD = "AUTOMOD"
 ENGAGEMENT = "ENGAGEMENT"
 BOOSTS = "BOOSTS"
+ANALYTICS = "ANALYTICS"
 FEEDS = "FEEDS"
 TICKETS = "TICKETS"
 
@@ -86,8 +87,11 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	               "CountingListener",
 	               "SuggestionCommands",
 	               "StarboardCommands", "StarboardListener")),
-	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, gives boosters extra roles and thanks them.",
-	       covers=("BoostCommands", "BoostListener", "BoostTask")),
+	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, gives boosters extra roles and a role of their own, and thanks them.",
+	       covers=("BoostCommands", "BoostListener", "BoostTask",
+	               "BoostRoleCommands")),
+	Module(ANALYTICS, "Analytics", "A weekly digest with the server's numbers, for staff.",
+	       covers=("DigestCommands",)),
 	Module(FEEDS, "Feeds", "Posts new videos, streams, posts and articles from elsewhere in your channels.",
 	       covers=("FeedCommands", "FeedTask")),
 	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",

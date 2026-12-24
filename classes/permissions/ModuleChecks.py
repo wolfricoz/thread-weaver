@@ -7,9 +7,10 @@ from collections.abc import Iterator
 
 import discord
 
+from classes.analytics import Digest
 from classes.automod import Rules
 from classes.automod.rules import Action
-from classes.boosts import Perks, ThankYou
+from classes.boosts import CustomRoles, Perks, ThankYou
 from classes.engagement import Counting, Starboard, Suggestions
 from classes.feeds import Feeds, Posting
 from classes.kernel import Modules, StaffScopes
@@ -225,6 +226,14 @@ def boosts(guild: discord.Guild) -> Iterator[Check] :
 		yield given(guild, "Booster roles", role.id, automatic_role_problem, "/boost setup")
 	if channel_id := ThankYou.channel_id(guild.id) :
 		yield picked(guild, "Boost messages", channel_id, _embed(POST, ThankYou.embed_id(guild.id)), "/boost setup")
+	for why in CustomRoles.anchor_problems(guild) :
+		yield Check(ROLE, "Booster roles", ERROR, why)
+
+
+@checks_for(Modules.ANALYTICS)
+def analytics(guild: discord.Guild) -> Iterator[Check] :
+	if channel_id := Digest.channel_id(guild.id) :
+		yield picked(guild, "Weekly digest", channel_id, Digest.PERMISSIONS, "/digest channel")
 
 
 @checks_for(Modules.TICKETS)

@@ -2,7 +2,7 @@
 layout: default
 title: CleanUp
 parent: Commands
-nav_order: 5
+nav_order: 7
 ---
 
 <h1>CleanUp</h1>

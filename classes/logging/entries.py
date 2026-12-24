@@ -75,6 +75,24 @@ def boost_channel_gone() -> LogEntry :
 	                "`/boost setup`.")
 
 
+def booster_role_changed(member: discord.Member, role_id: int, name: str, new_icon: bool) -> LogEntry :
+	"""A booster made or changed their own role (classes/boosts/CustomRoles.py). For staff to look at: the bot can't
+	judge a name or a picture."""
+	return LogEntry(f"💜 {member.mention} set their booster role: <@&{role_id}>, named **{plain(name)}**"
+	                f"{', with a new icon' if new_icon else ''}. You can delete it like any other role.")
+
+
+def booster_role_problem(problem: str) -> LogEntry :
+	"""Something about the booster roles that staff have to fix. `problem` can't ping."""
+	return LogEntry(f"⚠️ Booster roles: {problem}")
+
+
+def digest_channel_gone(server: str) -> LogEntry :
+	"""The weekly digest stopped (classes/analytics/Digest.py). Names the server, because the owner can get it by DM."""
+	return LogEntry(f"⚠️ The weekly digest of **{plain(server)}** has stopped: its channel was deleted. Pick another one "
+	                f"with `/digest channel`.")
+
+
 def feeds_paused(text: str) -> LogEntry :
 	"""Feeds the bot stopped checking, and why (classes/feeds/Posting.py)."""
 	return LogEntry(text)
