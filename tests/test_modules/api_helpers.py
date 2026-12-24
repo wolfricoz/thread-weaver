@@ -192,8 +192,7 @@ class SetupApiTestCase(api_base.ApiTestCase) :
 
 
 class SetupApiTests :
-	"""What every group of routes must pass. A test class adds this to SetupApiTestCase, lists its routes, and calls
-	check_all_routes() in a test."""
+	"""What every group of routes must pass. A test class lists its routes and calls check_all_routes()."""
 	ROUTERS: tuple[str, ...] = ()
 	# (method, path, body) for every route, with IDs of the first server that needn't have a record.
 	CALLS: list[tuple] = []

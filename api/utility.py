@@ -45,8 +45,9 @@ class StickyMessage(Body) :
 
 
 class NewSchedule(Body) :
-	"""Hours at which a channel, or every channel in a category, is locked. Times such as 22:00, on the server's clock."""
+	"""Hours at which a channel, or every channel in a category, is locked."""
 	channel_id: Id
+	# Times such as 22:00, on the server's clock.
 	lock: Annotated[str, Field(max_length=20)]
 	unlock: Annotated[str, Field(max_length=20)]
 	# The days it locks on; 0 is Monday.
