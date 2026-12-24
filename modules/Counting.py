@@ -3,25 +3,19 @@ import discord
 from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext.commands import Bot, GroupCog
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
-from classes.automation.common import log_change, send_pages
-from classes.engagement import Counting
+from classes.automation.common import Refused, send_pages
+from classes.engagement import Counting, Setup
 from classes.kernel import StaffScopes
 from classes.kernel.Modules import ENGAGEMENT, ModuleCog
-from classes.kernel.Queue import Queue
 from classes.roles.RolePicks import say
-from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import tell
 from classes.support.Transformers import TextChannelOption
 from database.database import CountingChannels
 from database.transactions.CountingTransactions import CountingTransactions, RESET
 
 SCOPE = StaffScopes.MANAGE_ENGAGEMENT
 MODES = [Choice(name=label, value=name) for name, label in Counting.MODES.items()]
-
-
-async def _announce(channel: discord.TextChannel, text: str) -> None :
-	await channel.send(text, allowed_mentions=Counting.SILENT)
 
 
 def _describe(row: CountingChannels) -> str :
@@ -36,29 +30,6 @@ class CountingCommands(ModuleCog, GroupCog, name="counting", description="Channe
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
-
-	@staticmethod
-	async def _find(interaction: discord.Interaction, channel: discord.TextChannel | None,
-	                staff: bool = True) -> CountingChannels | None :
-		"""The counting channel that was picked, or the one the command is used in. Otherwise says why not."""
-		channel = channel or interaction.channel
-		if staff and not StaffScopes.has_scope(interaction.user, SCOPE, channel) :
-			await say(interaction, f"You can't change the count in {channel.mention}.")
-			return None
-		row = CountingTransactions().get(channel.id)
-		if row is None or row.server_id != interaction.guild.id :
-			await say(interaction, f"Nobody counts in {channel.mention}. Set it up with `/counting setup`.")
-			return None
-		return row
-
-	@staticmethod
-	async def _role_ok(interaction: discord.Interaction, role: discord.Role | None) -> bool :
-		if role is None or role.is_default() :
-			return True
-		why = Counting.role_refusal(interaction.user, role)
-		if why :
-			await say(interaction, why)
-		return why is None
 
 	@app_commands.command(name="setup", description="Make a channel a counting channel")
 	@app_commands.describe(channel="Where members will count", wrong_number="What a wrong number does (default: start again)",
@@ -83,25 +54,13 @@ class CountingCommands(ModuleCog, GroupCog, name="counting", description="Channe
 		- Me: View Channel, Send Messages, Add Reactions, Read Message History and Manage Messages in the channel, and
 		  Manage Roles for the role
 		"""
-		if not StaffScopes.has_scope(interaction.user, SCOPE, channel) :
-			await say(interaction, f"You can't set up counting in {channel.mention}.")
+		try :
+			row = Setup.start_counting(interaction.user, channel, wrong_number.value if wrong_number else RESET, ruined_role)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
-		if missing := check_missing_channel_permissions(channel, Counting.PERMISSIONS) :
-			await PermissionNotice.respond(interaction, missing=missing, channel=channel, purpose="run a counting channel")
-			return
-		if not await self._role_ok(interaction, ruined_role) :
-			return
-		role_id = ruined_role.id if ruined_role and not ruined_role.is_default() else None
-		mode = wrong_number.value if wrong_number else RESET
-		if not CountingTransactions().add(channel.id, interaction.guild.id, mode, role_id) :
-			await say(interaction, f"Members already count in {channel.mention}. Change it with `/counting settings`.")
-			return
-		Counting.forget()
-		Queue().add(_announce(channel, "🔢 This is a counting channel now. Count up one number at a time, and never twice "
-		                               "in a row. Start at **1**."), priority=2)
-		log_change(interaction, "counting", f"set up in {channel.mention}")
 		await say(interaction, f"Members can now count in {channel.mention}.\n"
-		                       f"{_describe(CountingTransactions().get(channel.id))}")
+		                       f"{_describe(row)}")
 
 	@app_commands.command(name="settings", description="See or change how a counting channel works")
 	@app_commands.describe(channel="The counting channel (default: here)", wrong_number="What a wrong number does",
@@ -116,19 +75,13 @@ class CountingCommands(ModuleCog, GroupCog, name="counting", description="Channe
 		**Permissions:**
 		- Manage Server, or a staff group that can set up counting, suggestions and the starboard
 		"""
-		row = await self._find(interaction, channel)
-		if row is None or not await self._role_ok(interaction, ruined_role) :
+		try :
+			row = Setup.counting_row(interaction.user, (channel or interaction.channel).id)
+			row = Setup.change_counting(interaction.user, row, wrong_number.value if wrong_number else None, ruined_role)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
-		changes = {}
-		if wrong_number :
-			changes["mode"] = wrong_number.value
-		if ruined_role :
-			changes["ruined_role_id"] = None if ruined_role.is_default() else ruined_role.id
-		if changes :
-			CountingTransactions().set(row.channel_id, **changes)
-			row = CountingTransactions().get(row.channel_id)
-			log_change(interaction, "counting", f"changed in <#{row.channel_id}>")
-		await say(interaction, f"{'Changed. ' if changes else ''}Counting in <#{row.channel_id}>:\n{_describe(row)}")
+		await say(interaction, f"{'Changed. ' if wrong_number or ruined_role else ''}Counting in <#{row.channel_id}>:\n{_describe(row)}")
 
 	@app_commands.command(name="reset", description="Start the count again, or set it to a number")
 	@app_commands.describe(channel="The counting channel (default: here)",
@@ -142,13 +95,12 @@ class CountingCommands(ModuleCog, GroupCog, name="counting", description="Channe
 		**Permissions:**
 		- Manage Server, or a staff group that can set up counting, suggestions and the starboard
 		"""
-		row = await self._find(interaction, channel)
-		if row is None :
+		try :
+			row = Setup.counting_row(interaction.user, (channel or interaction.channel).id)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
-		CountingTransactions().set(row.channel_id, current=number, last_counter_id=None, last_message_id=None)
-		where = interaction.guild.get_channel(row.channel_id)
-		Queue().add(_announce(where, f"🔢 Staff set the count to {number}. The next number is **{number + 1}**."), priority=2)
-		log_change(interaction, "counting", f"set to {number} in <#{row.channel_id}>, was {row.current}")
+		Setup.set_count(interaction.user, row, number)
 		await say(interaction, f"The count in <#{row.channel_id}> is now at {number}. It was at {row.current}.")
 
 	@app_commands.command(name="stop", description="Stop counting in a channel")
@@ -161,12 +113,12 @@ class CountingCommands(ModuleCog, GroupCog, name="counting", description="Channe
 		**Permissions:**
 		- Manage Server, or a staff group that can set up counting, suggestions and the starboard
 		"""
-		row = await self._find(interaction, channel)
-		if row is None :
+		try :
+			row = Setup.counting_row(interaction.user, (channel or interaction.channel).id)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
-		CountingTransactions().remove(row.channel_id)
-		Counting.forget()
-		log_change(interaction, "counting", f"stopped in <#{row.channel_id}>")
+		Setup.stop_counting(interaction.user, row)
 		await say(interaction, f"<#{row.channel_id}> is no longer a counting channel. The count was at {row.current}, the high "
 		                       f"score {row.high_score}.")
 

@@ -58,8 +58,11 @@ class Settings :
 
 def settings(guild_id: int) -> Settings | None :
 	"""None if the server has no starboard, or the module is off."""
-	if not Modules.is_enabled(guild_id, Modules.ENGAGEMENT) :
-		return None
+	return stored(guild_id) if Modules.is_enabled(guild_id, Modules.ENGAGEMENT) else None
+
+
+def stored(guild_id: int) -> Settings | None :
+	"""What staff set up, also while the module is off."""
 	config = ConfigData().get_guild(guild_id)
 	channel_id = str(config.get(ConfigMapping.STARBOARD_CHANNEL) or "")
 	if not channel_id.isdecimal() :

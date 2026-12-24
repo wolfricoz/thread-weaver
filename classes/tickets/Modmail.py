@@ -29,7 +29,7 @@ from classes.permissions.Roles import safe_name
 from classes.templating import fit, render
 from classes.tickets import Panels, Tickets
 from classes.tickets.common import ThreadGone, Window, find_thread, is_bots_private_thread
-from database.database import Tickets as Ticket, TicketTypes
+from database.database import TicketPanels, Tickets as Ticket, TicketTypes
 from database.transactions.ModmailTransactions import ModmailTransactions
 from database.transactions.TicketTransactions import TicketTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -88,6 +88,30 @@ def set_up(by: discord.Member, role: discord.Role | None, channel: discord.TextC
 		LogRouter.post(by.guild, LogCategory.BOT_SETTINGS, entries.ticket_setting(
 			f"📨 {by.mention} switched anonymous modmail replies {'on' if anonymous else 'off'}."))
 	return kind
+
+
+async def set_up_with_panel(by: discord.Member, role: discord.Role | None, channel: discord.TextChannel | None,
+                            anonymous: bool | None, panel: TicketPanels | None) -> tuple[TicketTypes, str] :
+	"""set_up(), and puts the button on this panel. Also returns how updating the posted panel went, for staff."""
+	old = contact_type(by.guild.id)
+	if old is not None and panel is not None and role is None and channel is None and anonymous is None :
+		kind = old
+	else :
+		kind = set_up(by, role, channel, anonymous)
+	if panel is not None and panel.id != kind.panel_id :
+		kind = Panels.edit_type(by, kind, panel=panel)
+		if old is not None :
+			await Panels.refresh(by.guild, old.panel_id)
+	return kind, await Panels.refresh(by.guild, kind.panel_id)
+
+
+async def switch_off(by: discord.Member) -> str :
+	"""Members can no longer open a conversation. Returns how updating the posted panel went, for staff."""
+	kind = contact_type(by.guild.id)
+	if kind is None :
+		raise Refused("Modmail is already off.")
+	Panels.remove_type(by, kind)
+	return await Panels.refresh(by.guild, kind.panel_id)
 
 
 # == Blocks ==
