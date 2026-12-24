@@ -651,6 +651,18 @@ class TestRoles(WriterTestCase) :
 			self.assertTrue(Dangerous.is_dangerous(role), name)
 			self.assertIsNotNone(Roles.should_not_give(role), name)
 
+	async def test_roles_that_make_someone_staff_are_only_for_staff_to_give(self) :
+		"""role_problem() lets a staff member give them by hand; nothing hands them out by itself."""
+		role = self.guild.get_role(MEMBERS)
+		self.assertIsNone(Roles.automatic_role_problem(role))
+		role._permissions = bits("manage_messages")
+		self.assertIsNone(Roles.role_problem(role))
+		self.assertIn("staff permissions, so it can't", Roles.automatic_role_problem(role))
+		role._permissions = 0
+		self.server.set(GENERAL, {Target(ROLE, MEMBERS) : Override(allow=bits("manage_roles"))})
+		self.assertIsNone(Roles.role_problem(role))
+		self.assertIn(f"in <#{GENERAL}>, so members can't", Roles.automatic_role_problem(role, "members can't pick it"))
+
 	async def test_names_cant_ping(self) :
 		self.guild.get_role(HIGH).name = "@here"
 		self.assertNotIn("@here", self.problem(HIGH))

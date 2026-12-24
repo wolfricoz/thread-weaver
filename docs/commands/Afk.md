@@ -18,7 +18,7 @@ Tell people who mention you that you're away.
 
 > Marks you as away in this server. Whoever mentions you gets a reply with your message, at most once every few minutes per channel. Your next message in the server ends it, and shows you up to 20 messages that mentioned you. Use it again while you're away to change your message.
 
-Servers can also show `[AFK]` in front of your nickname: staff switch that on with `/config toggles`, key `AFK_NICKNAME`.
+Servers can also show `[AFK]` in front of your nickname: staff switch that on with `/config toggles`, key `AFK_NICKNAME`. If the server has automod rules about words, invites or links, your message has to follow them.
 
 **Permissions:**
 - None, available to everyone.

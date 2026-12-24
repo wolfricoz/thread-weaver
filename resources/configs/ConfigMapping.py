@@ -45,6 +45,9 @@ class ConfigMapping(StrEnum) :
 	MODULE_ROLES = "MODULE_ROLES"
 	MODULE_SAFETY = "MODULE_SAFETY"
 	MODULE_UTILITY = "MODULE_UTILITY"
+	MODULE_AUTOMOD = "MODULE_AUTOMOD"
+	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
+	MODULE_BOOSTS = "MODULE_BOOSTS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -107,6 +110,20 @@ class ConfigMapping(StrEnum) :
 	RAID_QUIET_MINUTES = "RAID_QUIET_MINUTES"
 	RAID_PANIC = "RAID_PANIC"
 	RAID_CHANNELS = "RAID_CHANNELS"
+	# === Automod rules (section 03; written by /automod) ===
+	AUTOMOD_RETENTION_DAYS = "AUTOMOD_RETENTION_DAYS"
+	# === Engagement (section 08) ===
+	SUGGESTION_FORUM = "SUGGESTION_FORUM"
+	STARBOARD_CHANNEL = "STARBOARD_CHANNEL"
+	STARBOARD_THRESHOLD = "STARBOARD_THRESHOLD"
+	STARBOARD_EMOJI = "STARBOARD_EMOJI"
+	# === Boosts (section 16; written by /boost setup) ===
+	# Comma-separated role IDs.
+	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
+	BOOST_THANKS_CHANNEL = "BOOST_THANKS_CHANNEL"
+	BOOST_THANKS_TEXT = "BOOST_THANKS_TEXT"
+	# The ID of a saved embed.
+	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
 
 
 channels = [
@@ -166,6 +183,11 @@ case_settings = [
 	ConfigMapping.POINTS_KICK
 ]
 
+# Set with /automod, not /config.
+automod_settings = [
+	ConfigMapping.AUTOMOD_RETENTION_DAYS,
+]
+
 # One value for the whole server, each with its own /config command.
 server_settings = [
 	ConfigMapping.TIMEZONE,
@@ -200,6 +222,22 @@ safety_settings = [
 	ConfigMapping.RAID_QUIET_MINUTES,
 	ConfigMapping.RAID_PANIC,
 	ConfigMapping.RAID_CHANNELS,
+]
+
+# Set with /suggestion and /starboard, not /config.
+engagement_settings = [
+	ConfigMapping.SUGGESTION_FORUM,
+	ConfigMapping.STARBOARD_CHANNEL,
+	ConfigMapping.STARBOARD_THRESHOLD,
+	ConfigMapping.STARBOARD_EMOJI,
+]
+
+# Set with /boost setup, not /config.
+boost_settings = [
+	ConfigMapping.BOOST_PERK_ROLES,
+	ConfigMapping.BOOST_THANKS_CHANNEL,
+	ConfigMapping.BOOST_THANKS_TEXT,
+	ConfigMapping.BOOST_THANKS_EMBED,
 ]
 
 docs = {
@@ -289,5 +327,17 @@ docs = {
 	ConfigMapping.RAID_QUIET_MINUTES: "After how many quiet minutes raid protection ends by itself: 1 to 1440. If you never set it, 10. Set it with `/raid settings`.",
 	ConfigMapping.RAID_PANIC: "Whether a raid also switches panic mode on: `ENABLED` or `DISABLED` (default). Set it with `/raid settings`.",
 	ConfigMapping.RAID_CHANNELS: "The channels that are locked during a raid. Set them with `/raid channel`.",
+	# === Automod rules ===
+	ConfigMapping.AUTOMOD_RETENTION_DAYS: "How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.",
+	# === Engagement ===
+	ConfigMapping.SUGGESTION_FORUM: "The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.",
+	ConfigMapping.STARBOARD_CHANNEL: "The channel that messages with enough stars are copied to. Set it with `/starboard setup`.",
+	ConfigMapping.STARBOARD_THRESHOLD: "How many stars a message needs for the starboard, 3 by default. The author's own star doesn't count. Set it with `/starboard setup`.",
+	ConfigMapping.STARBOARD_EMOJI: "The reaction that counts as a star, ⭐ by default. Set it with `/starboard setup`.",
+	# === Boosts ===
+	ConfigMapping.BOOST_PERK_ROLES: "Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_TEXT: "The text that thanks a new booster. Change it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_EMBED: "The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.",
 
 }

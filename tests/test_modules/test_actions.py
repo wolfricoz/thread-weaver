@@ -18,6 +18,7 @@ create_bot_database()
 from classes.automation import Actions  # noqa: E402
 from classes.automation.Actions import AddRole, Delete, React, Reply  # noqa: E402
 from classes.automation.common import Refused  # noqa: E402
+from classes.kernel import StaffScopes  # noqa: E402
 from classes.kernel.Queue import Queue, describe_task  # noqa: E402
 
 GUILD, AUTHOR, BOT, ROLE, EMBED, EMOJI = 1701, 2, 3, 40, 50, 700000000000000000
@@ -41,6 +42,7 @@ class ActionTestCase(unittest.TestCase) :
 		Queue().clear()
 		self.addCleanup(Queue().clear)
 		self.addCleanup(patch.stopall)
+		patch.dict(StaffScopes._cache, {GUILD : ()}).start()  # no staff groups
 		self.notice = patch.object(Actions.PermissionNotice, "notify", AsyncMock()).start()
 		self.log = patch.object(Actions.LogRouter, "post").start()
 		self.embed = discord.Embed(title="Saved")
@@ -197,6 +199,19 @@ class TestOtherActions(ActionTestCase) :
 		self.run_actions(AddRole(ROLE))
 		self.assertIs(self.author.add_roles.await_args.args[0], self.role)
 		self.log.assert_not_called()
+
+	def test_a_role_that_makes_someone_staff_is_not_given(self) :
+		group = StaffScopes.Group(ROLE, StaffScopes.MODERATOR, frozenset(), None)
+		self.role = self.make_role(manage_messages=True)
+		with self.assertRaisesRegex(Refused, "staff permissions, so it can't be handed out automatically") :
+			Actions.check(self.guild, AddRole(ROLE))
+		self.role = self.make_role()
+		with patch.dict(StaffScopes._cache, {GUILD : (group,)}) :
+			with self.assertRaisesRegex(Refused, "staff group") :
+				Actions.check(self.guild, AddRole(ROLE))
+			self.run_actions(AddRole(ROLE))
+		self.author.add_roles.assert_not_awaited()
+		self.assertIn("staff group", self.log.call_args.args[2].text)
 
 	def test_a_role_that_became_unsafe_is_not_given(self) :
 		Actions.check(self.guild, AddRole(ROLE))

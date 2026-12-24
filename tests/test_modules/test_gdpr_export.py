@@ -22,11 +22,10 @@ from classes.gdpr.Export import build_file, build_summary  # noqa: E402
 from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
-from database.database import AfkStatus, Base, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
-	AntiNukeQuarantine, AntiNukeTrusted, LockdownSnapshots, \
-	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
-	SavedEmbeds, Tags, \
-	ScheduledActions, Staff  # noqa: E402
+from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
+	Boosts, ChannelSnapshots, CountingChannels, ForumSolveCredits, ForumThreads, KeepAlive, LockdownSnapshots, \
+	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
+	Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
@@ -47,6 +46,7 @@ NOT_A_MEMBER = {
 	"snapshot_id" : "a row in channel_snapshots",
 	"panel_id" : "a role panel",
 	"embed_id" : "a saved embed",
+	"rule_id" : "an automod rule", "channel_id" : "a channel", "case_id" : "a row in mod_cases",
 	"member_count" : "a number of members",
 }
 # Tables that hold a member's ID but aren't registered, with the reason. Prefer registering without an erase function.
@@ -87,11 +87,20 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    LockdownSnapshots(server_id=HERE, channel_id=thread, reason="panic", state="locked", overwrites=json.dumps(
 		    [{"id" : str(member), "type" : 1, "allow" : "1", "deny" : "0"}])),
 	    AfkStatus(server_id=HERE, user_id=member, message="lunch", missed="[[1, 2]]"),
+	    Boosts(server_id=HERE, member_id=member, started_at=NOW - timedelta(days=9), ended_at=NOW, left_at=NOW),
+	    Boosts(server_id=HERE, member_id=member, started_at=NOW),
 	    PermissionTemplates(server_id=HERE, name=f"t{offset}", overwrites="[]", created_by=member),
 	    RolePanels(server_id=HERE, channel_id=1, title="Pick", style="buttons", mode="normal", created_by=member),
 	    SavedEmbeds(server_id=HERE, name=f"e{offset}", embed="{}", created_by=member),
 	    Tags(server_id=HERE, name=f"t{offset}", text="Hi", created_by=member),
+	    AutomodInfractions(server_id=HERE, member_id=member, rule_type="forum_length", action="delete", channel_id=17),
+	    CountingChannels(channel_id=thread, server_id=HERE, mode="reset", last_counter_id=member),
 	    Staff(uid=member, role="dev"))
+	add(Suggestions(thread_id=thread, server_id=HERE, forum_id=17, author_id=member, status="denied", decided_by=other,
+	                reason="No", decided_at=NOW))
+	add(StarboardEntries(message_id=thread, server_id=HERE, channel_id=17, author_id=member, starboard_channel_id=18,
+	                     starboard_message_id=19, stars=3))
+	add(SuggestionVotes(thread_id=thread, user_id=member, up=True))
 	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
 	                reason="spam")
 	note = ModCases(server_id=HERE, number=offset + 2, type="note", source="staff", member_id=member, moderator_id=other,
@@ -155,6 +164,7 @@ class TestExport(GdprCase) :
 		self.assertEqual({title for title, records in found.items() if records}, set(found) - {"Your removal requests"})
 		self.assertEqual([len(found[title]) for title in ("Forum posts", "Timed actions", "Servers you own")], [2, 2, 2])
 		self.assertEqual([record.kept for record in found["Servers you own"]], [True, False])
+		self.assertEqual([record.kept for record in found["Server boosts"]], [False, True])
 
 	def test_cases(self) :
 		about, note = self.records(ME)["Moderation cases"]
@@ -169,7 +179,8 @@ class TestExport(GdprCase) :
 		self.assertNotIn(str(OTHER), mine.replace(f"for <@{OTHER}>", ""), "only the summary ME wrote names OTHER")
 		found = {title : records for title, records in self.records(OTHER).items() if records}
 		self.assertEqual(set(found), {"Forum posts", "Solve credits", "Permission changes", "Moderation cases",
-		                              "Server settings that name you"})
+		                              "Server settings that name you",
+		                              "Suggestions"})
 		self.assertEqual(found["Permission changes"][0].text.split(", ", 1)[1], "run by staff: a change that names you")
 		self.assertFalse(any(self.records(777).values()))
 		self.assertFalse(any(self.records(int(str(ME)[:-1])).values()), "part of an ID is not the ID")

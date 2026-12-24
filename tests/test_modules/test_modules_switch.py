@@ -141,19 +141,22 @@ class TestListenersAndTasks(ModuleTestCase) :
 	def message(self, guild_id) :
 		thread = MagicMock(spec=discord.Thread)
 		thread.id = 5
+		thread.parent = MagicMock(spec=discord.ForumChannel)
 		return SimpleNamespace(guild=SimpleNamespace(id=guild_id), channel=thread, id=6)
 
 	def test_automod_listener_does_nothing_while_off(self) :
+		from classes.automod.Engine import Verdict
 		from listeners import ThreadAutoMod as listener
 		cog = listener.ThreadAutoMod(bot=None)
-		automod = SimpleNamespace(run=AsyncMock(return_value=None))
-		with patch.object(listener, "AutoMod", return_value=automod), \
+		check = AsyncMock(return_value=Verdict(removed=True))
+		post = lambda guild_id : SimpleNamespace(**vars(self.message(guild_id)) | {"id" : 5}, author=SimpleNamespace(id=3))
+		with patch.object(listener.Engine, "check", check), \
 				patch.object(listener.ConfigData, "is_ignored", return_value=False) :
-			run(cog.on_message(self.message(OFF)))
-			run(cog.on_message_edit(None, self.message(OFF)))
-			automod.run.assert_not_awaited()
-			run(cog.on_message(self.message(ON)))
-			automod.run.assert_awaited_once()
+			run(cog.on_message(post(OFF)))
+			run(cog.on_message_edit(None, post(OFF)))
+			check.assert_not_awaited()
+			run(cog.on_message(post(ON)))
+			check.assert_awaited_once()
 
 	def test_thread_ping_does_nothing_while_off(self) :
 		from listeners import ThreadAutoMod as listener

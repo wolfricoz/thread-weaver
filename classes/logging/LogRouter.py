@@ -88,7 +88,7 @@ class _Outbox :
 	def __init__(self, guild: discord.Guild, channel_id: int) :
 		self.guild = guild
 		self.channel_id = channel_id
-		self.pieces: deque[tuple[str, tuple[str, bytes] | None]] = deque()
+		self.pieces: deque[tuple[str, tuple[str, bytes] | None, object]] = deque()  # text, file, view
 		self.left_out = 0
 		self.timer: asyncio.TimerHandle | None = None
 		self.task = None
@@ -102,20 +102,25 @@ class _Outbox :
 		if file is not None and len(file[1]) > MAX_FILE_BYTES :
 			text, file = f"{text}\n-# {file[0]} is too big to post here.", None
 		*first, last = split_text(text)
-		self.pieces.extend((piece, None) for piece in first)
-		self.pieces.append((last, file))
+		self.pieces.extend((piece, None, None) for piece in first)
+		self.pieces.append((last, file, entry.view))
 		return True
 
-	def next_message(self) -> tuple[str, list[tuple[str, bytes]]] | None :
-		"""Takes as many waiting entries as fit in one message."""
+	def next_message(self) -> tuple[str, list[tuple[str, bytes]], object] | None :
+		"""Takes as many waiting entries as fit in one message: the text, the files and the view."""
 		if not self.pieces and self.left_out :
-			self.pieces.append((f"-# {self.left_out} more entries were left out: too many at once.", None))
+			self.pieces.append((f"-# {self.left_out} more entries were left out: too many at once.", None, None))
 			self.left_out = 0
 		if not self.pieces :
 			return None
 		texts, files = [], []
 		while self.pieces :
-			text, file = self.pieces[0]
+			text, file, view = self.pieces[0]
+			if view is not None :
+				if texts :
+					break
+				self.pieces.popleft()
+				return text, [file] if file else [], view
 			size = sum(len(t) + 1 for t in texts) + len(text)
 			file_size = sum(len(data) for _, data in files) + (len(file[1]) if file else 0)
 			if texts and (size > MAX_TEXT or (file and (len(files) == MAX_FILES or file_size > MAX_FILE_BYTES))) :
@@ -124,7 +129,7 @@ class _Outbox :
 			texts.append(text)
 			if file :
 				files.append(file)
-		return "\n".join(texts), files
+		return "\n".join(texts), files, None
 
 	def clear(self) -> None :
 		self.pieces.clear()
@@ -140,12 +145,13 @@ class LogRouter :
 
 	@classmethod
 	def post(cls, guild: discord.Guild | None, category: LogCategory, entry: LogEntry, *,
-	         carry_over: bool = False) -> bool :
-		"""Logs an entry. Returns whether it will be sent. Never raises. See the top of this file."""
+	         carry_over: bool = False, own_channel: str | None = None) -> bool :
+		"""Logs an entry. Returns whether it will be sent. Never raises. See the top of this file.
+		own_channel: a config key whose channel, if set, is used instead of the category's."""
 		try :
 			if guild is None :
 				return False
-			channel_id = cls._route(guild.id, category, carry_over)
+			channel_id = cls._route(guild.id, category, carry_over, own_channel)
 			if channel_id is None or cls._is_blocked(channel_id) or cls._is_ignored(guild.id, entry) :
 				return False
 			outbox = cls._outboxes.setdefault(channel_id, _Outbox(guild, channel_id))
@@ -194,8 +200,9 @@ class LogRouter :
 	# == Whether and where ==
 
 	@classmethod
-	def _route(cls, guild_id: int, category: LogCategory, carry_over: bool) -> int | None :
-		own = cls.channel_id(guild_id, CHANNEL_KEYS[category])
+	def _route(cls, guild_id: int, category: LogCategory, carry_over: bool, own_channel: str | None = None) -> int | None :
+		own = (cls.channel_id(guild_id, own_channel) if own_channel else None) \
+			or cls.channel_id(guild_id, CHANNEL_KEYS[category])
 		if Modules.is_enabled(guild_id, Modules.LOGGING) :
 			return own or cls.channel_id(guild_id, ConfigMapping.LOG_CHANNEL)
 		never_switched = not ConfigData().get_guild(guild_id).get(ConfigMapping.MODULE_LOGGING)
@@ -277,7 +284,7 @@ class LogRouter :
 				cls._outboxes.pop(outbox.channel_id, None)
 
 	@classmethod
-	async def _deliver(cls, outbox: _Outbox, text: str, files: list[tuple[str, bytes]]) -> bool :
+	async def _deliver(cls, outbox: _Outbox, text: str, files: list[tuple[str, bytes]], view=None) -> bool :
 		"""Sends one message. False if the channel can't be used, so what is waiting for it can go."""
 		guild = outbox.guild
 		channel = await cls._find_channel(guild, outbox.channel_id)
@@ -291,8 +298,10 @@ class LogRouter :
 				return False
 			text, files = f"{text}\n-# I need the Attach Files permission to add the file.", []
 		options = {"files" : [discord.File(io.BytesIO(data), name) for name, data in files]} if files else {}
+		if view is not None :
+			options["view"] = view
 		try :
-			await channel.send(text, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True, **options)
+			await channel.send(text or None, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True, **options)
 		except (discord.Forbidden, discord.NotFound) as e :
 			cls._block(guild, outbox.channel_id, e)
 			return False
