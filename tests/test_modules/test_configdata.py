@@ -1,13 +1,18 @@
-"""Baseline tests for ConfigData reads (classes/kernel/ConfigData.py): get_key and get_toggle.
+"""Tests for ConfigData reads (classes/kernel/ConfigData.py): get_key and get_toggle.
 
-Every config value is stored as a string, and these two functions decide what it means. Item 01-4 changes how
-"on"/"yes"/"ENABLED" are read (Banwatch's TRUE_VALUES), so these tests pin today's answers first; the ones
-marked "today" are expected to change there. The config table is stubbed out.
+Every config value is stored as a string, and these two functions decide what it means. Since item 01-4 they
+read on/off the way Banwatch does (TRUE_VALUES / FALSE_VALUES), so ENABLED, on and yes all count as on. The
+config table is stubbed out.
 """
+import asyncio
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
-from classes.kernel.ConfigData import ConfigData
+from discord.app_commands import Choice
+
+from classes.kernel.ConfigData import ConfigData, FALSE_VALUES, TRUE_VALUES
+from modules import Config as config_module
 
 GUILD = 1234
 
@@ -60,11 +65,18 @@ class TestGetKey(ConfigTestCase) :
 	def test_other_text_is_returned_as_is(self) :
 		self.assertEqual(self.key("Hello {user}"), "Hello {user}")
 
-	def test_enabled_and_on_stay_strings_today(self) :
-		# Today: the list holds "ENABLED" in capitals but compares lowercase, so it never matches.
-		self.assertEqual(self.key("ENABLED"), "ENABLED")
-		self.assertEqual(self.key("on"), "on")
-		self.assertEqual(self.key("yes"), "yes")
+	def test_every_on_off_spelling_becomes_a_boolean(self) :
+		# Before 01-4, "ENABLED", "on" and "yes" came back as strings.
+		for value in ["ENABLED", "enabled", "on", "ON", "yes", "Yes", " true "] :
+			with self.subTest(value=value) :
+				self.assertIs(self.key(value), True)
+		for value in ["DISABLED", "off", "no", "NO", " false "] :
+			with self.subTest(value=value) :
+				self.assertIs(self.key(value), False)
+
+	def test_spellings_match_banwatch(self) :
+		self.assertEqual(TRUE_VALUES, {"true", "1", "on", "enabled", "yes"})
+		self.assertEqual(FALSE_VALUES, {"false", "0", "off", "disabled", "no"})
 
 
 class TestGetToggle(ConfigTestCase) :
@@ -85,10 +97,12 @@ class TestGetToggle(ConfigTestCase) :
 		self.assertFalse(self.toggle(None))
 		self.assertTrue(self.toggle(None, default="ENABLED"))
 
-	def test_yes_is_not_on_today(self) :
-		# Today: "yes" matches neither list. Banwatch's TRUE_VALUES (01-4) includes it.
-		self.assertFalse(self.toggle("yes"))
+	def test_yes_and_no(self) :
+		# Before 01-4, "yes" and "no" matched neither list.
+		self.assertTrue(self.toggle("yes"))
 		self.assertFalse(self.toggle("yes", expected="DISABLED"))
+		self.assertFalse(self.toggle("no"))
+		self.assertTrue(self.toggle("no", expected="DISABLED"))
 
 	def test_other_values_compare_to_expected(self) :
 		self.assertTrue(self.toggle("CUSTOM", expected="custom"))
@@ -113,6 +127,30 @@ class TestGuildCache(unittest.TestCase) :
 			self.assertEqual(loads, [GUILD, GUILD])
 			self.assertEqual(config.get_guild(str(GUILD)), {"KEY" : "value"})
 			self.assertEqual(len(loads), 2, "a str id hits the cache")
+
+
+class TestTogglesCommand(unittest.TestCase) :
+	"""/config toggles stores the value, logs the change and always answers the user."""
+
+	def run_toggle(self, key, action) :
+		stored, replies = [], []
+		interaction = SimpleNamespace(guild=SimpleNamespace(id=GUILD), user=SimpleNamespace(mention="<@1>"))
+		cog = config_module.Config(bot=None)
+		transactions = SimpleNamespace(toggle_add=lambda gid, k, v : stored.append((gid, k, v)))
+		with patch.object(config_module, "ConfigTransactions", lambda : transactions), \
+				patch.object(config_module, "Queue", lambda : SimpleNamespace(add=lambda coro : coro.close())), \
+				patch.object(config_module, "send_response",
+				             AsyncMock(side_effect=lambda i, text, **kw : replies.append(text))) :
+			asyncio.run(cog.toggles.callback(cog, interaction, Choice(name=key, value=key),
+			                                 Choice(name=action, value=action)))
+		return stored, replies
+
+	def test_enable_and_disable_both_answer(self) :
+		for action in ("enabled", "disabled") :
+			with self.subTest(action=action) :
+				stored, replies = self.run_toggle("CLEANUP_ENABLED", action)
+				self.assertEqual(stored, [(GUILD, "CLEANUP_ENABLED", action.upper())])
+				self.assertEqual(replies, [f"CLEANUP_ENABLED has been set to {action}"])
 
 
 if __name__ == "__main__" :
