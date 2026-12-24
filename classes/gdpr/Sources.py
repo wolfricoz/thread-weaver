@@ -10,16 +10,13 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, func, insert, or_, select, update
 
 from classes.automod import Infractions
+from classes.boosts import CustomRoles
 from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
-from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
-	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
-	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
-	SuggestionVotes, Suggestions, Tags
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
 	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
@@ -238,6 +235,12 @@ register("Server boosts", _boosts, lambda user_id : GdprTransactions().apply(
 	delete(Boosts).where(Boosts.member_id == user_id, Boosts.ended_at.is_not(None))), tables=("boosts",),
          on_removal="Boosts that have ended are deleted. While you boost a server, I need to know that for the booster "
                     "perks. That goes 90 days after you stop.")
+
+
+register("Your booster role", lambda user_id : [
+	Record(f"Role {row.role_id} is yours: made {day(row.created_at)}, last changed {day(row.updated_at)}", row.server_id)
+	for row in CustomRoles.rows_of(user_id)], CustomRoles.forget_member, tables=("booster_roles",),
+         on_removal="The role itself is deleted too. While you boost the server, you can make a new one.")
 
 
 # == Permission changes and channel snapshots (14, 11) ==

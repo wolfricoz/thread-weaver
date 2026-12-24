@@ -97,6 +97,7 @@ class ConfigMapping(StrEnum) :
 	BOOST_THANKS_TEXT = "BOOST_THANKS_TEXT"
 	# The ID of a saved embed.
 	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
+	BOOST_ROLE_ANCHOR = "BOOST_ROLE_ANCHOR"
 	# === Analytics (section 09; written by /digest) ===
 	DIGEST_CHANNEL = "DIGEST_CHANNEL"
 
@@ -182,6 +183,7 @@ boost_settings = [
 	ConfigMapping.BOOST_THANKS_CHANNEL,
 	ConfigMapping.BOOST_THANKS_TEXT,
 	ConfigMapping.BOOST_THANKS_EMBED,
+	ConfigMapping.BOOST_ROLE_ANCHOR,
 ]
 
 # Set with /digest, not /config.
@@ -260,6 +262,7 @@ docs = {
 	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",
 	ConfigMapping.BOOST_THANKS_TEXT: "The text that thanks a new booster. Change it with `/boost setup`.",
 	ConfigMapping.BOOST_THANKS_EMBED: "The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.",
+	ConfigMapping.BOOST_ROLE_ANCHOR: "Members who boost can make a role of their own with `/boostrole set`, and it goes just below this role. Without this role, they can't. Pick it with `/boost setup`.",
 	# === Analytics ===
 	ConfigMapping.DIGEST_CHANNEL: "Where the weekly digest is posted, every Monday at 09:00 in the server's time zone (`/config timezone`). Use a channel only staff can see. Set it with `/digest channel`.",
 

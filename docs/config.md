@@ -151,6 +151,9 @@ The text that thanks a new booster. Change it with `/boost setup`.
 
 ### BOOST_THANKS_EMBED
 The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.
+
+### BOOST_ROLE_ANCHOR
+Members who boost can make a role of their own with `/boostrole set`, and it goes just below this role. Without this role, they can't. Pick it with `/boost setup`.
 <h2>Analytics</h2>
 
 ### DIGEST_CHANNEL

@@ -584,6 +584,16 @@ class AutomodInfractions(Base) :
 	                  Index("ix_automod_infractions_server_id_created_at", "server_id", "created_at"))
 
 
+class BoosterRoles(Base) :
+	"""The role a booster made for themselves (classes/boosts/CustomRoles.py). Goes with the role."""
+	__tablename__ = "booster_roles"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True)
+	member_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False, index=True)
+	role_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
