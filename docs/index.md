@@ -24,6 +24,17 @@ Maintain high-quality discussions with automated filters that catch low-effort o
 * **Quality Control:** Enforce minimum character requirements to prevent low-effort or "one-word" threads.
 * **Duplicate Prevention:** Detect and block repetitive threads from the same user to keep the forum feed unique.
 
+### Help forums
+Tools that keep a support or feedback forum tidy, each optional per forum:
+* **Solved posts:** The author, staff or helpers mark a post solved and credit who helped. Similar solved posts are suggested on new posts.
+* **Post buttons:** Authors can close, rename or hand over their own post.
+* **Post forms:** Ask up to five questions on every new post; the answers are pinned.
+* **Tag rules:** Require, forbid or automatically add tags, and alert staff when a tag is used.
+* **Quiet posts:** Ask the author whether they still need help, then tag and close the post.
+* **Keep-alive:** Keep chosen threads, or whole channels of threads, from being archived.
+* **Reply times (Premium):** Tell staff about posts without a staff reply, with a daily list.
+* **Promotion (Premium):** Show a good post in another channel or forum.
+
 ### Utility Commands
 Streamlined tools to help staff manage and manipulate forum structures on the fly:
 * **Mass Recovery:** Quickly restore archived posts back into active rotation.

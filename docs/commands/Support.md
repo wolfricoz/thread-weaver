@@ -2,7 +2,7 @@
 layout: default
 title: Support
 parent: Commands
-nav_order: 7
+nav_order: 12
 ---
 
 <h1>Support</h1>
