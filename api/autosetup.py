@@ -55,7 +55,7 @@ def module_data(by: discord.Member, module: Modules.Module) -> dict :
 	        "enabled"   : Modules.is_enabled(guild.id, module.name),
 	        "starts"    : readable(guild, starts[0]) if starts else None,
 	        "questions" : [] if done else [question_data(by, question) for question in step.questions],
-	        "next"      : readable(guild, done or step.next)}
+	        "next"      : readable(guild, step.after(guild))}
 
 
 @router.get("/config/{guildid}/autosetup")

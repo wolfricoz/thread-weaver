@@ -38,7 +38,7 @@ from classes.networks import Announcements, Networks
 from classes.permissions.Roles import safe_name
 from classes.safety import AntiNuke, RaidDetection, Settings, Setup as Safety
 from classes.support import Durations
-from classes.tickets import Panels
+from classes.tickets import Panels, TranscriptSettings
 from data.enums.AutoMod import ACTION_LABELS, Action
 from database.transactions.AutoModRuleTransactions import AutoModRuleTransactions
 from database.transactions.AutoresponderTransactions import AutoresponderTransactions
@@ -99,7 +99,7 @@ class Question :
 class Step :
 	"""What is asked for one module."""
 	module: str
-	next: str  # what they can do after this, with its command
+	next: str | Callable[[discord.Guild], str]  # what they can do after this, with its command
 	questions: tuple[Question, ...] = ()
 	starts: Callable[[discord.Guild], Said] = lambda guild : None
 	# Why nothing has to be asked on this server any more, or None.
@@ -107,11 +107,15 @@ class Step :
 	# For answers that belong together: gets the picked channels and roles by question.
 	together: Callable[[discord.Member, dict[str, list | bool]], Awaitable[Said]] | None = None
 
+	def after(self, guild: discord.Guild) -> str :
+		"""What to do next: what is set up already, or what they can do now."""
+		return self.done(guild) or (self.next(guild) if callable(self.next) else self.next)
+
 
 STEPS: dict[str, Step] = {}
 
 
-def step(module: str, next: str, questions: tuple[Question, ...] = (), **more) -> None :
+def step(module: str, next: str | Callable[[discord.Guild], str], questions: tuple[Question, ...] = (), **more) -> None :
 	Modules.get(module)  # a typo fails when the bot starts
 	if len({question.key for question in questions}) != len(questions) :
 		raise ValueError(f"{module} asks two questions with the same key")
@@ -407,12 +411,19 @@ async def _open_tickets(by: discord.Member, picked: dict[str, list | bool]) -> s
 	return f"The ticket panel: {posted}{Panels.notes(channel, role)}"
 
 
-step(Modules.TICKETS, "Add kinds of tickets with `/ticket type add`, and let members DM your staff with `/modmail`.", (
+def _transcripts(guild: discord.Guild) -> str :
+	"""Not a question: whoever switches them on has to accept terms first."""
+	return " To store a copy of closed tickets, use `/ticket transcripts on`." \
+		if TranscriptSettings.available() and not TranscriptSettings.switched_on(guild.id) else ""
+
+
+step(Modules.TICKETS, lambda guild : "Add kinds of tickets with `/ticket type add`, and let members DM your staff with `/modmail`."
+                                     + _transcripts(guild), (
 	Question("channel", "Where members open tickets", f"I post a message with a **{TICKET_TYPE}** button here now. Each ticket is a "
 	                                                  f"private thread in this channel.", CHANNEL,
 	         scope=StaffScopes.MANAGE_TICKETS),
 	Question("role", "Who handles tickets", "This role is added to every ticket.", ROLE, scope=StaffScopes.MANAGE_TICKETS)),
-     done=lambda guild : "You have a ticket panel already. Change it with `/ticket`."
+     done=lambda guild : "You have a ticket panel already. Change it with `/ticket`." + _transcripts(guild)
      if TicketTransactions().panels(guild.id) else None, together=_open_tickets)
 
 

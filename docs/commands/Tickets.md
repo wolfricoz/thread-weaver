@@ -131,23 +131,103 @@ Permissions:
 
 ---
 
+### `ticket transcripts on`
+
+**Usage:** `/ticket transcripts on <stored>`
+
+> This isn't available yet.
+
+When a ticket closes, I make a transcript: one file with everything that was said and the images, that opens in a
+browser. It is stored encrypted for the period you pick, posted in a channel if you want, and sent to the member. In
+modmail, the member's copy never has your internal notes.
+
+You first read what your server agrees to, and accept that with a button. If those terms change, you are asked again,
+and there are no new transcripts until then. Only tickets that are opened after this get a transcript, because members
+are told about it when they open one.
+
+Permissions:
+- Manage Server
+
+---
+
+### `ticket transcripts off`
+
+**Usage:** `/ticket transcripts off`
+
+> This isn't available yet.
+
+Tickets that close from now on get no transcript, also if they are open now. The transcripts you have stay until their
+time is over. Delete one sooner with `/ticket transcripts delete`.
+
+Permissions:
+- Manage Server
+
+---
+
 ### `ticket transcripts settings`
 
 **Usage:** `/ticket transcripts settings <channel> <stored> <dm> <no_channel>`
 
 > This isn't available yet.
 
-When a ticket closes, I make a transcript: one file with everything that was said and the images, that opens in a
-browser. It is stored for the period you pick, posted in a channel if you want, and sent to the member. In modmail, the
-member's copy never has your internal notes.
+Changes what happens with transcripts, once they are switched on with `/ticket transcripts on`. Use it without options
+to see the settings.
 
-Transcripts are stored for 2 years if you don't pick anything, and for 5 years at most, or 10 years with premium.
-Members are told how long when they open a ticket, so a longer period only counts for new tickets. A shorter one also
-counts for the transcripts you have, but none of those is deleted in the first 30 days. When premium ends, the limit is
-5 years again, in the same way. Use it without options to see the settings.
+Transcripts are stored for 5 years at most. Members are told how long when they open a ticket, so a longer period only
+counts for new tickets. A shorter one also counts for the transcripts you have, but none of those is deleted in the
+first 30 days. To keep single tickets longer, use `/ticket transcripts mark`.
 
 Permissions:
 - Manage Server, or a staff group that can set up tickets
+
+---
+
+### `ticket transcripts delete`
+
+**Usage:** `/ticket transcripts delete <ticket> <reason> <images_only>`
+
+> This isn't available yet.
+
+Deletes it at once, and also its file in your transcript channel. This can't be undone, and the ticket never gets a new
+transcript. With `images_only`, the text stays and the images are gone, also from the file in your channel. A copy that
+the member got by DM is theirs and stays, and so does the ticket's thread.
+
+Who did it, when and why is kept for a year. Members with Manage Server can read that on the dashboard.
+
+Permissions:
+- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+
+---
+
+### `ticket transcripts mark`
+
+**Usage:** `/ticket transcripts mark <keep> <reason> <ticket> <member>`
+
+> This isn't available yet.
+
+Keeps a transcript for longer than your server's period, up to 10 years after the ticket closed. Only do this for
+tickets you really need, such as for a dispute that goes on. After 5 years, only members with Manage Server can read it.
+
+The member can read your reason with `/gdpr data`. If they ask for their data to be deleted, a mark isn't enough to keep
+the transcript: you are told, and decide again. When premium ends, your server's own period counts again, and nothing is
+deleted in the first 30 days.
+
+Permissions:
+- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+
+---
+
+### `ticket transcripts unmark`
+
+**Usage:** `/ticket transcripts unmark <ticket> <member>`
+
+> This isn't available yet.
+
+Your server's own period counts again. If that is over already, the transcript is deleted after 30 days. To delete it
+now, use `/ticket transcripts delete`.
+
+Permissions:
+- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
 
 ---
 
