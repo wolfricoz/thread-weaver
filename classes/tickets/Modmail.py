@@ -408,7 +408,7 @@ async def _make_thread(ticket: Ticket, kind: TicketTypes, member: discord.Member
 
 def _opening(ticket: Ticket, kind: TicketTypes, member: discord.Member) -> str :
 	guild = member.guild
-	bottom = f"\n\n{HOW_IT_WORKS}\n{Tickets.notice(guild, kind)}"
+	bottom = f"\n\n{HOW_IT_WORKS}\n{Tickets.notice(guild, kind, ticket)}"
 	context = {**member_context(member, guild), "ticket" : ticket.number}
 	return fit(render(kind.opening_message or DEFAULT_OPENING, context), Tickets.MAX_MESSAGE - len(bottom)) + bottom
 

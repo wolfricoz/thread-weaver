@@ -153,7 +153,8 @@ class ConfigMapping(StrEnum) :
 	STARBOARD_EMOJI = "STARBOARD_EMOJI"
 	# === Tickets (section 07; written by /modmail setup) ===
 	MODMAIL_ANONYMOUS = "MODMAIL_ANONYMOUS"
-	# Written by /ticket transcripts settings.
+	# Written by /ticket transcripts on, off and settings. On only counts together with the accepted terms (TranscriptTerms.py).
+	TRANSCRIPTS_ENABLED = "TRANSCRIPTS_ENABLED"
 	TRANSCRIPT_CHANNEL = "TRANSCRIPT_CHANNEL"
 	TRANSCRIPT_DAYS = "TRANSCRIPT_DAYS"
 	TRANSCRIPT_DM = "TRANSCRIPT_DM"
@@ -328,9 +329,10 @@ network_settings = [
 	ConfigMapping.NETWORK_ANNOUNCE_CHANNEL,
 ]
 
-# Set with /modmail setup and /ticket transcripts settings, not /config.
+# Set with /modmail setup and /ticket transcripts, not /config.
 ticket_settings = [
 	ConfigMapping.MODMAIL_ANONYMOUS,
+	ConfigMapping.TRANSCRIPTS_ENABLED,
 	ConfigMapping.TRANSCRIPT_CHANNEL,
 	ConfigMapping.TRANSCRIPT_DAYS,
 	ConfigMapping.TRANSCRIPT_DM,
@@ -339,8 +341,9 @@ ticket_settings = [
 docs = {
 	# == tickets ==
 	ConfigMapping.MODMAIL_ANONYMOUS  : "Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.",
+	ConfigMapping.TRANSCRIPTS_ENABLED : "Toggle for making a transcript when a ticket closes. Off by default. Set it with `/ticket transcripts on` and `off`: someone with Manage Server has to accept the terms first, so changing only this setting does nothing. This isn't available yet.",
 	ConfigMapping.TRANSCRIPT_CHANNEL : "Where the transcript of a closed ticket is posted. Pick a channel that only staff can see. Set it with `/ticket transcripts settings`. This isn't available yet.",
-	ConfigMapping.TRANSCRIPT_DAYS    : "How many days I store the transcript of a closed ticket: 730 (2 years) by default, from 30 up to 1825 (5 years), or 3650 (10 years) with premium. Set it with `/ticket transcripts settings`. This isn't available yet.",
+	ConfigMapping.TRANSCRIPT_DAYS    : "How many days I store the transcript of a closed ticket: from 30 up to 1825 (5 years). You pick it with `/ticket transcripts on`, and can change it with `/ticket transcripts settings`. With premium, staff can keep single tickets longer with `/ticket transcripts mark`. This isn't available yet.",
 	ConfigMapping.TRANSCRIPT_DM      : "Toggle for sending members a copy of the transcript by DM when their ticket closes. On by default. Set it with `/ticket transcripts settings`. This isn't available yet.",
 
 	# == automod ==

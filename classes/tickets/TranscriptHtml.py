@@ -9,7 +9,7 @@ written by members, so nothing of it may work as HTML, and opening the file may 
 - Images are inside the file. They are always decoded and saved again (shrink), so only pixels are left: no location of a
   photo, and nothing hidden in the file. An animation keeps its original file.
 
-render() and shrink() take a while and don't touch Discord: run them outside the event loop.
+render(), without_images() and shrink() take a while and don't touch Discord: run them outside the event loop.
 """
 import base64
 import hashlib
@@ -112,8 +112,9 @@ class Entry :
 @dataclass(frozen=True)
 class Page :
 	"""A transcript, before it's a file."""
-	title: str
-	facts: tuple[tuple[str, str], ...]
+	# None of this is shown in an error: the reason why a ticket was closed is in `facts`.
+	title: str = field(repr=False)
+	facts: tuple[tuple[str, str], ...] = field(repr=False)
 	entries: tuple[Entry, ...] = field(repr=False)
 	# (sign, ID) -> what a mention shows; the sign is "@", "@&" or "#".
 	names: Mapping[tuple[str, int], str] = field(default_factory=dict, repr=False)
@@ -223,6 +224,16 @@ def render(page: Page, limit: int) -> bytes :
 
 
 # == Images ==
+
+# How _image() writes one. Text of members can't look like this: it's escaped.
+_IMAGE = re.compile(rb'<img alt="[^"]*" src="data:[^"]*">')
+NO_IMAGE = b"<div class=\"left-out\">\xf0\x9f\x96\xbc\xef\xb8\x8f An image was here. The server's staff deleted it.</div>"
+
+
+def without_images(html: bytes) -> tuple[bytes, int] :
+	"""A transcript that render() made, without its images and their names, and how many there were."""
+	return _IMAGE.subn(NO_IMAGE, html)
+
 
 def shrink(data: bytes) -> Picture | None :
 	"""The image at a sensible size, without what else was in its file. None if it isn't an image we can show."""

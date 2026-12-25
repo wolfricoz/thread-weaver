@@ -248,6 +248,8 @@ def tickets(guild: discord.Guild) -> Iterator[Check] :
 	for panel in TicketTransactions().panels(guild.id) :
 		if panel.message_id :
 			yield picked(guild, f"Ticket panel {panel.id}", panel.channel_id, Panels.POST_PERMISSIONS, "/ticket panel post")
+	if TranscriptSettings.switched_on(guild.id) and (why := TranscriptSettings.why_waiting(guild.id)) :
+		yield said("Storing ticket transcripts", why)
 	if TranscriptSettings.available() and (where := TranscriptSettings.channel_of(guild)) :
 		yield said("Ticket transcripts", TranscriptSettings.channel_problem(where), channel=where)
 
