@@ -3,9 +3,9 @@
 Writes here raise when they fail, unlike commit(), which only logs it: a member must not be told that their data is
 gone, or will be, when it isn't.
 """
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, or_, select, update
 
 from database.database import GdprRemovals
 from database.exceptions.CommitError import CommitError
@@ -59,3 +59,8 @@ class GdprTransactions(DatabaseTransactions) :
 
 	def mark_done(self, removal_id: int) -> None :
 		self.apply(update(GdprRemovals).where(GdprRemovals.id == removal_id).values(done_at=func.now()))
+
+	def purge_finished(self, days: int) -> int :
+		"""Deletes requests that were carried out or cancelled over `days` ago. One that still runs is never deleted."""
+		before = datetime.now(timezone.utc) - timedelta(days=days)
+		return self.apply(delete(GdprRemovals).where(or_(GdprRemovals.done_at < before, GdprRemovals.cancelled_at < before)))

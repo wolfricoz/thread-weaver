@@ -14,10 +14,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from database.transactions.AntiNukeTransactions import AntiNukeTransactions
 from database.transactions.BoostTransactions import BoostTransactions
 from database.transactions.CaseTransactions import CaseTransactions
 from database.transactions.CounterTransactions import CounterTransactions
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
+from database.transactions.GdprTransactions import GdprTransactions
 from database.transactions.PermissionChangeTransactions import PermissionChangeTransactions
 from database.transactions.RestoredChannelTransactions import RestoredChannelTransactions
 from database.transactions.ServerTransactions import ServerTransactions
@@ -45,6 +47,10 @@ STAFF_MODE_RETENTION_DAYS = 365
 CASE_RETENTION_DAYS = 1095
 # What the bot knows about a forum post, counted from when the post was deleted (DeletedPosts.py): 180 days.
 DELETED_POST_RETENTION_DAYS = 180
+# The roles that anti-nuke took from someone, counted from when it took them: until staff give them back, at most 90 days.
+QUARANTINE_RETENTION_DAYS = 90
+# Requests to have data deleted, counted from when they were carried out or cancelled: 2 years.
+REMOVAL_REQUEST_RETENTION_DAYS = 730
 # Today's file is log.txt; rotated ones are log.txt.MM-DD-YYYY. Files from before 01-12 are log-MM-DD-YYYY.txt.
 _DATED_LOG = re.compile(r"^log(?:-(\d{2}-\d{2}-\d{4})\.txt|\.txt\.(\d{2}-\d{2}-\d{4}))$")
 
@@ -125,6 +131,8 @@ register("staff mode", STAFF_MODE_RETENTION_DAYS, lambda days : StaffModeTransac
 	datetime.now(timezone.utc) - timedelta(days=days)))
 register("moderation cases", CASE_RETENTION_DAYS, lambda days : CaseTransactions().purge_older_than(days))
 register("deleted forum posts", DELETED_POST_RETENTION_DAYS, lambda days : ForumThreadTransactions().purge_deleted(days))
+register("roles taken by anti-nuke", QUARANTINE_RETENTION_DAYS, lambda days : AntiNukeTransactions().purge_older_than(days))
+register("removal requests", REMOVAL_REQUEST_RETENTION_DAYS, lambda days : GdprTransactions().purge_finished(days))
 register("daily counters", COUNTER_RETENTION_DAYS, lambda days : CounterTransactions().purge_before(
 	datetime.now(timezone.utc).date() - timedelta(days=days)))
 

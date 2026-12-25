@@ -67,7 +67,7 @@ async def _answer(interaction: discord.Interaction, row_id: int) -> None :
 async def _restore(interaction: discord.Interaction, row_id: int) -> str :
 	row = AntiNukeTransactions().get(row_id)
 	if row is None :
-		raise AntiNukeError("Their roles were given back already.")
+		raise AntiNukeError(AntiNuke.NO_ROLES)
 	guild = interaction.client.get_guild(row.server_id)
 	member = guild.get_member(interaction.user.id) if guild else None
 	if member is None or not (member.id == guild.owner_id or has_scope(member, RESTORE_ROLES, interaction.channel)) :

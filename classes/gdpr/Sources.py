@@ -610,4 +610,5 @@ register("Your removal requests", lambda user_id : [
 	       f"carried out {day(row.done_at)}")
 	for row in GdprTransactions().rows(select(GdprRemovals).where(GdprRemovals.user_id == user_id).order_by(
 		GdprRemovals.id))], None, tables=("gdpr_removals",),
-         on_removal="This stays, to show that your request was carried out.")
+         on_removal="This stays, to show what happened to your request. It is deleted 2 years after your request was carried "
+                    "out or cancelled.")

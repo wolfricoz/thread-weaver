@@ -18,6 +18,7 @@ from classes.kernel import Scheduler
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.logging.LogRouter import LogCategory
+from classes.support import RetentionPolicy
 from database.database import ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, PermissionChanges, \
 	ScheduledActions, Servers
 from database.exceptions.CommitError import CommitError
@@ -157,6 +158,19 @@ class TestErasing(RemovalCase) :
 			retention.run_all.side_effect = RuntimeError  # one failing doesn't stop the other, or the task
 			await ServerTasks.enforce_retention.coro(task)
 		purge.assert_awaited_once()
+
+
+class TestKeepingRequests(RemovalCase) :
+
+	def test_two_years_after_they_ended(self) :
+		purge = next(p for p in RetentionPolicy.registered() if p.name == "removal requests")
+		now = datetime.now(timezone.utc)
+		over, under = now - timedelta(days=730, minutes=5), now - timedelta(days=729)
+		base.add(*(GdprRemovals(user_id=user_id, requested_at=now - timedelta(days=3000), purge_at=now - timedelta(days=2970),
+		                        done_at=done, cancelled_at=cancelled)
+		           for user_id, done, cancelled in ((1, over, None), (2, under, None), (3, None, over), (4, None, under), (5, None, None))))
+		self.assertEqual(purge.run(purge.days), 2)
+		self.assertEqual(rows(select(GdprRemovals.user_id).order_by(GdprRemovals.user_id)), [2, 4, 5], "an open one never goes")
 
 
 class TestDeadline(unittest.TestCase) :
