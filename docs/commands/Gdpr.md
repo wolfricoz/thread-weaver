@@ -30,7 +30,11 @@ messages are closed, you get it here, where only you can see it.
 
 > Deletes what the bot stores about you, on every server. You first see what will be deleted and what stays, and
 have to confirm. It is deleted after 30 days; until then you can use this command again to cancel. Servers that
-have data about you are told.
+lose data about you are told.
+
+Some things stay until their own time is up, because servers need them to keep their community safe: warnings and
+other cases for 3 years, who used staff mode or decided on it for 1 year, roles that anti-nuke took for at most 90 days, and
+who changed permissions for 7 days.
 
 **Permissions:**
 - None, available to everyone. You can only have your own data deleted.

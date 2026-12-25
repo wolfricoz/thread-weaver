@@ -318,8 +318,8 @@ def _stuck(guild: discord.Guild, member_id: int) -> None :
 
 
 async def end_on_time(guild: discord.Guild, action: Scheduler.Action) -> None :
-	"""The timed action. It comes early when someone has their data removed (/gdpr removal): then the session ends too, and
-	its row goes, like their other rows did."""
+	"""The timed action. It comes early when someone has their data removed (/gdpr removal): then the session ends too. Its row
+	stays for a year like any other: it's the server's record of who had these permissions."""
 	row = StaffModeTransactions().get(action.details.get("session", 0))
 	if row is None or row.server_id != guild.id or row.status != ACTIVE :
 		return
@@ -327,8 +327,6 @@ async def end_on_time(guild: discord.Guild, action: Scheduler.Action) -> None :
 	if row.ends_at > now() and not early :
 		return  # it was extended
 	await end(guild, row.member_id, EXPIRED, "their data was removed" if early else "the time is up")
-	if early :
-		StaffModeTransactions().delete(row.id)
 
 
 def _booked(guild_id: int, row: StaffModeSessions) -> bool :

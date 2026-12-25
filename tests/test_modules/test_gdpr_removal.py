@@ -19,8 +19,9 @@ from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.logging.LogRouter import LogCategory
 from classes.support import RetentionPolicy
-from database.database import ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, PermissionChanges, \
-	ScheduledActions, Servers
+from database.database import AntiNukeQuarantine, AutomodInfractions, ForumSolveCredits, ForumThreads, GdprRemovals, \
+	KeepAlive, ModCases, ModmailBlocks, PermissionChanges, ScheduledActions, Servers, StaffModePendingDeletes, \
+	StaffModeSessions
 from database.exceptions.CommitError import CommitError
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from database.transactions.GdprTransactions import GdprTransactions
@@ -87,9 +88,27 @@ class TestErasing(RemovalCase) :
 		self.assertEqual(rows(select(ForumSolveCredits.helper_id)), [OTHER])
 		self.assertEqual(rows(select(ForumSolveCredits.credited_by)), [0])
 		self.assertEqual(ConfigData().get_id_list(HERE, ConfigMapping.LOG_IGNORED_USERS), {OTHER})
-		self.assertEqual(set(rows(select(PermissionChanges.run_by))), {None, OTHER})
-		summaries = rows(select(PermissionChanges.summary))
-		self.assertEqual(set(summaries), {f"Opened #a for <@{OTHER}>", "Opened #a for <@0>"})
+
+	async def test_what_belongs_to_enforcement_stays(self) :
+		"""The rule: audit logs, warnings and community enforcement can't be wiped with /gdpr removal."""
+		kept = (ModCases, AutomodInfractions, StaffModeSessions, StaffModePendingDeletes, AntiNukeQuarantine, PermissionChanges)
+
+		def everything() -> list[list[tuple]] :
+			with GdprTransactions().createsession() as session :
+				return [[tuple(row) for row in session.execute(select(model.__table__).order_by(model.id))] for model in kept]
+
+		before = everything()
+		self.assertTrue(all(before))
+		await Removal.request(self.bot, self.user)
+		self.assertEqual(await Removal.purge_due(DAY_30), 1)
+		self.assertEqual(everything(), before)
+		self.assertIn((ME, OTHER), [(row.member_id, row.approved_by) for row in rows(select(StaffModeSessions))])
+		self.assertEqual(set(rows(select(PermissionChanges.run_by))), {ME, OTHER})
+		self.assertIn(f"Opened #a for <@{ME}>", rows(select(PermissionChanges.summary)))
+
+	async def test_the_block_stays_but_not_who_placed_it(self) :
+		Registry.erase(OTHER)
+		self.assertEqual({(row.user_id, row.blocked_by) for row in rows(select(ModmailBlocks))}, {(ME, None), (OTHER, ME)})
 
 	async def test_the_last_member_of_a_list_removes_the_setting(self) :
 		ConfigData().add_key(HERE, ConfigMapping.LOG_IGNORED_USERS, ME, overwrite=True)
@@ -244,6 +263,27 @@ class TestAskingAndCancelling(RemovalCase) :
 		self.assertIsNone(view)
 		self.assertIn("nothing about you that can be deleted", text)
 		self.assertNotIn("This stays", text)
+
+	async def test_what_stays_is_said_before_they_confirm(self) :
+		text, _ = await self.command()
+		goes, stays = text.split("**This stays:**")
+		for title in ("Staff mode", "Permission changes", "Roles taken by anti-nuke", "Channels waiting to be deleted") :
+			self.assertNotIn(f"**{title}**", goes)
+			self.assertIn(f"**{title}**", stays)
+
+	async def test_only_things_that_stay(self) :
+		"""Nothing to confirm, and the message fits however much there is."""
+		base.add(StaffModeSessions(server_id=HERE, member_id=778, reason="x", minutes=60, status="ended", requested_at=NOW))
+		text, view = await self.command(MagicMock(id=778))
+		self.assertIsNone(view)
+		self.assertIn("nothing about you that can be deleted", text)
+		self.assertIn("deleted a year after it was made", text)
+		with patch.dict(Registry._sources) :
+			for number in range(20) :
+				Registry.register(f"Thing {number}", lambda user_id : [Record("x")], None, tables=(), on_removal="It stays, " * 12 + "really.")
+			text, _ = await self.command(MagicMock(id=778))
+		self.assertLess(len(text), 2000)
+		self.assertIn("Thing 19", text)
 
 	async def test_a_long_question_drops_the_details(self) :
 		with patch.dict(Registry._sources) :

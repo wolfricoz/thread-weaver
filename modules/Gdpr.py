@@ -72,7 +72,11 @@ class Gdpr(GroupCog, name="gdpr", description="See the data stored about you, or
 		"""
 		Deletes what the bot stores about you, on every server. You first see what will be deleted and what stays, and
 		have to confirm. It is deleted after 30 days; until then you can use this command again to cancel. Servers that
-		have data about you are told.
+		lose data about you are told.
+
+		Some things stay until their own time is up, because servers need them to keep their community safe: warnings and
+		other cases for 3 years, who used staff mode or decided on it for 1 year, roles that anti-nuke took for at most 90 days, and
+		who changed permissions for 7 days.
 
 		**Permissions:**
 		- None, available to everyone. You can only have your own data deleted.
@@ -88,25 +92,32 @@ class Gdpr(GroupCog, name="gdpr", description="See the data stored about you, or
 		if any(section.to_erase for section in sections) :
 			await interaction.followup.send(self._question(sections), view=RequestRemoval(user.id), ephemeral=True)
 			return
-		stays = self._stays(sections)
-		await interaction.followup.send("\n".join([f"{BOT_NAME} has nothing about you that can be deleted.", *stays]),
-		                                ephemeral=True)
+		nothing = f"{BOT_NAME} has nothing about you that can be deleted."
+		await interaction.followup.send(self._fit(*("\n".join([nothing, *self._stays(sections, details)])
+		                                            for details in (True, False))), ephemeral=True)
 
 	@staticmethod
 	def _question(sections: list[Section]) -> str :
-		def build(details: bool) -> str :
+		def build(details: bool, why_it_stays: bool) -> str :
 			lines = [f"**Delete your data?**\n{BOT_NAME} deletes this after {Removal.days_left()} days, on every server. "
 			         f"Until then you can cancel."]
 			for section in sections :
 				if section.to_erase :
 					number = "" if section.failed else f" ({len(section.erasable)})"
 					lines.append(f"- **{section.source.title}**{number}" + (f": {section.source.on_removal}" if details else ""))
-			lines += Gdpr._stays(sections, details)
+			lines += Gdpr._stays(sections, why_it_stays)
 			lines.append("Servers that have this data will be told in their moderation log.")
 			return "\n".join(lines)
 
-		text = build(details=True)
-		return text if len(text) <= MAX_TEXT else f"{build(details=False)}\nThe file from `/gdpr data` explains each of these."
+		return Gdpr._fit(build(True, True), build(False, True), build(False, False))
+
+	@staticmethod
+	def _fit(*texts: str) -> str :
+		"""The first text that fits in a message; each next one leaves out more details."""
+		if len(texts[0]) <= MAX_TEXT :
+			return texts[0]
+		return next((text for text in texts[1 :] if len(text) <= MAX_TEXT), texts[-1]) + \
+			"\nThe file from `/gdpr data` explains each of these."
 
 	@staticmethod
 	def _stays(sections: list[Section], details: bool = True) -> list[str] :

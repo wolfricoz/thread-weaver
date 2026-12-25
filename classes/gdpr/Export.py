@@ -40,6 +40,7 @@ def build_file(user_id: int, sections: list[Section]) -> str :
 		"- What servers keep on Discord themselves, such as posts and log channels. Ask the server's staff.",
 		f"- {BOT_NAME}'s technical log files, which can contain Discord IDs and are deleted after 7 days.",
 		"- Error reports, which can contain the ID of whoever used the command, deleted after 30 days.",
+		"- Error notices in our own staff channel, which name the server and whoever used the command, deleted after 90 days.",
 	]
 	return "\n".join(lines) + "\n"
 
@@ -58,7 +59,7 @@ def build_summary(user_id: int, sections: list[Section]) -> str :
 	if pending :
 		lines.append(f"\nYour data is due to be deleted on or shortly after {pending}.")
 	elif len(lines) > 2 :
-		lines.append("\nTo have it deleted, use `/gdpr removal`.")
+		lines.append("\nTo have it deleted, use `/gdpr removal`. It first shows what goes and what stays for a while.")
 	live = [section for section in sections if not section.source.stored and (section.records or section.failed)]
 	if live :
 		lines.append("\nNot stored, but worked out about you when a server's staff look:")
