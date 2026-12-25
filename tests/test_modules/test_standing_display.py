@@ -161,7 +161,7 @@ class TestCommandsPending(CommandCase) :
 
 
 class TicketStandingCase(ModmailCase) :
-	"""Tickets and modmail with standing approved. HELPER handles tickets, but may not see cases; the owner may."""
+	"""Tickets and modmail, approved. HELPER handles tickets but may not see cases; the owner may."""
 	approved = True
 
 	def setUp(self) :
