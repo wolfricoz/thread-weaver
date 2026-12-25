@@ -23,7 +23,7 @@ from classes.permissions import ModuleChecks  # noqa: E402, F401
 from database.transactions.NetworkTransactions import MAX_MEMBERS, NetworkError, NetworkTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Network import NetworkCommands, _linked_servers, _servers_to_add  # noqa: E402
-from tests.test_modules.api_helpers import GUILD, SetupApiTestCase, SetupApiTests  # noqa: E402
+from tests.test_modules.api_helpers import GUILD, OTHER_ROLE, ROLE, SetupApiTestCase, SetupApiTests  # noqa: E402
 from tests.test_modules.network_helpers import CLUB, FOREIGN, HOME, NetworkCase, OWNER, SHOP, STAFF, STRANGER, http_error  # noqa: E402
 from views.buttons.ConfirmButtons import ConfirmButtons  # noqa: E402
 
@@ -335,8 +335,14 @@ class TestNetworkRoutes(SetupApiTests, SetupApiTestCase) :
 	ROUTERS = ("networks_router",)
 	CALLS = [
 		("GET", NET, None), ("POST", NET, {"name" : "Shops"}), ("DELETE", NET, None),
-		("POST", f"{NET}/servers", {"server_id" : str(OTHER)}), ("DELETE", f"{NET}/servers/{OTHER}", None)]
-	FOREIGN = [("DELETE", f"{NET}/servers/{OTHER}", None)]
+		("POST", f"{NET}/servers", {"server_id" : str(OTHER)}), ("DELETE", f"{NET}/servers/{OTHER}", None),
+		("PUT", f"{NET}/verified", {"role_id" : str(ROLE)}),
+		("POST", f"{NET}/pairs", {"home_role_id" : str(ROLE), "server_id" : str(OTHER), "role_id" : str(OTHER_ROLE)}),
+		("DELETE", f"{NET}/pairs/1", None)]
+	FOREIGN = [
+		("DELETE", f"{NET}/servers/{OTHER}", None), ("PUT", f"{NET}/verified", {"role_id" : str(OTHER_ROLE)}),
+		("POST", f"{NET}/pairs", {"home_role_id" : str(OTHER_ROLE), "server_id" : str(OTHER), "role_id" : str(OTHER_ROLE)}),
+		("DELETE", f"{NET}/pairs/1", None)]
 
 	def setUp(self) :
 		super().setUp()
@@ -355,13 +361,14 @@ class TestNetworkRoutes(SetupApiTests, SetupApiTestCase) :
 		self.check_all_routes()
 
 	def test_from_start_to_end(self) :
-		self.assertEqual(self.ok("GET", NET), {"network" : None, "limits" : {"servers" : 25, "name" : 100}})
+		self.assertEqual(self.ok("GET", NET), {"network" : None, "verified" : {"role_id" : None, "problem" : None},
+		                                       "limits"  : {"servers" : 25, "name" : 100, "pairs" : 25}})
 		made = self.ok("POST", NET, {"name" : "Shops"})["network"]
 		self.assertEqual((made["name"], made["is_home"], made["paused"], made["server_count"]), ("Shops", True, None, 1))
 		added = self.ok("POST", f"{NET}/servers", {"server_id" : str(OTHER)})["network"]["servers"][1]
 		self.assertEqual(added, {"server_id" : str(OTHER), "name" : f"Server {OTHER}", "is_home" : False, "problem" : None})
 		self.refused("DELETE", f"{NET}/servers/{GUILD}", says="can't leave")
-		self.assertEqual(self.ok("DELETE", f"/networks/{OTHER}/servers/{OTHER}"), {"network" : None})
+		self.assertIsNone(self.ok("DELETE", f"/networks/{OTHER}/servers/{OTHER}")["network"])
 		self.assertIn("Shops", self.ok("DELETE", NET)["message"])
 
 	def test_only_the_owner_changes_it(self) :

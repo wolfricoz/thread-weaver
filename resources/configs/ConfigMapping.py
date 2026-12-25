@@ -133,6 +133,8 @@ class ConfigMapping(StrEnum) :
 	BOOST_ROLE_ANCHOR = "BOOST_ROLE_ANCHOR"
 	# === Analytics (section 09; written by /digest) ===
 	DIGEST_CHANNEL = "DIGEST_CHANNEL"
+	# === Server networks (section 18; written by /network) ===
+	NETWORK_VERIFIED_ROLE = "NETWORK_VERIFIED_ROLE"
 
 
 channels = [
@@ -255,6 +257,11 @@ analytics_settings = [
 	ConfigMapping.DIGEST_CHANNEL,
 ]
 
+# Set with /network, not /config: the owner decides.
+network_settings = [
+	ConfigMapping.NETWORK_VERIFIED_ROLE,
+]
+
 # Set with /modmail setup, not /config.
 ticket_settings = [
 	ConfigMapping.MODMAIL_ANONYMOUS,
@@ -365,5 +372,6 @@ docs = {
 	ConfigMapping.BOOST_ROLE_ANCHOR: "Members who boost can make a role of their own with `/boostrole set`, and it goes just below this role. Without this role, they can't. Pick it with `/boost setup`.",
 	# === Analytics ===
 	ConfigMapping.DIGEST_CHANNEL: "Where the weekly digest is posted, every Monday at 09:00 in the server's time zone (`/config timezone`). Use a channel only staff can see. Set it with `/digest channel`.",
-
+	# === Server networks ===
+	ConfigMapping.NETWORK_VERIFIED_ROLE: "Premium: the role that members need before they get roles from the server network. Pick the one AgeVerifier gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.",
 }

@@ -843,6 +843,21 @@ class ServerNetworkMembers(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class RoleSyncPairs(Base) :
+	"""A role in a network's home server that gives a role in another one (classes/networks/RoleSync.py)."""
+	__tablename__ = "role_sync_pairs"
+	__table_args__ = (UniqueConstraint("home_role_id", "target_role_id"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	network_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("server_networks.id", ondelete="CASCADE"), index=True)
+	home_role_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Not to servers.id: when a server is taken out of the network, its pairs go too.
+	target_server_id: Mapped[int] = mapped_column(
+		BigInteger, ForeignKey("server_network_members.server_id", ondelete="CASCADE"), index=True)
+	target_role_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	created_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

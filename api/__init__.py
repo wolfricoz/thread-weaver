@@ -158,6 +158,9 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	DELETE /networks/{guildid}                                      owner; in the home server
 	POST   /networks/{guildid}/servers                              owner; of both servers
 	DELETE /networks/{guildid}/servers/{serverid}                   owner; this server itself: it leaves
+	PUT    /networks/{guildid}/verified                             owner; the role members need before they get synced roles
+	POST   /networks/{guildid}/pairs                                owner; in the home server
+	DELETE /networks/{guildid}/pairs/{pairid}                       owner; in the home server
 """
 from .status import router as status_router
 from .sentry import router as sentry_router

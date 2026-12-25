@@ -520,6 +520,11 @@ def left_network(server: str | None) -> LogEntry :
 	                f"already have stay.")
 
 
+def role_sync(text: str) -> LogEntry :
+	"""Something about role sync in a server network (classes/networks/RoleSync.py). `text` can't ping."""
+	return LogEntry(f"🔗 {text}")
+
+
 # == Automod hits (classes/automod/Engine.py). A hit that became a case is logged by the case. ==
 
 def automod_hit(member_id: int, channel_id: int, broken: list[tuple[str, str]], done) -> LogEntry :

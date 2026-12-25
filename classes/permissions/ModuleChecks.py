@@ -20,7 +20,7 @@ from classes.kernel.PermissionChecks import CHANNEL, ERROR, NOT_SET, ROLE, SERVE
 from classes.kernel.AccessControl import AccessControl
 from classes.logging.LogRouter import CHANNEL_KEYS, LogCategory, LogRouter
 from classes.moderation import Cases
-from classes.networks import Networks
+from classes.networks import Networks, RoleSync
 from classes.permissions.Roles import automatic_role_problem, safe_name
 from classes.roles import RolePanels, RolePicks
 from classes.safety import AntiNuke, Lockdown, RaidDetection, Settings
@@ -35,6 +35,7 @@ from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransacti
 from database.transactions.ForumTransactions import ForumTransactions
 from database.transactions.KeepAliveTransactions import KeepAliveTransactions
 from database.transactions.RolePanelTransactions import RolePanelTransactions
+from database.transactions.RoleSyncTransactions import RoleSyncTransactions
 from database.transactions.TicketTransactions import TicketTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
@@ -274,3 +275,14 @@ def networks(guild: discord.Guild) -> Iterator[Check] :
 	network = Networks.network_of(guild)
 	if network is not None and not AccessControl().is_premium(network.home_server_id) :
 		yield said("Server network", "The network is paused: its home server has no premium.", optional=True)
+	if why := RoleSync.verified_problem(guild) :
+		yield Check(ROLE, "Verified role", ERROR, why, ConfigMapping.NETWORK_VERIFIED_ROLE)
+	pairs = RoleSyncTransactions().for_network(network.id) if network else []
+	for pair in pairs :
+		if pair.target_server_id == guild.id :
+			yield server(guild, "manage_roles", "give members the roles of the server network")
+			yield given(guild, "Synced role", pair.target_role_id, RoleSync.target_problem, "/network rolesync add")
+	if network and network.home_server_id == guild.id and RoleSync.any_problem(guild, pairs) :
+		# Without names: who runs this check may not know the other servers.
+		yield Check(ROLE, "Role sync", ERROR, "I can't sync some roles to other servers in the network. The server owner sees "
+		                                      "which with `/network rolesync list`.")

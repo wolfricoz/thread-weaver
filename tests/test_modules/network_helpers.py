@@ -12,11 +12,12 @@ from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.logging.LogRouter import LogRouter
-from classes.networks import Networks
+from classes.networks import Networks, RoleSync
 from database.database import Config, create_bot_database, drop_bot_database
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.NetworkTransactions import NetworkTransactions
 from database.transactions.ServerTransactions import ServerTransactions
+from listeners.NetworkRoles import NetworkRoles
 from tests.test_modules.api_helpers import BOT, FakeGuild, member, role
 
 HOME, SHOP, CLUB, FOREIGN = 180, 280, 380, 480
@@ -40,7 +41,7 @@ class NetworkCase(unittest.IsolatedAsyncioTestCase) :
 			guild.chunked, guild.member_count = True, 10
 			role(guild, guild_id, 0)
 			member(guild, BOT, discord.Permissions.all(), [role(guild, guild_id + 9, BOT_POSITION)], bot=True)
-			member(guild, owner, discord.Permissions.all(), [])
+			member(guild, owner, discord.Permissions.all(), []).pending = False
 			ServerTransactions().add(guild_id, "owner", guild.name, 10, "")
 		self.home, self.shop, self.club, self.foreign = self.guilds.values()
 		# What Discord answers. Separate from guild.owner_id, which is what the bot heard last.
@@ -48,10 +49,11 @@ class NetworkCase(unittest.IsolatedAsyncioTestCase) :
 		self.bot = SimpleNamespace(guilds=list(self.guilds.values()), get_guild=self.guilds.get,
 		                           wait_until_ready=AsyncMock(),
 		                           fetch_guild=AsyncMock(side_effect=lambda i, **_ : SimpleNamespace(owner_id=self.owners[i])))
+		self.listener = NetworkRoles(self.bot)
 		self.start(patch.object(AccessControl(), "premium", [HOME]))
 		self.post = self.start(patch.object(LogRouter, "post", MagicMock(return_value=True)))
 		self.switch(True, *self.guilds)
-		for forget in (Networks.reset, StaffScopes.clear_cache, self.empty_queue, ConfigData().data.clear) :
+		for forget in (Networks.reset, RoleSync.reset, StaffScopes.clear_cache, self.empty_queue, ConfigData().data.clear) :
 			forget()
 			self.addCleanup(forget)
 		self.addCleanup(drop_bot_database)
@@ -80,7 +82,7 @@ class NetworkCase(unittest.IsolatedAsyncioTestCase) :
 		"""The server gets another owner, and Discord tells the bot."""
 		guild.owner_id = self.owners[guild.id] = to
 		if guild.get_member(to) is None :
-			member(guild, to, discord.Permissions.all(), [])
+			member(guild, to, discord.Permissions.all(), []).pending = False
 
 	def owner(self, guild=None) :
 		guild = guild or self.home

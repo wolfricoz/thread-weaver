@@ -98,7 +98,7 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",
 	       covers=("TicketCommands", "TicketListener", "TicketTask", "ModmailCommands", "ModmailDMs")),
 	Module(NETWORKS, "Networks", "Premium: links servers with the same owner, to share roles and announcements.",
-	       covers=("NetworkCommands",)),
+	       covers=("NetworkCommands", "NetworkRoles", "NetworkTask")),
 )}
 
 

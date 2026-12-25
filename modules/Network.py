@@ -4,16 +4,16 @@ from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext.commands import Bot, GroupCog
 
-from classes.automation.common import Refused
+from classes.automation.common import Refused, pages
 from classes.kernel import Modules, StaffScopes
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.Modules import NETWORKS, ModuleCog
-from classes.networks import Networks
-from classes.permissions.Roles import safe_name
+from classes.networks import Networks, RoleSync
+from classes.permissions.Roles import cannot_give, safe_name
 from classes.roles.RolePicks import say
 from classes.support.Refusals import tell
 from classes.templating import fit
-from database.database import ServerNetworks
+from database.database import RoleSyncPairs, ServerNetworks
 from database.transactions.NetworkTransactions import MAX_MEMBERS, NetworkTransactions
 from views.buttons.ConfirmButtons import ConfirmButtons
 
@@ -51,6 +51,33 @@ async def _linked_servers(interaction: discord.Interaction, current: str) -> lis
 		if server_id not in (interaction.guild.id, network.home_server_id) :
 			guild = interaction.client.get_guild(server_id)
 			names[server_id] = guild.name if guild else f"Unknown server {server_id}"
+	return _choices(names, current)
+
+
+async def _roles_there(interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+	"""The roles of the server picked in the option before it, if it's the owner's."""
+	guild = interaction.client.get_guild(_id(str(getattr(interaction.namespace, "server", None) or "")))
+	if guild is None or not interaction.user.id == guild.owner_id == interaction.guild.owner_id :
+		return []
+	return _choices({role.id : role.name for role in sorted(guild.roles, reverse=True) if cannot_give(role) is None}, current)
+
+
+def _role_name(guild: discord.Guild | None, role_id: int) -> str :
+	role = guild and guild.get_role(role_id)
+	return role.name if role else f"deleted role {role_id}"
+
+
+async def _pairs(interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+	"""The network's role pairs, for its owner."""
+	try :
+		pairs = RoleSync.pairs_of(interaction.user)
+	except Refused :
+		return []
+	names = {}
+	for pair in pairs :
+		guild = interaction.client.get_guild(pair.target_server_id)
+		names[pair.id] = (f"{_role_name(interaction.guild, pair.home_role_id)} → {_role_name(guild, pair.target_role_id)} in "
+		                  f"{guild.name if guild else pair.target_server_id}")
 	return _choices(names, current)
 
 
@@ -203,6 +230,138 @@ class NetworkCommands(ModuleCog, GroupCog, name="network", description="Link the
 			lines.append(f"⚠️ Here: {why}" if why else f"This server is one of {len(server_ids)}.")
 		return discord.Embed(title=f"Network: {safe_name(network.name)}"[:256], description=fit("\n".join(lines), EMBED_LIMIT),
 		                     colour=discord.Colour.orange() if paused else discord.Colour.green())
+
+
+	# == Role sync ==
+
+	rolesync = app_commands.Group(name="rolesync", description="Roles here that give a role in your other servers")
+
+	@rolesync.command(name="add", description="[PREMIUM] Let a role here give a role in another server of the network")
+	@app_commands.rename(home_role="role", target_role="gives")
+	@app_commands.describe(home_role="Members who have this role here…", server="…and are in this server…",
+	                       target_role="…get this role there")
+	@app_commands.autocomplete(server=_linked_servers, target_role=_roles_there)
+	async def rolesync_add(self, interaction: discord.Interaction, home_role: discord.Role, server: str, target_role: str) :
+		"""
+		Makes a role pair, in the home server: members with the first role here get the second role in the other server, and lose it there when they lose the role here or leave this server. It goes one way: changes in the other server do nothing here. Two roles can give the same role; a member then keeps it while they have either.
+
+		Members who already have the role here get the other one now, in the background. You see how far it is. What the bot misses while it's offline, it gives within an hour after.
+
+		The bot doesn't keep a list of who got a role from it. So a member who loses the role here also loses the other one if staff there gave it by hand, and nobody loses a role because you make or remove a pair.
+
+		If members verify with AgeVerifier in the other server, pick that role there with `/network verified` first. They then get synced roles after they verified.
+
+		Roles that make someone staff can't be synced: roles with staff permissions or a staff group. The verified role, roles managed by Discord or a bot, and roles that boosters made can't be either. A server can have 25 pairs.
+
+		**Permissions:**
+		- Server owner, in the home server
+		- Premium
+		- Me: Manage Roles in the other server, with my highest role above the one I give
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		client = interaction.client
+		try :
+			pair = await RoleSync.add_pair(client, interaction.user, home_role, _id(server), _id(target_role))
+		except Refused as refused :
+			await tell(interaction, refused)
+			return
+		guild = client.get_guild(pair.target_server_id)
+		made = f"{home_role.mention} now gives **{safe_name(_role_name(guild, pair.target_role_id))}** in **{safe_name(guild.name)}**."
+		if RoleSync.verified_id(guild.id) is None :
+			made += ("\n-# Do members have to verify there first? Then pick the verified role with `/network verified` in that "
+			         "server.")
+
+		async def show(text: str) -> None :
+			await interaction.edit_original_response(content=fit(f"{made}\n\n{text}"),
+			                                         allowed_mentions=discord.AllowedMentions.none())
+
+		try :
+			job = await RoleSync.sync_now(client, pair.network_id, pair.target_server_id, show)
+		except Networks.Paused as why :
+			await show(f"⚠️ {why}")
+			return
+		await show(f"Members who get a role there now: {job.total}. This runs in the background." if job.total else job.result())
+
+	@rolesync.command(name="remove", description="Remove a role pair; members keep their roles")
+	@app_commands.describe(pair="The pair to remove")
+	@app_commands.autocomplete(pair=_pairs)
+	async def rolesync_remove(self, interaction: discord.Interaction, pair: str) :
+		"""
+		Removes a role pair, in the home server. Members keep the role they have in the other server, because the bot can't tell who got it from the pair.
+
+		**Permissions:**
+		- Server owner, in the home server
+		"""
+		try :
+			RoleSync.remove_pair(interaction.client, interaction.user, _id(pair))
+		except Refused as refused :
+			await tell(interaction, refused)
+			return
+		await say(interaction, f"Removed the role pair. {STAYS}")
+
+	@rolesync.command(name="list", description="Show the role pairs and what is wrong with them")
+	async def rolesync_list(self, interaction: discord.Interaction) :
+		"""
+		Shows every role pair of the network, in the home server, and why a pair doesn't work if there is a problem.
+
+		It also counts members who have the other role without a role here that gives it. Staff there gave it to them, or they lost the role here while the bot was offline or the network was paused. The bot can't tell which, so it leaves them alone.
+
+		**Permissions:**
+		- Server owner, in the home server
+		"""
+		try :
+			pairs = RoleSync.pairs_of(interaction.user)
+		except Refused as refused :
+			await tell(interaction, refused)
+			return
+		if not pairs :
+			await say(interaction, "There are no role pairs yet. Make one with `/network rolesync add`.")
+			return
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		lines, server_id = [], None
+		for pair in sorted(pairs, key=lambda row : row.target_server_id) :
+			if pair.target_server_id != server_id :
+				server_id = pair.target_server_id
+				lines += self._server_lines(interaction.client, server_id)
+			lines += self._pair_lines(interaction.client, interaction.guild, pair, pairs)
+		for page in pages(lines) :
+			await say(interaction, page)
+
+	@staticmethod
+	def _server_lines(bot, server_id: int) -> list[str] :
+		guild = bot.get_guild(server_id)
+		why = RoleSync.verified_problem(guild) if guild else None
+		return [f"**{Networks.name_of(bot, server_id)}**", *([f"⚠️ {why}"] if why else [])]
+
+	@staticmethod
+	def _pair_lines(bot, home: discord.Guild, pair: RoleSyncPairs, pairs: list[RoleSyncPairs]) -> list[str] :
+		guild = bot.get_guild(pair.target_server_id)
+		lines = [f"- **{safe_name(_role_name(home, pair.home_role_id))}** here gives "
+		         f"**{safe_name(_role_name(guild, pair.target_role_id))}** there"]
+		if why := RoleSync.pair_problem(home, guild, pair) :
+			lines.append(f"  - ⚠️ {why}")
+		if guild and (count := RoleSync.without_home_role(home, guild, pair, pairs)) :
+			lines.append(f"  - Members who have it there without a role here that gives it: {count}")
+		return lines
+
+	@app_commands.command(name="verified", description="Choose the role members need here before they get synced roles")
+	@app_commands.describe(role="The role AgeVerifier gives here (leave empty if members don't have to verify)")
+	async def verified(self, interaction: discord.Interaction, role: discord.Role | None = None) :
+		"""
+		Sets the verified role of this server. Members only get roles from the network here once they have it, so AgeVerifier can verify them first. It also can't be in a role pair. Leave `role` empty if members don't have to verify here; members who were waiting then get their roles within an hour.
+
+		If the role is deleted, nobody gets synced roles here until you pick another one. A member who loses the verified role keeps the roles they have.
+
+		**Permissions:**
+		- Server owner
+		"""
+		try :
+			RoleSync.set_verified(interaction.user, role)
+		except Refused as refused :
+			await tell(interaction, refused)
+			return
+		await say(interaction, f"Members here get roles from the network once they have {role.mention}." if role else
+		                       "Members here get roles from the network without having to verify first.")
 
 
 async def setup(bot: Bot) :

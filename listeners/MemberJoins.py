@@ -21,6 +21,7 @@ from classes.analytics.Counters import Metric
 from classes.kernel import Modules
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
+from classes.networks import RoleSync
 from classes.safety import RaidDetection
 
 # Leaving this soon after joining is an early leave.
@@ -51,6 +52,7 @@ ON_JOIN: list[Callable[[discord.Member], Awaitable[None] | None]] = [
 	RaidDetection.on_join,
 	log_join,
 	count_join,
+	RoleSync.joined,
 ]
 
 

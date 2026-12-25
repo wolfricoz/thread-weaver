@@ -20,7 +20,7 @@ from data.enums.Cases import CaseType
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Boosts, ChannelSnapshots, \
 	Config, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
-	RolePanels, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Servers, Staff, \
+	RolePanels, RoleSyncPairs, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Servers, Staff, \
 	StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
@@ -494,14 +494,18 @@ def _networks(user_id: int) -> list[Record] :
 	                                           .order_by(ServerNetworks.id))] + \
 		[Record(f"You added this server to a network, {day(row.created_at)}", row.server_id)
 		 for row in GdprTransactions().rows(select(ServerNetworkMembers).where(ServerNetworkMembers.added_by == user_id)
-		                                    .order_by(ServerNetworkMembers.id))]
+		                                    .order_by(ServerNetworkMembers.id))] + \
+		[Record(f"You made role pair {row.id} of a network, {day(row.created_at)}", row.target_server_id)
+		 for row in GdprTransactions().rows(select(RoleSyncPairs).where(RoleSyncPairs.created_by == user_id)
+		                                    .order_by(RoleSyncPairs.id))]
 
 
 register("Server networks", _networks, lambda user_id : GdprTransactions().apply(
 	delete(ServerNetworks).where(ServerNetworks.owner_id == user_id, _HOME_LEFT),
-	update(ServerNetworkMembers).where(ServerNetworkMembers.added_by == user_id).values(added_by=NOBODY)),
-         tables=("server_networks", "server_network_members"),
-         on_removal="Your ID is removed from the servers you added. A network whose home server I have left is deleted. While "
+	update(ServerNetworkMembers).where(ServerNetworkMembers.added_by == user_id).values(added_by=NOBODY),
+	update(RoleSyncPairs).where(RoleSyncPairs.created_by == user_id).values(created_by=NOBODY)),
+         tables=("server_networks", "server_network_members", "role_sync_pairs"),
+         on_removal="Your ID is removed from the servers and role pairs you added. A network whose home server I have left is deleted. While "
                     "I'm in the home server, I need to know whose network it is; delete it with /network delete.")
 
 register("The bot's own team", lambda user_id : [

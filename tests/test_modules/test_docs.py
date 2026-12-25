@@ -34,6 +34,7 @@ from resources.configs.ConfigMapping import (  # noqa: E402
 	engagement_settings,
 	log_channels,
 	log_ignore_lists,
+	network_settings,
 	roles,
 	safety_settings,
 	server_settings,
@@ -98,7 +99,8 @@ class TestDocs(unittest.TestCase) :
 				+ automod_settings \
 				+ engagement_settings \
 				+ boost_settings \
-				+ analytics_settings :
+				+ analytics_settings \
+				+ network_settings :
 			self.assertIn(f"### {key}\n", page)
 			self.assertIn(key, docs)
 

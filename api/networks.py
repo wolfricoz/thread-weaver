@@ -9,11 +9,12 @@ import discord
 from fastapi import Request
 from pydantic import Field
 
-from api.helpers.setup import Body, Id, MAX_ID, asks, not_found, readable, setup_router
+from api.helpers.setup import Body, Id, MAX_ID, asks, not_found, readable, role_of, setup_router, text_id
 from classes.kernel.Modules import NETWORKS
 from classes.kernel.StaffScopes import ANNOUNCE
-from classes.networks import Networks
+from classes.networks import Networks, RoleSync
 from database.transactions.NetworkTransactions import MAX_MEMBERS, NetworkTransactions
+from database.transactions.RoleSyncTransactions import MAX_PAIRS, RoleSyncTransactions
 
 router = setup_router()
 
@@ -28,11 +29,38 @@ class NewServer(Body) :
 	server_id: Id
 
 
+class NewPair(Body) :
+	"""A role in this home server, and the role it gives in another server of the network."""
+	home_role_id: Id
+	server_id: Id
+	role_id: Id
+
+
+class Verified(Body) :
+	"""The role that members need before they get synced roles; null: none."""
+	role_id: Id | None
+
+
+def pairs_data(bot, home: discord.Guild, network_id: int) -> list[dict] :
+	"""`extra` counts members who have the role there without a role here that gives it."""
+	pairs, found = RoleSyncTransactions().for_network(network_id), []
+	for pair in pairs :
+		guild = bot.get_guild(pair.target_server_id)
+		role, why = guild and guild.get_role(pair.target_role_id), RoleSync.pair_problem(home, guild, pair)
+		found.append({"id" : str(pair.id), "home_role_id" : str(pair.home_role_id), "server_id" : str(pair.target_server_id),
+		              "role_id" : str(pair.target_role_id), "role_name" : role.name if role else None,
+		              "problem" : why and readable(guild, why),
+		              "extra" : RoleSync.without_home_role(home, guild, pair, pairs) if guild else 0})
+	return found
+
+
 async def as_data(bot, by: discord.Member) -> dict :
 	"""The network as this member may see it."""
-	network = Networks.network_of(by.guild)
+	network, guild = Networks.network_of(by.guild), by.guild
+	here = {"verified" : {"role_id" : text_id(RoleSync.verified_id(guild.id)),
+	                      "problem" : (why := RoleSync.verified_problem(guild)) and readable(guild, why)}}
 	if network is None :
-		return {"network" : None}
+		return here | {"network" : None}
 	paused = None
 	try :
 		await Networks.home_of(bot, network)
@@ -45,14 +73,17 @@ async def as_data(bot, by: discord.Member) -> dict :
 		guild, why = bot.get_guild(server_id), await Networks.state_of(bot, network, server_id)
 		servers.append({"server_id" : str(server_id), "name" : guild.name if guild else None,
 		                "is_home"   : server_id == network.home_server_id, "problem" : why and readable(by.guild, why)})
-	return {"network" : {"name"    : network.name, "is_home" : network.home_server_id == by.guild.id, "paused" : paused,
-	                     "servers" : servers, "server_count" : len(server_ids)}}
+	is_home = network.home_server_id == by.guild.id
+	return here | {"network" : {
+		"name"    : network.name, "is_home" : is_home, "paused" : paused, "servers" : servers, "server_count" : len(server_ids),
+		"pairs"   : pairs_data(bot, by.guild, network.id) if is_home and Networks.may_see_servers(by, network) else []}}
 
 
 @router.get("/networks/{guildid}")
 async def get_network(request: Request, guildid: int, by: discord.Member = asks(NETWORKS, scope=ANNOUNCE)) :
 	"""The server's network, and what is wrong with it."""
-	return await as_data(request.app.state.bot, by) | {"limits" : {"servers" : MAX_MEMBERS, "name" : Networks.MAX_NAME}}
+	return await as_data(request.app.state.bot, by) | {"limits" : {"servers" : MAX_MEMBERS, "name" : Networks.MAX_NAME,
+	                                                               "pairs" : MAX_PAIRS}}
 
 
 @router.post("/networks/{guildid}", status_code=201)
@@ -83,4 +114,29 @@ async def remove_server(request: Request, guildid: int, serverid: int, by: disco
 	if serverid > MAX_ID or serverid not in NetworkTransactions().member_ids(network.id) :
 		raise not_found("Server")
 	Networks.remove(request.app.state.bot, by, serverid)
+	return await as_data(request.app.state.bot, by)
+
+
+@router.put("/networks/{guildid}/verified")
+async def set_verified_role(request: Request, guildid: int, change: Verified, by: discord.Member = asks(NETWORKS, owner=True)) :
+	"""Picks the role that members need in this server before they get synced roles."""
+	RoleSync.set_verified(by, role_of(by.guild, change.role_id))
+	return await as_data(request.app.state.bot, by)
+
+
+@router.post("/networks/{guildid}/pairs", status_code=201)
+async def add_pair(request: Request, guildid: int, new: NewPair, by: discord.Member = asks(NETWORKS, owner=True)) :
+	"""Makes a role pair, in the home server. Who should have the role already gets it in the background."""
+	bot, home_role = request.app.state.bot, role_of(by.guild, new.home_role_id)
+	pair = await RoleSync.add_pair(bot, by, home_role, new.server_id, new.role_id)
+	job = await RoleSync.sync_now(bot, pair.network_id, pair.target_server_id)
+	return await as_data(bot, by) | {"id" : str(pair.id), "members" : job.total}
+
+
+@router.delete("/networks/{guildid}/pairs/{pairid}")
+async def remove_pair(request: Request, guildid: int, pairid: int, by: discord.Member = asks(NETWORKS, owner=True)) :
+	"""Removes a role pair. Members keep their roles."""
+	if pairid not in {pair.id for pair in RoleSync.pairs_of(by)} :
+		raise not_found("Role pair")
+	RoleSync.remove_pair(request.app.state.bot, by, pairid)
 	return await as_data(request.app.state.bot, by)
