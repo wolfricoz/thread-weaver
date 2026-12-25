@@ -8,7 +8,7 @@ Core (setup, help, health check, the module switch) is always on and has no key.
   ModuleCog.interaction_check before every app command in the cog; while the module is off the command answers
   "this module is off on this server" (ModuleDisabled, handled in modules/logs.py) instead of running.
 - Listeners and tasks call `is_enabled(guild_id, NAME)` before acting for a server.
-- `set_enabled()` is the one write path: /modules uses it, and so will /setup (section 11).
+- `set_enabled()` is the one write path: /modules and /setup (classes/setup/Setup.py) use it.
 """
 from dataclasses import dataclass
 
@@ -49,11 +49,13 @@ BOOSTS = "BOOSTS"
 ANALYTICS = "ANALYTICS"
 FEEDS = "FEEDS"
 TICKETS = "TICKETS"
+NETWORKS = "NETWORKS"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module("CORE", "Core", "Setup, help, the health check and this switch. Always on.",
-	       covers=("Config", "General", "ModuleSwitch", "Gdpr", "SavedEmbedCommands"), core=True),
+	       covers=("Config", "General", "ModuleSwitch", "Gdpr", "SavedEmbedCommands",
+	               "SetupCommands"), core=True),
 	Module(FORUMS, "Forums",
 	       "Post tools, reminders, thread pings, keep-alive, clean-up, and forum automod (if Automod is on too).",
 	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts", "PostCommands",
@@ -64,9 +66,10 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module(ROLES, "Roles", "Role panels: members pick their own roles with buttons or a dropdown.",
 	       covers=("RolePanelCommands",)),
 	Module(SAFETY, "Safety",
-	       "Anti-nuke, raid detection, panic mode, and channel permissions: copy, set in bulk, templates, undo.",
+	       "Anti-nuke, raid detection, panic mode, staff mode, and channel permissions: copy, set in bulk, templates, undo.",
 	       covers=("PermissionCommands",
 	               "SafetyCommands",
+	               "StaffModeCommands",
 	               "RaidMessages",
 	               "SnapshotTask")),
 	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.",
@@ -96,6 +99,8 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       covers=("FeedCommands", "FeedTask")),
 	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",
 	       covers=("TicketCommands", "TicketListener", "TicketTask", "ModmailCommands", "ModmailDMs")),
+	Module(NETWORKS, "Networks", "Premium: links servers with the same owner, to share roles and announcements.",
+	       covers=("NetworkCommands", "NetworkRoles", "NetworkTask")),
 )}
 
 

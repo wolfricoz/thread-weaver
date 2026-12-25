@@ -1,16 +1,15 @@
 """Config routes for the dashboard: AgeVerifier's api/config.py (overhaul item 11-1), with the same paths and answers.
 
 The dashboard writes settings straight to the `config` table and then calls these, so the bot reloads its cache.
-Differences: the /example route is left out, the change log goes through the queue, and what this bot doesn't have yet
-(automatic setup) says so; see api/helpers/dashboard.py.
+Differences: the /example route is left out, the change log goes through the queue, and automatic setup is in
+api/autosetup.py, because it asks who is asking.
 """
 import logging
 
 from fastapi import APIRouter, HTTPException, Request
 
 from api.auth.auth import Auth
-from api.helpers.dashboard import find_guild, queue_change_log, queue_permission_check, require_guild_data, \
-	start_auto_setup
+from api.helpers.dashboard import find_guild, queue_change_log, queue_permission_check, require_guild_data
 from classes import configsetup
 from classes.kernel.ConfigData import ConfigData
 
@@ -29,20 +28,6 @@ async def refresh_config(request: Request, guildid: int) :
 	logger.info("Website Request: Reload Config")
 	ConfigData().load_guild(guildid)
 	return {"message" : f"Config refreshed for {guildid}"}
-
-
-@router.post("/config/{guildid}/autosetup")
-async def auto_setup(request: Request, guildid: int) :
-	"""Starts automatic setup; answers 501 until this bot has one (item 11-4)."""
-	if not await Auth(request).verify() :
-		# the error is usually raised in the verify function, but this is just a final catch.
-		raise HTTPException(status_code=403)
-
-	guild = find_guild(request, guildid)
-	if not guild :
-		# Not AgeVerifier's 200: the dashboard reads any 200 from this route as "setup has started".
-		raise HTTPException(status_code=404, detail="Guild not found")
-	return start_auto_setup(guild)
 
 
 @router.post("/config/{guildid}/permissioncheck")

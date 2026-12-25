@@ -10,6 +10,13 @@ Forum Manager is designed to handle the operational overhead of running a commun
 
 ---
 
+## Getting started
+
+Run `/setup` in your server. Pick a preset or the modules you want, and the bot asks only what each one needs. Everything
+can also be done on the [web dashboard](dashboard.md), and `/config permissioncheck` shows what is still missing.
+
+---
+
 ## Features
 
 ### Smart Cleanup

@@ -20,6 +20,7 @@ from database.transactions.PermissionChangeTransactions import PermissionChangeT
 from database.transactions.RestoredChannelTransactions import RestoredChannelTransactions
 from database.transactions.ServerTransactions import ServerTransactions
 from database.transactions.SnapshotTransactions import SnapshotTransactions
+from database.transactions.StaffModeTransactions import StaffModeTransactions
 from database.transactions.TicketTransactions import TicketTransactions
 
 # How long a soft-deleted server is kept before its row is removed for good (privacy policy: 30 days).
@@ -35,6 +36,9 @@ BOOST_RETENTION_DAYS = 90
 COUNTER_RETENTION_DAYS = 730
 # Ticket records, counted from when the ticket closed (runbook 07-3: 90 days).
 TICKET_RETENTION_DAYS = 90
+# Who had staff mode, why, who approved it and what they did, counted from the request (runbook 17: 1 year is PROPOSED,
+# still open for the GDPR review).
+STAFF_MODE_RETENTION_DAYS = 365
 # Today's file is log.txt; rotated ones are log.txt.MM-DD-YYYY. Files from before 01-12 are log-MM-DD-YYYY.txt.
 _DATED_LOG = re.compile(r"^log(?:-(\d{2}-\d{2}-\d{4})\.txt|\.txt\.(\d{2}-\d{2}-\d{4}))$")
 
@@ -111,6 +115,8 @@ register("permission changes", SNAPSHOT_RETENTION_DAYS,
          lambda days : PermissionChangeTransactions().purge_older_than(days))
 register("boosts", BOOST_RETENTION_DAYS, lambda days : BoostTransactions().purge_older_than(days))
 register("tickets", TICKET_RETENTION_DAYS, lambda days : TicketTransactions().purge_closed(days))
+register("staff mode", STAFF_MODE_RETENTION_DAYS, lambda days : StaffModeTransactions().purge_older_than(
+	datetime.now(timezone.utc) - timedelta(days=days)))
 register("daily counters", COUNTER_RETENTION_DAYS, lambda days : CounterTransactions().purge_before(
 	datetime.now(timezone.utc).date() - timedelta(days=days)))
 

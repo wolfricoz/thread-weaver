@@ -19,6 +19,7 @@ from classes.kernel import Modules
 from classes.logging import AuditLogs, AuditTrail
 from classes.logging.AuditLogs import Place
 from classes.safety import AntiNuke, ServerSnapshots
+from classes.staffmode import DeleteCap, Givers, Summary
 
 
 def note_for_member_logs(entry: discord.AuditLogEntry) -> None :
@@ -29,6 +30,9 @@ def note_for_member_logs(entry: discord.AuditLogEntry) -> None :
 
 ON_ENTRY: list[Callable[[discord.AuditLogEntry], None]] = [
 	AntiNuke.on_entry,
+	DeleteCap.on_entry,
+	Givers.on_entry,
+	Summary.on_entry,
 	note_for_member_logs,
 	AuditLogs.on_entry,
 ]

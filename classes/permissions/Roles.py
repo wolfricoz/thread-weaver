@@ -1,7 +1,8 @@
 """May the bot hand out this role? One answer for every feature that gives roles (runbook item 14-1).
 
 - `cannot_give(role)`: Discord won't let the bot give it or take it away.
-- `should_not_give(role)`: it holds a dangerous permission, so handing it out automatically gives away staff powers.
+- `should_not_give(role)`: it holds a dangerous permission, so handing it out automatically gives away staff powers. The
+  same goes for the Staff mode role and the role that approves staff mode (17), whatever their permissions are.
 - `role_problem(role)`: both. For when a staff member picks who gets the role.
 - `automatic_role_problem(role)`: also refuses every role that makes someone staff, by its staff group (03-1), its
   permissions, or its permissions in one channel. For roles that nobody decides about per member: role panels (05),
@@ -14,6 +15,7 @@ import discord
 
 from classes.kernel import StaffScopes
 from classes.permissions.Dangerous import DANGEROUS_PERMISSIONS, dangerous_in
+from classes.staffmode import Settings as StaffModeSettings
 from classes.support.PermissionNotice import humanize_permission
 from project.data import BOT_NAME
 
@@ -38,6 +40,8 @@ def cannot_give(role: discord.Role) -> str | None :
 
 
 def should_not_give(role: discord.Role) -> str | None :
+	if why := StaffModeSettings.reserved(role) :
+		return f"**{safe_name(role.name)}** can't be handed out automatically: {why}."
 	dangerous = dangerous_in(role.permissions)
 	if not dangerous :
 		return None
