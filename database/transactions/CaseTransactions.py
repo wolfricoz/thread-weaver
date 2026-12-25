@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 from sqlalchemy import delete, func, select
@@ -6,6 +7,9 @@ from sqlalchemy.dialects.postgresql import insert
 from data.enums.Cases import CaseSource
 from database.database import ModCaseCounters, ModCaseEdits, ModCases
 from database.transactions.DatabaseTransactions import DatabaseTransactions
+
+# How evidence names a ticket: "ticket #12", "Ticket 12", "ticket-12.html".
+TICKET = re.compile(r"\bticket(?:\s+(?:number|nr\.?|no\.?))?[\s-]*#?\s*(\d{1,18})(?!\d)", re.IGNORECASE)
 
 
 class CaseTransactions(DatabaseTransactions) :
@@ -35,6 +39,13 @@ class CaseTransactions(DatabaseTransactions) :
 	def get(self, server_id: int, number: int) -> ModCases | None :
 		with self.createsession() as session :
 			return session.scalar(select(ModCases).where(ModCases.server_id == server_id, ModCases.number == number))
+
+	def tickets_named(self, server_id: int) -> set[int] :
+		"""The numbers of the tickets that the evidence of the server's cases names, such as "ticket #12"."""
+		with self.createsession() as session :
+			texts = session.scalars(select(ModCases.evidence).where(ModCases.server_id == server_id,
+			                                                        ModCases.evidence.icontains("ticket"))).all()
+		return {int(number) for text in texts for number in TICKET.findall(text)}
 
 	def for_member(self, member_id: int, server_id: int | None = None, since: datetime | None = None) -> list[ModCases] :
 		"""A member's cases, newest first: on one server, or without one on every server."""

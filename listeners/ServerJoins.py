@@ -1,8 +1,9 @@
-"""Keeps the data of a server that adds the bot again within 30 days (classes/support/ServerPresence.py)."""
+"""When the bot joins a server: keeps the data of one that adds the bot again within 30 days (classes/support/
+ServerPresence.py), and posts the welcome message (Onboarding.py)."""
 import discord
 from discord.ext.commands import Bot, Cog
 
-from classes.support import ServerPresence
+from classes.support import Onboarding, ServerPresence
 
 
 class ServerJoins(Cog) :
@@ -13,6 +14,7 @@ class ServerJoins(Cog) :
 	@Cog.listener("on_guild_join")
 	async def on_guild_join(self, guild: discord.Guild) :
 		ServerPresence.restore(guild.id)
+		Onboarding.welcome(guild)
 
 
 async def setup(bot: Bot) :

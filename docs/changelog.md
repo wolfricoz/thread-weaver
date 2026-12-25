@@ -15,6 +15,10 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 **New for everyone**
 
+- **Guided setup.** `/setup` gets the bot running in a few steps: pick *Forum community*, *Safety*, *Everything* or the
+  modules you want, and it asks only what each one needs. You see what your choice does before anything is switched on,
+  and at the end which permissions the bot still needs. You can also do it on the [dashboard](dashboard.md).
+  In a new server, the bot posts a welcome message with buttons that start it.
 - **Buttons on every new post.** The bot posts a message with buttons to mark the post solved, close it, rename it or
   hand it over to someone else. The same is possible with `/post`, and staff can lock and unlock posts there.
 - **Solved posts.** `/solved` marks a post solved and credits who helped. The post closes an hour later; `/reopen` undoes
@@ -126,10 +130,24 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
   and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
   gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
+- **Ticket transcripts.** This isn't available yet. When a ticket closes, the bot makes one file of everything that was said,
+  with the images. It stores that for 2 years, or as long as the server picks with `/ticket transcripts settings`, sends
+  the member a copy, and can post it in a staff channel. Servers with premium can store them for up to 10 years, others for
+  up to 5. Members with Manage Server and the staff of that kind of ticket can read them on the dashboard. When a member
+  asks for their data to be deleted, servers can first mark the transcripts they need, with `/ticket transcripts review`.
 - **Channel backups.** While the Safety module is on, the bot saves once a day, and whenever anti-nuke steps in, which
   channels there are, with their category, permissions, settings and forum tags. `/snapshot restore`, or the button under an
   anti-nuke alert, makes deleted channels again; existing channels are never changed. Messages can't come back. Backups are
   deleted after 7 days. For Administrators, and staff groups the server owner allows.
+- **Staff mode.** Staff work without dangerous permissions, and ask for them with `/staffmode request` when they need them:
+  for 15 minutes or 1 hour, or 4 hours if the owner allows it, with a reason. An approver allows it with a button, and
+  nobody approves their own request. The bot gives a role and takes it off on time, also after a restart. Whoever deletes
+  more than 2 channels, roles and webhooks in 10 minutes loses the role at once, and the channels come back, without their
+  messages. `/staffmode protect` picks channels that staff mode can't change or delete. Afterwards your log channel gets a
+  summary of what was done. The server owner sets it up with `/staffmode setup`. Part of the Safety module; the bot needs
+  **Manage Roles**, **Manage Channels** and **View Audit Log**.
+- **Temporary permissions.** `/permissions temporary` gives a member a role, or allows or denies one permission in a channel,
+  for 1 hour to 30 days, and takes it back by itself. `/permissions temporary list` shows what is given now.
 - **Permission check.** `/config permissioncheck` shows what the bot misses for the modules you switched on, and how to
   fix it: permissions, channels, roles it can't give, and settings that point to something that was deleted. It also lists
   the roles with dangerous permissions and how many members have each; `/antinuke switch` shows those too. Problems in
@@ -144,8 +162,16 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 - **Permissions in bulk.** `/permissions set` changes permissions on many channels at once, picked by category, type or
   name.
+- **Strict staff mode.** With `/staffmode strict`, staff in staff mode can't change or delete channels in Discord. Instead,
+  `/staffmode delete` hides a channel and deletes it after 24 hours; until then the owner or an approver can undo it.
 - **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
 - **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
+- **Server networks.** `/network create` links up to 25 servers that you own. Only the home server needs premium.
+  `/network rolesync add` lets a role in the home server give a role in another one, and takes it away again when a member
+  loses the role or leaves the home server. Members can be asked to verify in the other server first, with
+  `/network verified`; roles that make someone staff can't be synced. `/network announce` posts one announcement in every
+  server that picked a channel with `/network channel`, after a preview and with other words per server if you like. This
+  is the new **Networks** module; switch it on with `/modules switch` in each server. For a shared ban list, use Banwatch.
 - **More feeds.** Up to 50 feeds, checked every 5 minutes. Without premium the 5 oldest go on, and the rest wait.
 
 **Fixed**

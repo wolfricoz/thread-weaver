@@ -12,16 +12,18 @@ from sqlalchemy import delete, func, insert, or_, select, update
 from classes.automod import Infractions
 from classes.boosts import CustomRoles
 from classes.engagement import Starboard
-from classes.gdpr.Registry import Record, register
+from classes.gdpr.Registry import Record, WarnFirst, register
 from classes.kernel.ConfigData import ConfigData
+from classes.tickets import TranscriptErasure
 from classes.utility import Afk
 from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Boosts, ChannelSnapshots, \
 	Config, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
-	RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, \
-	Tags, TicketTypes, Tickets
+	RolePanels, RoleSyncPairs, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Servers, \
+	Staff, StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StarboardEntries, \
+	SuggestionVotes, Suggestions, Tags, TicketTranscripts, TicketTypes, Tickets
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
@@ -29,7 +31,8 @@ from resources.configs.ConfigMapping import ConfigMapping
 
 NOBODY = 0
 # Config keys that hold a list of member IDs.
-MEMBER_LISTS = {ConfigMapping.LOG_IGNORED_USERS : "members left out of the logs"}
+MEMBER_LISTS = {ConfigMapping.LOG_IGNORED_USERS   : "members left out of the logs",
+                ConfigMapping.STAFFMODE_APPROVERS : "members who can approve staff mode"}
 
 
 def day(moment: datetime | None) -> str :
@@ -157,7 +160,8 @@ def _erase_lists(user_id: int) -> int :
 register("Server settings that name you", lambda user_id : [
 	Record(f"You are on the list of {MEMBER_LISTS[ConfigMapping(row.key.upper())]}", row.guild)
 	for row in _lists(user_id)], _erase_lists, tables=("config",),
-         on_removal="You are taken off these lists. A server that left you out of its logs then logs you like anyone else.")
+         on_removal="You are taken off these lists. A server that left you out of its logs then logs you like anyone else, "
+                    "and you can no longer approve staff mode there.")
 
 
 # == Cases (03) ==
@@ -278,6 +282,29 @@ register("Tickets", _tickets, _erase_tickets, tables=("tickets",),
                     "Discord: ask the server's staff about them.")
 
 
+# Transcripts wait for the GDPR review themselves (classes/gdpr/Pending.py), so until then there are none.
+
+def _transcripts(user_id: int) -> list[Record] :
+	rows = GdprTransactions().rows(select(TicketTranscripts).where(
+		or_(TicketTranscripts.opener_id == user_id, TicketTranscripts.decided_by == user_id)).order_by(TicketTranscripts.id))
+	records = []
+	for row in rows :
+		if row.opener_id == user_id :
+			reason = row.decision if row.decision in TranscriptErasure.REASONS else None
+			kept = f". The server needs it, because {TranscriptErasure.why(row, reason)}" if reason else ""
+			records.append(Record(f"Transcript of ticket {row.ticket_number}, {row.type_name}: made {day(row.created_at)}, stored "
+			                      f"until {day(row.expires_at)}{kept}", row.server_id, kept=reason is not None))
+		if row.decided_by == user_id :
+			records.append(Record(f"Transcript of ticket {row.ticket_number}: you decided whether to keep it", row.server_id))
+	return records
+
+
+register("Ticket transcripts", _transcripts, TranscriptErasure.erase, tables=("ticket_transcripts",),
+         on_removal="Each server is told first, and can keep one that it needs as evidence or for a dispute. The others are "
+                    "deleted. You get a message about what was kept and why.",
+         warn_first=WarnFirst(TranscriptErasure.asked, TranscriptErasure.cancelled, TranscriptErasure.summary, TranscriptErasure.tell))
+
+
 # Blocks have no end date yet; proposed for the GDPR review: kept until staff lift them.
 
 def _modmail_blocks(user_id: int) -> list[Record] :
@@ -367,6 +394,70 @@ register("Roles taken by anti-nuke", lambda user_id : [
 	         delete(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id)),
          tables=("antinuke_quarantine",),
          on_removal="The list of your roles is deleted, so the bot can't give them back any more.")
+
+
+# == Staff mode (17) ==
+# Whether a removal should erase sessions, and whether a year is right, is still to be decided in the GDPR review.
+
+_OPEN_SESSION = StaffModeSessions.status.in_(("pending", "active"))
+
+
+def _staff_mode(user_id: int) -> list[Record] :
+	records = []
+	for row in GdprTransactions().rows(select(StaffModeSessions).where(or_(
+			StaffModeSessions.member_id == user_id, StaffModeSessions.approved_by == user_id,
+			StaffModeSessions.ended_by == user_id)).order_by(StaffModeSessions.id)) :
+		if row.member_id == user_id :
+			counts = json.loads(row.actions).get("counts", {})
+			did = ", ".join(f"{name.replace('_', ' ')}: {count}" for name, count in counts.items())
+			records.append(Record(
+				f"You asked for staff mode for {row.minutes} minutes on {day(row.requested_at)}: {row.reason}. {row.status}, "
+				f"from {day(row.started_at)} to {day(row.ended_at)}" + (f". What you did: {did}" if did else ""),
+				row.server_id, kept=row.status in ("pending", "active")))
+		if row.approved_by == user_id :
+			records.append(Record(f"Staff mode request {row.id}: you approved it, {day(row.requested_at)}", row.server_id))
+		if row.ended_by == user_id and row.member_id != user_id :
+			records.append(Record(f"Staff mode request {row.id}: you denied or ended it, {day(row.ended_at)}", row.server_id))
+	return records
+
+
+register("Staff mode", _staff_mode, lambda user_id : GdprTransactions().apply(
+	delete(StaffModeSessions).where(StaffModeSessions.member_id == user_id, ~_OPEN_SESSION),
+	update(StaffModeSessions).where(StaffModeSessions.approved_by == user_id).values(approved_by=NOBODY),
+	update(StaffModeSessions).where(StaffModeSessions.ended_by == user_id).values(ended_by=NOBODY)),
+         tables=("staff_mode_sessions",),
+         on_removal="Your requests are deleted, and your name is taken off requests you decided on. If you are in staff mode "
+                    "then, it ends.")
+
+register("Approving staff mode", lambda user_id : [
+	Record("The server owner chose you to approve staff mode" if row.role_id == 0 and row.got_at is None else
+	       f"You are an approver of staff mode since {day(row.got_at)}", row.server_id)
+	for row in GdprTransactions().rows(select(StaffModeApproverGrants).where(StaffModeApproverGrants.member_id == user_id))],
+         lambda user_id : GdprTransactions().apply(
+	         delete(StaffModeApproverGrants).where(StaffModeApproverGrants.member_id == user_id)),
+         tables=("staff_mode_approver_grants",),
+         on_removal="I no longer know since when you are an approver. While you have the approver role on Discord, I note a new "
+                    "date.")
+
+
+def _hidden_channels(user_id: int) -> list[Record] :
+	"""Channels they hid in strict mode, and hidden channels that had permissions set for them."""
+	records = []
+	for row in GdprTransactions().rows(select(StaffModePendingDeletes).where(or_(
+			StaffModePendingDeletes.hidden_by == user_id, StaffModePendingDeletes.overrides.contains(str(user_id)))).order_by(
+		StaffModePendingDeletes.id)) :
+		if row.hidden_by == user_id :
+			records.append(Record(f"You had channel {row.channel_id} deleted, {day(row.hidden_at)}", row.server_id))
+		if any(o["type"] == 1 and str(o["id"]) == str(user_id) for o in json.loads(row.overrides)) :
+			records.append(Record(f"Channel {row.channel_id}, waiting to be deleted, had permissions set for you", row.server_id,
+			                      kept=True))
+	return records
+
+
+register("Channels waiting to be deleted", _hidden_channels, lambda user_id : GdprTransactions().apply(
+	update(StaffModePendingDeletes).where(StaffModePendingDeletes.hidden_by == user_id).values(hidden_by=NOBODY)),
+         tables=("staff_mode_pending_deletes",),
+         on_removal="Your name is taken off them. They are deleted within a day, with the permissions they had.")
 
 
 # == Locked channels (03) ==
@@ -481,6 +572,32 @@ def _owned(user_id: int) -> list[Record] :
 register("Servers you own", _owned, lambda user_id : GdprTransactions().apply(
 	update(Servers).where(Servers.owner_id == user_id, _LEFT).values(owner_id=None, owner="")), tables=("servers",),
          on_removal="Your name and ID are removed from servers I have left. While I'm in a server, I need to know its owner.")
+
+# A network of a home server the bot is in works because it knows the owner, like the server itself. Not by `active`,
+# which is off for every server for a moment each hour (tasks/ServerTasks.py).
+_HOME_LEFT = ServerNetworks.home_server_id.in_(select(Servers.id).where(Servers.deleted_at.is_not(None)))
+
+
+def _networks(user_id: int) -> list[Record] :
+	left = {row.id for row in GdprTransactions().rows(select(ServerNetworks).where(_HOME_LEFT))}
+	return [Record(f"Your server network {row.name}, made {day(row.created_at)}", row.home_server_id, kept=row.id not in left)
+	        for row in GdprTransactions().rows(select(ServerNetworks).where(ServerNetworks.owner_id == user_id)
+	                                           .order_by(ServerNetworks.id))] + \
+		[Record(f"You added this server to a network, {day(row.created_at)}", row.server_id)
+		 for row in GdprTransactions().rows(select(ServerNetworkMembers).where(ServerNetworkMembers.added_by == user_id)
+		                                    .order_by(ServerNetworkMembers.id))] + \
+		[Record(f"You made role pair {row.id} of a network, {day(row.created_at)}", row.target_server_id)
+		 for row in GdprTransactions().rows(select(RoleSyncPairs).where(RoleSyncPairs.created_by == user_id)
+		                                    .order_by(RoleSyncPairs.id))]
+
+
+register("Server networks", _networks, lambda user_id : GdprTransactions().apply(
+	delete(ServerNetworks).where(ServerNetworks.owner_id == user_id, _HOME_LEFT),
+	update(ServerNetworkMembers).where(ServerNetworkMembers.added_by == user_id).values(added_by=NOBODY),
+	update(RoleSyncPairs).where(RoleSyncPairs.created_by == user_id).values(created_by=NOBODY)),
+         tables=("server_networks", "server_network_members", "role_sync_pairs"),
+         on_removal="Your ID is removed from the servers and role pairs you added. A network whose home server I have left is deleted. While "
+                    "I'm in the home server, I need to know whose network it is; delete it with /network delete.")
 
 register("The bot's own team", lambda user_id : [
 	Record(f"You are on the team, as {row.role}") for row in

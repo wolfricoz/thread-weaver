@@ -51,6 +51,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_ANALYTICS = "MODULE_ANALYTICS"
 	MODULE_FEEDS = "MODULE_FEEDS"
 	MODULE_TICKETS = "MODULE_TICKETS"
+	MODULE_NETWORKS = "MODULE_NETWORKS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -128,6 +129,21 @@ class ConfigMapping(StrEnum) :
 	RAID_QUIET_MINUTES = "RAID_QUIET_MINUTES"
 	RAID_PANIC = "RAID_PANIC"
 	RAID_CHANNELS = "RAID_CHANNELS"
+	# === Staff mode (section 17; written by /staffmode, read with its limits by classes/staffmode/Settings.py) ===
+	STAFFMODE_ENABLED = "STAFFMODE_ENABLED"
+	STAFFMODE_CHANNEL = "STAFFMODE_CHANNEL"
+	# Comma-separated IDs, like IGNORED_CHANNELS: roles, members and channels.
+	STAFFMODE_REQUESTERS = "STAFFMODE_REQUESTERS"
+	STAFFMODE_APPROVERS = "STAFFMODE_APPROVERS"
+	STAFFMODE_PROTECTED = "STAFFMODE_PROTECTED"
+	STAFFMODE_APPROVAL = "STAFFMODE_APPROVAL"
+	STAFFMODE_APPROVER_ROLE = "STAFFMODE_APPROVER_ROLE"
+	STAFFMODE_WAITING_HOURS = "STAFFMODE_WAITING_HOURS"
+	STAFFMODE_CAP = "STAFFMODE_CAP"
+	STAFFMODE_CAP_MINUTES = "STAFFMODE_CAP_MINUTES"
+	STAFFMODE_MAX_MINUTES = "STAFFMODE_MAX_MINUTES"
+	STAFFMODE_PERMISSIONS = "STAFFMODE_PERMISSIONS"
+	STAFFMODE_STRICT = "STAFFMODE_STRICT"
 	# === Automod rules (section 03; written by /automod) ===
 	AUTOMOD_RETENTION_DAYS = "AUTOMOD_RETENTION_DAYS"
 	# === Engagement (section 08) ===
@@ -137,6 +153,10 @@ class ConfigMapping(StrEnum) :
 	STARBOARD_EMOJI = "STARBOARD_EMOJI"
 	# === Tickets (section 07; written by /modmail setup) ===
 	MODMAIL_ANONYMOUS = "MODMAIL_ANONYMOUS"
+	# Written by /ticket transcripts settings.
+	TRANSCRIPT_CHANNEL = "TRANSCRIPT_CHANNEL"
+	TRANSCRIPT_DAYS = "TRANSCRIPT_DAYS"
+	TRANSCRIPT_DM = "TRANSCRIPT_DM"
 	# === Boosts (section 16; written by /boost setup) ===
 	# Comma-separated role IDs.
 	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
@@ -147,6 +167,9 @@ class ConfigMapping(StrEnum) :
 	BOOST_ROLE_ANCHOR = "BOOST_ROLE_ANCHOR"
 	# === Analytics (section 09; written by /digest) ===
 	DIGEST_CHANNEL = "DIGEST_CHANNEL"
+	# === Server networks (section 18; written by /network) ===
+	NETWORK_VERIFIED_ROLE = "NETWORK_VERIFIED_ROLE"
+	NETWORK_ANNOUNCE_CHANNEL = "NETWORK_ANNOUNCE_CHANNEL"
 
 
 channels = [
@@ -260,6 +283,23 @@ safety_settings = [
 	ConfigMapping.RAID_CHANNELS,
 ]
 
+# Set with /staffmode, not /config: they are for the server owner only.
+staffmode_settings = [
+	ConfigMapping.STAFFMODE_ENABLED,
+	ConfigMapping.STAFFMODE_CHANNEL,
+	ConfigMapping.STAFFMODE_REQUESTERS,
+	ConfigMapping.STAFFMODE_APPROVAL,
+	ConfigMapping.STAFFMODE_APPROVERS,
+	ConfigMapping.STAFFMODE_APPROVER_ROLE,
+	ConfigMapping.STAFFMODE_WAITING_HOURS,
+	ConfigMapping.STAFFMODE_CAP,
+	ConfigMapping.STAFFMODE_CAP_MINUTES,
+	ConfigMapping.STAFFMODE_MAX_MINUTES,
+	ConfigMapping.STAFFMODE_PERMISSIONS,
+	ConfigMapping.STAFFMODE_PROTECTED,
+	ConfigMapping.STAFFMODE_STRICT,
+]
+
 # Set with /suggestion and /starboard, not /config.
 engagement_settings = [
 	ConfigMapping.SUGGESTION_FORUM,
@@ -282,14 +322,26 @@ analytics_settings = [
 	ConfigMapping.DIGEST_CHANNEL,
 ]
 
-# Set with /modmail setup, not /config.
+# Set with /network, not /config.
+network_settings = [
+	ConfigMapping.NETWORK_VERIFIED_ROLE,
+	ConfigMapping.NETWORK_ANNOUNCE_CHANNEL,
+]
+
+# Set with /modmail setup and /ticket transcripts settings, not /config.
 ticket_settings = [
 	ConfigMapping.MODMAIL_ANONYMOUS,
+	ConfigMapping.TRANSCRIPT_CHANNEL,
+	ConfigMapping.TRANSCRIPT_DAYS,
+	ConfigMapping.TRANSCRIPT_DM,
 ]
 
 docs = {
 	# == tickets ==
 	ConfigMapping.MODMAIL_ANONYMOUS  : "Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.",
+	ConfigMapping.TRANSCRIPT_CHANNEL : "Where the transcript of a closed ticket is posted. Pick a channel that only staff can see. Set it with `/ticket transcripts settings`. This isn't available yet.",
+	ConfigMapping.TRANSCRIPT_DAYS    : "How many days I store the transcript of a closed ticket: 730 (2 years) by default, from 30 up to 1825 (5 years), or 3650 (10 years) with premium. Set it with `/ticket transcripts settings`. This isn't available yet.",
+	ConfigMapping.TRANSCRIPT_DM      : "Toggle for sending members a copy of the transcript by DM when their ticket closes. On by default. Set it with `/ticket transcripts settings`. This isn't available yet.",
 
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -352,6 +404,7 @@ docs = {
 	# === Safety ===
 	ConfigMapping.SAFETY_ALERT_CHANNEL: "Where staff get alerts from anti-nuke, raid detection and panic mode. The server owner also gets them by DM. Set it with `/safety alerts`.",
 	ConfigMapping.PANIC_MAX_HOURS: "The most hours panic mode can last: 1 to 168. It then ends by itself. If you never set it, panic mode lasts until someone ends it. Set it with `/panic maximum`; only the server owner can.",
+	ConfigMapping.NETWORK_ANNOUNCE_CHANNEL: "Premium: where announcements from the server network are posted in this server. Without it, this server gets none. Set it with `/network channel`.",
 	ConfigMapping.ANTINUKE_ENABLED: "Whether anti-nuke steps in when a staff account or bot takes the server apart: `ENABLED` or `DISABLED` (default). Set it with `/antinuke switch`; only the server owner can.",
 	ConfigMapping.ANTINUKE_LIMIT_CHANNEL_DELETE: "How many deleted channels by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.",
 	ConfigMapping.ANTINUKE_LIMIT_ROLE_DELETE: "How many deleted roles by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.",
@@ -391,6 +444,20 @@ docs = {
 	ConfigMapping.STANDING_REPEAT_ESCALATIONS: "After how many automatic punishments from `/escalation` a member is a *Repeat offender*: 3 by default. Set it with `/standing settings`. This isn't available yet.",
 	ConfigMapping.STANDING_REPEAT_DAYS: "How many days those automatic punishments count: 90 by default. Set it with `/standing settings`. This isn't available yet.",
 	ConfigMapping.STANDING_BANWATCH: "Toggle: member standing also asks Banwatch how many bans it knows for the member. Off by default. Set it with `/standing banwatch`. This isn't available yet.",
+	# === Staff mode ===
+	ConfigMapping.STAFFMODE_ENABLED: "Whether staff can ask for staff mode: `ENABLED` or `DISABLED` (default). Set it with `/staffmode setup` and `/staffmode switch`; only the server owner can.",
+	ConfigMapping.STAFFMODE_CHANNEL: "Where requests for staff mode are posted, next to the DMs to everyone who can approve them. Use a channel only staff can see. Set it with `/staffmode channel`; only the server owner can.",
+	ConfigMapping.STAFFMODE_REQUESTERS: "The staff roles that may ask for staff mode. Set them with `/staffmode requester`; only the server owner can.",
+	ConfigMapping.STAFFMODE_APPROVAL: "Whether someone has to approve each request: `ENABLED` (default) or `DISABLED`. Set it with `/staffmode approval`; only the server owner can, and writing `DISABLED` here in another way has no effect.",
+	ConfigMapping.STAFFMODE_APPROVERS: "The members who may approve staff mode, besides the server owner. Set them with `/staffmode approver`; only the server owner can. Someone who is added here in another way has to wait first, like someone who just got the approver role.",
+	ConfigMapping.STAFFMODE_APPROVER_ROLE: "Members with this role may approve staff mode once they have had it for the waiting period. Set it with `/staffmode approverrole`; only the server owner can.",
+	ConfigMapping.STAFFMODE_WAITING_HOURS: "How many hours someone has to have the approver role before they can approve: 24 (default) to 720. It can only go up. Set it with `/staffmode waiting`; only the server owner can.",
+	ConfigMapping.STAFFMODE_CAP: "How many channels, roles and webhooks someone in staff mode can delete within the minutes below: 1 to 10. One more, and their staff mode ends and the channels come back. If you never set it, 2. It can't be switched off. Set it with `/staffmode cap`; only the server owner can.",
+	ConfigMapping.STAFFMODE_CAP_MINUTES: "The minutes for the number above: 5 to 1440. If you never set it, 10. Set it with `/staffmode cap`; only the server owner can.",
+	ConfigMapping.STAFFMODE_MAX_MINUTES: "The longest staff mode can last, extensions included: 15, 60 (default) or 240 minutes. Set it with `/staffmode maximum`; only the server owner can.",
+	ConfigMapping.STAFFMODE_PERMISSIONS: "What the Staff mode role can do, as Discord's number for a set of permissions. Only channel permissions count, so it is never Administrator. If you never set it, Manage Channels. Set it with `/staffmode permissions`; only the server owner can.",
+	ConfigMapping.STAFFMODE_PROTECTED: "Channels and categories that staff mode can't change or delete. Set them with `/staffmode protect`; only the server owner can.",
+	ConfigMapping.STAFFMODE_STRICT: "Premium: strict mode, `ENABLED` or `DISABLED` (default). Staff mode then can't change or delete channels in Discord; `/staffmode delete` hides a channel, which is deleted 24 hours later unless someone undoes it. Set it with `/staffmode strict`; only the server owner can.",
 	# === Automod rules ===
 	ConfigMapping.AUTOMOD_RETENTION_DAYS: "How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.",
 	# === Engagement ===
@@ -406,5 +473,6 @@ docs = {
 	ConfigMapping.BOOST_ROLE_ANCHOR: "Members who boost can make a role of their own with `/boostrole set`, and it goes just below this role. Without this role, they can't. Pick it with `/boost setup`.",
 	# === Analytics ===
 	ConfigMapping.DIGEST_CHANNEL: "Where the weekly digest is posted, every Monday at 09:00 in the server's time zone (`/config timezone`). Use a channel only staff can see. Set it with `/digest channel`.",
-
+	# === Server networks ===
+	ConfigMapping.NETWORK_VERIFIED_ROLE: "Premium: the role that members need before they get roles from the server network. Pick the one that your verification bot gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.",
 }

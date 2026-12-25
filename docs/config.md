@@ -201,6 +201,22 @@ Where the weekly digest is posted, every Monday at 09:00 in the server's time zo
 
 ### MODMAIL_ANONYMOUS
 Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.
+
+### TRANSCRIPT_CHANNEL
+Where the transcript of a closed ticket is posted. Pick a channel that only staff can see. Set it with `/ticket transcripts settings`. This isn't available yet.
+
+### TRANSCRIPT_DAYS
+How many days I store the transcript of a closed ticket: 730 (2 years) by default, from 30 up to 1825 (5 years), or 3650 (10 years) with premium. Set it with `/ticket transcripts settings`. This isn't available yet.
+
+### TRANSCRIPT_DM
+Toggle for sending members a copy of the transcript by DM when their ticket closes. On by default. Set it with `/ticket transcripts settings`. This isn't available yet.
+<h2>Server networks</h2>
+
+### NETWORK_VERIFIED_ROLE
+Premium: the role that members need before they get roles from the server network. Pick the one that your verification bot gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.
+
+### NETWORK_ANNOUNCE_CHANNEL
+Premium: where announcements from the server network are posted in this server. Without it, this server gets none. Set it with `/network channel`.
 <h2>Safety</h2>
 
 ### SAFETY_ALERT_CHANNEL
@@ -283,3 +299,43 @@ Whether a raid also switches panic mode on: `ENABLED` or `DISABLED` (default). S
 
 ### RAID_CHANNELS
 The channels that are locked during a raid. Set them with `/raid channel`.
+<h2>Staff mode</h2>
+
+### STAFFMODE_ENABLED
+Whether staff can ask for staff mode: `ENABLED` or `DISABLED` (default). Set it with `/staffmode setup` and `/staffmode switch`; only the server owner can.
+
+### STAFFMODE_CHANNEL
+Where requests for staff mode are posted, next to the DMs to everyone who can approve them. Use a channel only staff can see. Set it with `/staffmode channel`; only the server owner can.
+
+### STAFFMODE_REQUESTERS
+The staff roles that may ask for staff mode. Set them with `/staffmode requester`; only the server owner can.
+
+### STAFFMODE_APPROVAL
+Whether someone has to approve each request: `ENABLED` (default) or `DISABLED`. Set it with `/staffmode approval`; only the server owner can, and writing `DISABLED` here in another way has no effect.
+
+### STAFFMODE_APPROVERS
+The members who may approve staff mode, besides the server owner. Set them with `/staffmode approver`; only the server owner can. Someone who is added here in another way has to wait first, like someone who just got the approver role.
+
+### STAFFMODE_APPROVER_ROLE
+Members with this role may approve staff mode once they have had it for the waiting period. Set it with `/staffmode approverrole`; only the server owner can.
+
+### STAFFMODE_WAITING_HOURS
+How many hours someone has to have the approver role before they can approve: 24 (default) to 720. It can only go up. Set it with `/staffmode waiting`; only the server owner can.
+
+### STAFFMODE_CAP
+How many channels, roles and webhooks someone in staff mode can delete within the minutes below: 1 to 10. One more, and their staff mode ends and the channels come back. If you never set it, 2. It can't be switched off. Set it with `/staffmode cap`; only the server owner can.
+
+### STAFFMODE_CAP_MINUTES
+The minutes for the number above: 5 to 1440. If you never set it, 10. Set it with `/staffmode cap`; only the server owner can.
+
+### STAFFMODE_MAX_MINUTES
+The longest staff mode can last, extensions included: 15, 60 (default) or 240 minutes. Set it with `/staffmode maximum`; only the server owner can.
+
+### STAFFMODE_PERMISSIONS
+What the Staff mode role can do, as Discord's number for a set of permissions. Only channel permissions count, so it is never Administrator. If you never set it, Manage Channels. Set it with `/staffmode permissions`; only the server owner can.
+
+### STAFFMODE_PROTECTED
+Channels and categories that staff mode can't change or delete. Set them with `/staffmode protect`; only the server owner can.
+
+### STAFFMODE_STRICT
+Premium: strict mode, `ENABLED` or `DISABLED` (default). Staff mode then can't change or delete channels in Discord; `/staffmode delete` hides a channel, which is deleted 24 hours later unless someone undoes it. Set it with `/staffmode strict`; only the server owner can.

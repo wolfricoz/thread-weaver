@@ -2,7 +2,7 @@
 layout: default
 title: Standing
 parent: Commands
-nav_order: 32
+nav_order: 35
 ---
 
 <h1>Standing</h1>

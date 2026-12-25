@@ -38,7 +38,7 @@ from classes.roles.RolePicks import say
 from classes.support.PermissionNotice import PermissionNotice
 from classes.support.RetentionPolicy import TICKET_RETENTION_DAYS
 from classes.templating import fit, render
-from classes.tickets import Panels
+from classes.tickets import Panels, TranscriptSettings
 from classes.tickets.common import ThreadGone, Window, find_thread
 from database.database import Tickets, TicketTypes
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
@@ -59,9 +59,11 @@ _openings = Window(5, 3600)
 # Staff hear once an hour that a type is broken.
 _problems = Window(1, 3600)
 
-# Runs when a ticket closes, while its thread is still open and complete: transcripts (item 07-5) hook in here with
-# BEFORE_ARCHIVE.append(fn), where fn is async (Tickets, discord.Thread) -> None. A failing one doesn't stop the closing.
+# Runs when a ticket closes, while its thread is still open and complete: BEFORE_ARCHIVE.append(fn), where fn is async
+# (Tickets, discord.Thread) -> None. A failing one doesn't stop the closing.
 BEFORE_ARCHIVE: list[Callable[[Tickets, discord.Thread], Awaitable[None]]] = []
+# Runs once a ticket is closed and archived: transcripts (item 07-5). A normal function that starts its own work.
+AFTER_CLOSE: list[Callable[[Tickets, discord.Thread], None]] = []
 
 
 @dataclass(frozen=True)
@@ -129,8 +131,9 @@ def _check_may(ticket: Tickets, member: discord.Member, thread: discord.Thread |
 # == What the member is told ==
 
 def what_is_kept(guild: discord.Guild, kind: TicketTypes) -> str :
-	"""What is stored of a ticket, as told to the member when it opens. It has to be true: when transcripts are built
-	(07-5 and 07-6), their sentence, with the server's retention, goes here and nowhere else."""
+	"""What is stored of a ticket, as told to the member when it opens. It has to be true."""
+	if TranscriptSettings.available() :
+		return TranscriptSettings.what_is_kept(guild, kind.contact)
 	if kind.contact :
 		return (f"Your messages are passed on to a private thread on the server. It stays there after the conversation ends, "
 		        f"until the server's staff delete it. I don't store what is written. I do keep a record of the conversation (who "
@@ -258,6 +261,7 @@ async def open_ticket(member: discord.Member, type_id: int, form: discord.Embed 
 	if ticket is None :
 		raise Refused("You already have an open ticket of this kind.")
 	try :
+		TranscriptSettings.agree(guild.id, ticket.id)
 		make = contact.make if kind.contact else _make_post if kind.mode == Panels.FORUM else _make_thread
 		thread = await make(ticket, kind, member, form)
 	except Exception as e :
@@ -483,6 +487,11 @@ async def close(ticket: Tickets, thread: discord.Thread, by: discord.Member | No
 		why = f"\n**Reason:** {reason}" if reason else ""
 		await contact.tell(guild, ticket, f"🔒 Your conversation with the staff of **{safe_name(guild.name)}** was closed.{why}\n"
 		                                  f"Send me a new message to start another one.")
+	for hook in AFTER_CLOSE :
+		try :
+			hook(closed, thread)
+		except Exception as e :
+			logging.error(f"A step after closing ticket {ticket.id} failed: {type(e).__name__}", exc_info=True)
 
 
 def _closed_text(ticket: Tickets, by: discord.Member | None, reason: str | None) -> str :

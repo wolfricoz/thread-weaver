@@ -17,13 +17,16 @@ from classes.kernel import Modules, StaffScopes
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.PermissionChecks import CHANNEL, ERROR, NOT_SET, ROLE, SERVER, Check, channel, checks_for, \
 	given, picked, role_setting, said, server, setting
+from classes.kernel.AccessControl import AccessControl
 from classes.logging.LogRouter import CHANNEL_KEYS, LogCategory, LogRouter
 from classes.moderation import Cases
+from classes.networks import Announcements, Networks, RoleSync
 from classes.permissions.Roles import automatic_role_problem, safe_name
 from classes.roles import RolePanels, RolePicks
 from classes.safety import AntiNuke, Lockdown, RaidDetection, Settings
+from classes.staffmode import Checks as StaffModeChecks
 from classes.support.PermissionNotice import CORE_GUILD_PERMISSIONS, describe_permission
-from classes.tickets import Panels
+from classes.tickets import Panels, TranscriptSettings
 from classes.utility import LockSchedules, Sticky
 from database.transactions.AutoModRuleTransactions import AutoModRuleTransactions
 from database.transactions.AutoresponderTransactions import AutoresponderTransactions
@@ -33,6 +36,7 @@ from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransacti
 from database.transactions.ForumTransactions import ForumTransactions
 from database.transactions.KeepAliveTransactions import KeepAliveTransactions
 from database.transactions.RolePanelTransactions import RolePanelTransactions
+from database.transactions.RoleSyncTransactions import RoleSyncTransactions
 from database.transactions.TicketTransactions import TicketTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
@@ -134,6 +138,7 @@ def safety(guild: discord.Guild) -> Iterator[Check] :
 			yield Check(ROLE, "Anti-nuke", ERROR, f"I can't take {role.mention} away in an attack, because my own role isn't above "
 			                                      f"it. Drag my role higher in **Server Settings → Roles**.", role=role)
 	yield from _lockable(guild, raids)
+	yield from StaffModeChecks.checks(guild)
 
 
 def _lockable(guild: discord.Guild, raids: bool) -> Iterator[Check] :
@@ -243,6 +248,8 @@ def tickets(guild: discord.Guild) -> Iterator[Check] :
 	for panel in TicketTransactions().panels(guild.id) :
 		if panel.message_id :
 			yield picked(guild, f"Ticket panel {panel.id}", panel.channel_id, Panels.POST_PERMISSIONS, "/ticket panel post")
+	if TranscriptSettings.available() and (where := TranscriptSettings.channel_of(guild)) :
+		yield said("Ticket transcripts", TranscriptSettings.channel_problem(where), channel=where)
 
 
 @checks_for(Modules.FEEDS)
@@ -265,3 +272,24 @@ def utility(guild: discord.Guild) -> Iterator[Check] :
 		yield said("Lock schedules", f"I can't lock {where.mention}: {why}", channel=where)
 	if ConfigData().get_toggle(guild.id, ConfigMapping.AFK_NICKNAME) :
 		yield server(guild, "manage_nicknames", "put [AFK] in front of the names of members who are away")
+
+
+@checks_for(Modules.NETWORKS)
+def networks(guild: discord.Guild) -> Iterator[Check] :
+	network = Networks.network_of(guild)
+	if network is not None and not AccessControl().is_premium(network.home_server_id) :
+		yield said("Server network", "The network is paused: its home server has no premium.", optional=True)
+	if why := RoleSync.verified_problem(guild) :
+		yield Check(ROLE, "Verified role", ERROR, why, ConfigMapping.NETWORK_VERIFIED_ROLE)
+	if network is not None :
+		yield setting(guild, "Network announcements", ConfigMapping.NETWORK_ANNOUNCE_CHANNEL, Announcements.PERMISSIONS,
+		              "/network channel")
+	pairs = RoleSyncTransactions().for_network(network.id) if network else []
+	for pair in pairs :
+		if pair.target_server_id == guild.id :
+			yield server(guild, "manage_roles", "give members the roles of the server network")
+			yield given(guild, "Synced role", pair.target_role_id, RoleSync.target_problem, "/network rolesync add")
+	if network and network.home_server_id == guild.id and RoleSync.any_problem(guild, pairs) :
+		# Without names: who runs this check may not know the other servers.
+		yield Check(ROLE, "Role sync", ERROR, "I can't sync some roles to other servers in the network. The server owner sees "
+		                                      "which with `/network rolesync list`.")

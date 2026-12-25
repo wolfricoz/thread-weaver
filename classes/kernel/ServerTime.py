@@ -1,7 +1,7 @@
 """The server's time zone, and when a clock time comes round next there (section 13, runbook item 13-3).
 
 The zone is the config key TIMEZONE, an IANA name such as Europe/Amsterdam; UTC when unset. /config timezone sets it,
-and so will /setup (11-4). The weekly digest (09-3) and scheduled locks (13-4) ask when to run next:
+and so does /setup. The weekly digest (09-3) and scheduled locks (13-4) ask when to run next:
 
 	ServerTime.next_time(guild.id, time(9, 0), days={0})          # Monday 09:00 on the server's clock, as a UTC time
 	Scheduler.schedule(guild.id, "digest", when)                  # book it, and the one after that once it has run

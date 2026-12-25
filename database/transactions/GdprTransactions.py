@@ -50,6 +50,10 @@ class GdprTransactions(DatabaseTransactions) :
 	def due(self, now: datetime) -> list[GdprRemovals] :
 		return self.rows(select(GdprRemovals).where(GdprRemovals.purge_at <= now, *_OPEN).order_by(GdprRemovals.purge_at))
 
+	def open(self) -> list[GdprRemovals] :
+		"""Every request that still runs."""
+		return self.rows(select(GdprRemovals).where(*_OPEN).order_by(GdprRemovals.id))
+
 	def is_open(self, removal_id: int) -> bool :
 		return bool(self.rows(select(GdprRemovals.id).where(GdprRemovals.id == removal_id, *_OPEN)))
 
