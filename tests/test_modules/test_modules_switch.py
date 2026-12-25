@@ -100,6 +100,10 @@ class TestState(ModuleTestCase) :
 
 class TestCommands(ModuleTestCase) :
 
+	@classmethod
+	def setUpClass(cls) :
+		create_bot_database()  # these import cogs, and another module may have dropped the tables since the import above
+
 	def interaction(self, guild_id) :
 		return SimpleNamespace(guild=SimpleNamespace(id=guild_id), user=SimpleNamespace(id=1))
 
