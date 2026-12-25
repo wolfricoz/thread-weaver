@@ -337,9 +337,9 @@ class TestRealFiles(unittest.TestCase) :
 		done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60, check=True)
 		self.assertEqual(done.stdout.strip(), "set()")
 
-	def test_update_runs_it_before_the_backup(self) :
+	def test_update_runs_it_before_the_migration(self) :
 		text = (ROOT / "update.sh").read_text(encoding="utf-8")
-		steps = [text.index(step) for step in ("pip install -r", "scripts.check_env || stop", "scripts.backup || stop")]
+		steps = [text.index(step) for step in ("pip install -r", "scripts.check_env || stop", "alembic upgrade head || stop")]
 		self.assertEqual(steps, sorted(steps))
 
 
