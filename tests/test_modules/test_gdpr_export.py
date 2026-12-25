@@ -25,8 +25,8 @@ from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
 	BoosterRoles, Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
-	RolePanels, SavedEmbeds, ScheduledActions, Staff, StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, \
-	StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets  # noqa: E402
+	RolePanels, SavedEmbeds, ScheduledActions, Staff, StaffModeApproverGrants, StaffModePendingDeletes, \
+	StaffModeSessions, StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
