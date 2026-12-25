@@ -1,6 +1,5 @@
-"""/boostrole: a member who boosts makes a role of their own. See classes/boosts/CustomRoles.py; staff switch it on with
-/boost setup (modules/Boosts.py)."""
-from collections.abc import Awaitable, Callable
+"""/boostrole: a member who boosts picks a ready-made role (classes/boosts/ReadyRoles.py) or makes one of their own
+(classes/boosts/CustomRoles.py). Staff set up both with /boost setup (modules/Boosts.py)."""
 from functools import partial
 
 import discord
@@ -8,21 +7,48 @@ from discord import app_commands
 from discord.ext.commands import Bot, Cog, GroupCog
 
 from classes.automation.common import Refused
-from classes.boosts import CustomRoles, Tracking
+from classes.boosts import CustomRoles, ReadyRoles, Tracking
 from classes.kernel import Scheduler
 from classes.kernel.Modules import BOOSTS, ModuleCog
-from classes.kernel.Queue import Queue
 from classes.roles.RolePicks import say
+from views.boosts.ReadyRoleMenu import ReadyRoleMenu, explanation
 
 
 @app_commands.guild_only()
-class BoostRoleCommands(ModuleCog, GroupCog, name="boostrole", description="Your own role while you boost the server") :
-	"""Make your own role while you boost the server."""
+class BoostRoleCommands(ModuleCog, GroupCog, name="boostrole", description="Pick a role while you boost the server") :
+	"""Pick a role, or make your own, while you boost the server."""
 	module = BOOSTS
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
 		Scheduler.register(CustomRoles.KIND, partial(CustomRoles.delete_due, bot))
+
+	@app_commands.command(name="choose", description="Pick a role from this server's list for boosters")
+	async def choose(self, interaction: discord.Interaction) :
+		"""
+		For members who boost the server. Shows a menu with the roles that the server's staff chose, and you pick one of them. Picking another one swaps it, and *No role* takes it off.
+
+		- You can have a role from the list or a role of your own (`/boostrole set`), not both.
+		- When your boost ends, you lose the role after 3 days, unless you boost again.
+
+		Server staff choose the list with `/boost setup`.
+
+		**Permissions:**
+		- You boost the server
+		- Me: Manage Roles
+		"""
+		member = interaction.user
+		if why := ReadyRoles.refusal(member) :
+			await say(interaction, f"❌ {why}")
+			return
+		options = ReadyRoles.options(interaction.guild)
+		if not options :
+			await say(interaction, "❌ None of the roles can be given right now. I told the server's staff.")
+			return
+		# Its end has to be noticed, also if the bot hasn't seen this boost yet.
+		Tracking.started(member)
+		await interaction.response.send_message(explanation(member), view=ReadyRoleMenu(options), ephemeral=True,
+		                                        allowed_mentions=discord.AllowedMentions.none())
 
 	@app_commands.command(name="set", description="Make your own role, or change it")
 	@app_commands.describe(name="What your role is called", colour="Such as #ff8800, or none",
@@ -38,8 +64,9 @@ class BoostRoleCommands(ModuleCog, GroupCog, name="boostrole", description="Your
 		- An icon needs a server with boost level 2. The bot doesn't keep the image.
 		- The role has no permissions. Discord shows the colour of your highest role that has one, so another role can go before it.
 		- When your boost ends, the role is deleted after 3 days, unless you boost again.
+		- You can have a role of your own or one from the server's list (`/boostrole choose`), not both. If you had one from the list, it's taken off.
 
-		Server staff see in their log who made or changed a role, and switch this on with `/boost setup`.
+		Not every server has this: staff switch it on with `/boost setup`. They see in their log who made or changed a role.
 
 		**Permissions:**
 		- You boost the server
@@ -61,33 +88,18 @@ class BoostRoleCommands(ModuleCog, GroupCog, name="boostrole", description="Your
 			return
 		# Its end has to be noticed, also if the bot hasn't seen this boost yet.
 		Tracking.started(member)
-		self._queue(interaction, partial(CustomRoles.save, member, name, shade, image, remove_icon))
+		ReadyRoles.answer_later(interaction, partial(CustomRoles.save, member, name, shade, image, remove_icon))
 
-	@app_commands.command(name="remove", description="Delete your own role")
+	@app_commands.command(name="remove", description="Take off the role you picked, or delete your own")
 	async def remove(self, interaction: discord.Interaction) :
 		"""
-		Deletes the role you made with `/boostrole set`. While you boost the server, you can make a new one.
+		Takes off the role you picked with `/boostrole choose`, or deletes the role you made with `/boostrole set`. While you boost the server, you can pick or make a new one, if the server offers that.
 
 		**Permissions:**
 		- Me: Manage Roles
 		"""
 		await interaction.response.defer(ephemeral=True)
-		self._queue(interaction, partial(CustomRoles.remove, interaction.user))
-
-	@staticmethod
-	def _queue(interaction: discord.Interaction, work: Callable[[], Awaitable[str]]) -> None :
-		"""One at a time, so two commands from the same member never make two roles."""
-		async def run() -> None :
-			try :
-				answer = await work()
-			except Refused as refused :
-				answer = f"❌ {refused}"
-			except Exception :
-				await say(interaction, "❌ Something went wrong. Try again later.")
-				raise
-			await say(interaction, answer)
-
-		Queue().add(run(), priority=2)
+		ReadyRoles.answer_later(interaction, partial(CustomRoles.remove, interaction.user))
 
 	@Cog.listener("on_guild_role_delete")
 	async def on_guild_role_delete(self, role: discord.Role) :

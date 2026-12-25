@@ -165,6 +165,10 @@ class ConfigMapping(StrEnum) :
 	# The ID of a saved embed.
 	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
 	BOOST_ROLE_ANCHOR = "BOOST_ROLE_ANCHOR"
+	# Comma-separated role IDs: boosters pick one of these.
+	BOOST_READY_ROLES = "BOOST_READY_ROLES"
+	# On or off (the default): boosters can make a role of their own.
+	BOOST_OWN_ROLES = "BOOST_OWN_ROLES"
 	# === Analytics (section 09; written by /digest) ===
 	DIGEST_CHANNEL = "DIGEST_CHANNEL"
 	# === Server networks (section 18; written by /network) ===
@@ -315,6 +319,8 @@ boost_settings = [
 	ConfigMapping.BOOST_THANKS_TEXT,
 	ConfigMapping.BOOST_THANKS_EMBED,
 	ConfigMapping.BOOST_ROLE_ANCHOR,
+	ConfigMapping.BOOST_READY_ROLES,
+	ConfigMapping.BOOST_OWN_ROLES,
 ]
 
 # Set with /digest, not /config.
@@ -470,7 +476,9 @@ docs = {
 	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",
 	ConfigMapping.BOOST_THANKS_TEXT: "The text that thanks a new booster. Change it with `/boost setup`.",
 	ConfigMapping.BOOST_THANKS_EMBED: "The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.",
-	ConfigMapping.BOOST_ROLE_ANCHOR: "Members who boost can make a role of their own with `/boostrole set`, and it goes just below this role. Without this role, they can't. Pick it with `/boost setup`.",
+	ConfigMapping.BOOST_ROLE_ANCHOR: "The role that boosters' own roles go just below. It's only used while `BOOST_OWN_ROLES` is on. Pick it with `/boost setup`.",
+	ConfigMapping.BOOST_READY_ROLES: "Roles that members who boost can pick one of with `/boostrole choose`. They lose it 3 days after their boost ends. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_OWN_ROLES: "Whether members who boost can make a role of their own with `/boostrole set`. Off by default. Switch it with `/boost setup`.",
 	# === Analytics ===
 	ConfigMapping.DIGEST_CHANNEL: "Where the weekly digest is posted, every Monday at 09:00 in the server's time zone (`/config timezone`). Use a channel only staff can see. Set it with `/digest channel`.",
 	# === Server networks ===
