@@ -20,7 +20,7 @@ from classes.kernel.PermissionChecks import CHANNEL, ERROR, NOT_SET, ROLE, SERVE
 from classes.kernel.AccessControl import AccessControl
 from classes.logging.LogRouter import CHANNEL_KEYS, LogCategory, LogRouter
 from classes.moderation import Cases
-from classes.networks import Networks, RoleSync
+from classes.networks import Announcements, Networks, RoleSync
 from classes.permissions.Roles import automatic_role_problem, safe_name
 from classes.roles import RolePanels, RolePicks
 from classes.safety import AntiNuke, Lockdown, RaidDetection, Settings
@@ -277,6 +277,9 @@ def networks(guild: discord.Guild) -> Iterator[Check] :
 		yield said("Server network", "The network is paused: its home server has no premium.", optional=True)
 	if why := RoleSync.verified_problem(guild) :
 		yield Check(ROLE, "Verified role", ERROR, why, ConfigMapping.NETWORK_VERIFIED_ROLE)
+	if network is not None :
+		yield setting(guild, "Network announcements", ConfigMapping.NETWORK_ANNOUNCE_CHANNEL, Announcements.PERMISSIONS,
+		              "/network channel")
 	pairs = RoleSyncTransactions().for_network(network.id) if network else []
 	for pair in pairs :
 		if pair.target_server_id == guild.id :

@@ -8,7 +8,7 @@ from classes.automation.common import Refused, pages
 from classes.kernel import Modules, StaffScopes
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.Modules import NETWORKS, ModuleCog
-from classes.networks import Networks, RoleSync
+from classes.networks import Announcements, Networks, RoleSync
 from classes.permissions.Roles import cannot_give, safe_name
 from classes.roles.RolePicks import say
 from classes.support.Refusals import tell
@@ -16,6 +16,7 @@ from classes.templating import fit
 from database.database import RoleSyncPairs, ServerNetworks
 from database.transactions.NetworkTransactions import MAX_MEMBERS, NetworkTransactions
 from views.buttons.ConfirmButtons import ConfirmButtons
+from views.networks.AnnounceLayout import ask_first
 
 EMBED_LIMIT = 4096
 STAYS = "Roles that members already have stay."
@@ -231,7 +232,6 @@ class NetworkCommands(ModuleCog, GroupCog, name="network", description="Link the
 		return discord.Embed(title=f"Network: {safe_name(network.name)}"[:256], description=fit("\n".join(lines), EMBED_LIMIT),
 		                     colour=discord.Colour.orange() if paused else discord.Colour.green())
 
-
 	# == Role sync ==
 
 	rolesync = app_commands.Group(name="rolesync", description="Roles here that give a role in your other servers")
@@ -362,6 +362,50 @@ class NetworkCommands(ModuleCog, GroupCog, name="network", description="Link the
 			return
 		await say(interaction, f"Members here get roles from the network once they have {role.mention}." if role else
 		                       "Members here get roles from the network without having to verify first.")
+
+	# == Announcements ==
+
+	@app_commands.command(name="channel", description="Choose where announcements from the network go in this server")
+	@app_commands.describe(channel="The channel for announcements (leave empty to get none here)")
+	@StaffScopes.require_scope(StaffScopes.ANNOUNCE)
+	async def channel(self, interaction: discord.Interaction, channel: discord.TextChannel | None = None) :
+		"""
+		Sets the channel where this server gets announcements from its network. Every server picks its own; a server without one gets no announcements. Run this in the home server too, if it should get them.
+
+		**Permissions:**
+		- Administrator, or a staff group that can post network announcements
+		- Me: View Channel and Send Messages in that channel, and Embed Links for announcements with an embed
+		"""
+		try :
+			Announcements.set_channel(interaction.user, channel)
+		except Refused as refused :
+			await tell(interaction, refused)
+			return
+		await say(interaction, f"Announcements from the network go to {channel.mention}." if channel else
+		                       "This server no longer gets announcements from the network.")
+
+	@app_commands.command(name="announce", description="[PREMIUM] Post an announcement in every server of the network")
+	@AccessControl().check_premium()
+	@StaffScopes.require_scope(StaffScopes.ANNOUNCE)
+	async def announce(self, interaction: discord.Interaction) :
+		"""
+		Writes one announcement for every server in the network, from the home server. You fill in a text, the name of a saved embed from this server, or both. `{server}` becomes the name of the server that gets it, and `{member_count}` how many members it has.
+
+		You see a preview first, and which servers can't get it and why. You can change the words for single servers. Nothing is posted until you press the button. After that you get a list of where it was posted and where not.
+
+		Announcements never ping anyone, and the bot doesn't store them. Each server chooses its channel with `/network channel`.
+
+		**Permissions:**
+		- Administrator, or a staff group that can post network announcements, in the home server
+		- Premium
+		- Me: View Channel and Send Messages in each announcement channel, and Embed Links for an embed
+		"""
+		try :
+			network = Announcements.sender_network(interaction.user)
+		except Refused as refused :
+			await tell(interaction, refused)
+			return
+		await interaction.response.send_modal(ask_first(Announcements.Announcement(interaction.client, network)))
 
 
 async def setup(bot: Bot) :

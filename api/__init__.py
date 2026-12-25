@@ -159,6 +159,7 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	POST   /networks/{guildid}/servers                              owner; of both servers
 	DELETE /networks/{guildid}/servers/{serverid}                   owner; this server itself: it leaves
 	PUT    /networks/{guildid}/verified                             owner; the role members need before they get synced roles
+	PUT    /networks/{guildid}/channel                              networks.announce; where this server gets announcements
 	POST   /networks/{guildid}/pairs                                owner; in the home server
 	DELETE /networks/{guildid}/pairs/{pairid}                       owner; in the home server
 """

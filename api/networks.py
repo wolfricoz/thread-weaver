@@ -9,10 +9,11 @@ import discord
 from fastapi import Request
 from pydantic import Field
 
-from api.helpers.setup import Body, Id, MAX_ID, asks, not_found, readable, role_of, setup_router, text_id
+from api.helpers.setup import Body, Id, MAX_ID, asks, channel_of, not_found, readable, role_of, setup_router, text_id
+from classes.automation.common import Refused
 from classes.kernel.Modules import NETWORKS
 from classes.kernel.StaffScopes import ANNOUNCE
-from classes.networks import Networks, RoleSync
+from classes.networks import Announcements, Networks, RoleSync
 from database.transactions.NetworkTransactions import MAX_MEMBERS, NetworkTransactions
 from database.transactions.RoleSyncTransactions import MAX_PAIRS, RoleSyncTransactions
 
@@ -41,6 +42,21 @@ class Verified(Body) :
 	role_id: Id | None
 
 
+class Channel(Body) :
+	"""Where this server gets announcements; null: it gets none."""
+	channel_id: Id | None
+
+
+def channel_data(guild: discord.Guild) -> dict :
+	chosen, why = Announcements.channel_id(guild.id), None
+	if chosen is not None :
+		try :
+			Announcements.place(guild)
+		except Refused as refused :
+			why = str(refused)
+	return {"channel_id" : text_id(chosen), "problem" : why}
+
+
 def pairs_data(bot, home: discord.Guild, network_id: int) -> list[dict] :
 	"""`extra` counts members who have the role there without a role here that gives it."""
 	pairs, found = RoleSyncTransactions().for_network(network_id), []
@@ -58,7 +74,8 @@ async def as_data(bot, by: discord.Member) -> dict :
 	"""The network as this member may see it."""
 	network, guild = Networks.network_of(by.guild), by.guild
 	here = {"verified" : {"role_id" : text_id(RoleSync.verified_id(guild.id)),
-	                      "problem" : (why := RoleSync.verified_problem(guild)) and readable(guild, why)}}
+	                      "problem" : (why := RoleSync.verified_problem(guild)) and readable(guild, why)},
+	        "announcements" : channel_data(guild)}
 	if network is None :
 		return here | {"network" : None}
 	paused = None
@@ -121,6 +138,14 @@ async def remove_server(request: Request, guildid: int, serverid: int, by: disco
 async def set_verified_role(request: Request, guildid: int, change: Verified, by: discord.Member = asks(NETWORKS, owner=True)) :
 	"""Picks the role that members need in this server before they get synced roles."""
 	RoleSync.set_verified(by, role_of(by.guild, change.role_id))
+	return await as_data(request.app.state.bot, by)
+
+
+@router.put("/networks/{guildid}/channel")
+async def set_announcement_channel(request: Request, guildid: int, change: Channel,
+                                   by: discord.Member = asks(NETWORKS, scope=ANNOUNCE)) :
+	"""Picks where this server gets announcements. Posting one is only possible on Discord, after a preview."""
+	Announcements.set_channel(by, channel_of(by.guild, change.channel_id))
 	return await as_data(request.app.state.bot, by)
 
 

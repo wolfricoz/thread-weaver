@@ -18,12 +18,14 @@ import tests.test_modules.api_helpers as api_helpers  # noqa: E402
 from classes.automation.common import Refused  # noqa: E402
 from classes.gdpr import Registry, Sources  # noqa: E402, F401
 from classes.kernel import StaffScopes  # noqa: E402
+from classes.kernel.PermissionChecks import NOT_SET  # noqa: E402
 from classes.networks import Networks  # noqa: E402
 from classes.permissions import ModuleChecks  # noqa: E402, F401
 from database.transactions.NetworkTransactions import MAX_MEMBERS, NetworkError, NetworkTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Network import NetworkCommands, _linked_servers, _servers_to_add  # noqa: E402
-from tests.test_modules.api_helpers import GUILD, OTHER_ROLE, ROLE, SetupApiTestCase, SetupApiTests  # noqa: E402
+from tests.test_modules.api_helpers import GUILD, OTHER_ROLE, OTHER_TEXT, ROLE, SetupApiTestCase, \
+	SetupApiTests, TEXT  # noqa: E402
 from tests.test_modules.network_helpers import CLUB, FOREIGN, HOME, NetworkCase, OWNER, SHOP, STAFF, STRANGER, http_error  # noqa: E402
 from views.buttons.ConfirmButtons import ConfirmButtons  # noqa: E402
 
@@ -321,9 +323,9 @@ class TestCommands(NetworkCase) :
 	async def test_the_permission_check(self) :
 		self.assertEqual(list(ModuleChecks.networks(self.home)), [])
 		self.network(self.shop)
-		self.assertEqual(list(ModuleChecks.networks(self.shop)), [])
+		self.assertEqual([check.status for check in ModuleChecks.networks(self.shop)], [NOT_SET])
 		self.premium()
-		found, = ModuleChecks.networks(self.shop)
+		found, _ = ModuleChecks.networks(self.shop)
 		self.assertIn("home server has no premium", found.text)
 		self.assertFalse(found.is_issue)
 
@@ -336,11 +338,12 @@ class TestNetworkRoutes(SetupApiTests, SetupApiTestCase) :
 	CALLS = [
 		("GET", NET, None), ("POST", NET, {"name" : "Shops"}), ("DELETE", NET, None),
 		("POST", f"{NET}/servers", {"server_id" : str(OTHER)}), ("DELETE", f"{NET}/servers/{OTHER}", None),
-		("PUT", f"{NET}/verified", {"role_id" : str(ROLE)}),
+		("PUT", f"{NET}/verified", {"role_id" : str(ROLE)}), ("PUT", f"{NET}/channel", {"channel_id" : str(TEXT)}),
 		("POST", f"{NET}/pairs", {"home_role_id" : str(ROLE), "server_id" : str(OTHER), "role_id" : str(OTHER_ROLE)}),
 		("DELETE", f"{NET}/pairs/1", None)]
 	FOREIGN = [
 		("DELETE", f"{NET}/servers/{OTHER}", None), ("PUT", f"{NET}/verified", {"role_id" : str(OTHER_ROLE)}),
+		("PUT", f"{NET}/channel", {"channel_id" : str(OTHER_TEXT)}),
 		("POST", f"{NET}/pairs", {"home_role_id" : str(OTHER_ROLE), "server_id" : str(OTHER), "role_id" : str(OTHER_ROLE)}),
 		("DELETE", f"{NET}/pairs/1", None)]
 
@@ -362,6 +365,7 @@ class TestNetworkRoutes(SetupApiTests, SetupApiTestCase) :
 
 	def test_from_start_to_end(self) :
 		self.assertEqual(self.ok("GET", NET), {"network" : None, "verified" : {"role_id" : None, "problem" : None},
+		                                       "announcements" : {"channel_id" : None, "problem" : None},
 		                                       "limits"  : {"servers" : 25, "name" : 100, "pairs" : 25}})
 		made = self.ok("POST", NET, {"name" : "Shops"})["network"]
 		self.assertEqual((made["name"], made["is_home"], made["paused"], made["server_count"]), ("Shops", True, None, 1))
@@ -373,6 +377,8 @@ class TestNetworkRoutes(SetupApiTests, SetupApiTestCase) :
 
 	def test_only_the_owner_changes_it(self) :
 		for method, path, body in self.CALLS[1 :] :
+			if path.endswith("/channel") :  # for staff too
+				continue
 			self.refused(method, path, body, user=api_helpers.STAFF, status=403, says="Only the server owner")
 
 	def test_a_server_of_someone_else(self) :

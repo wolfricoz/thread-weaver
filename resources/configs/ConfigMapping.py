@@ -135,6 +135,7 @@ class ConfigMapping(StrEnum) :
 	DIGEST_CHANNEL = "DIGEST_CHANNEL"
 	# === Server networks (section 18; written by /network) ===
 	NETWORK_VERIFIED_ROLE = "NETWORK_VERIFIED_ROLE"
+	NETWORK_ANNOUNCE_CHANNEL = "NETWORK_ANNOUNCE_CHANNEL"
 
 
 channels = [
@@ -257,9 +258,10 @@ analytics_settings = [
 	ConfigMapping.DIGEST_CHANNEL,
 ]
 
-# Set with /network, not /config: the owner decides.
+# Set with /network, not /config.
 network_settings = [
 	ConfigMapping.NETWORK_VERIFIED_ROLE,
+	ConfigMapping.NETWORK_ANNOUNCE_CHANNEL,
 ]
 
 # Set with /modmail setup, not /config.
@@ -332,6 +334,7 @@ docs = {
 	# === Safety ===
 	ConfigMapping.SAFETY_ALERT_CHANNEL: "Where staff get alerts from anti-nuke, raid detection and panic mode. The server owner also gets them by DM. Set it with `/safety alerts`.",
 	ConfigMapping.PANIC_MAX_HOURS: "The most hours panic mode can last: 1 to 168. It then ends by itself. If you never set it, panic mode lasts until someone ends it. Set it with `/panic maximum`; only the server owner can.",
+	ConfigMapping.NETWORK_ANNOUNCE_CHANNEL: "Premium: where announcements from the server network are posted in this server. Without it, this server gets none. Set it with `/network channel`.",
 	ConfigMapping.ANTINUKE_ENABLED: "Whether anti-nuke steps in when a staff account or bot takes the server apart: `ENABLED` or `DISABLED` (default). Set it with `/antinuke switch`; only the server owner can.",
 	ConfigMapping.ANTINUKE_LIMIT_CHANNEL_DELETE: "How many deleted channels by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.",
 	ConfigMapping.ANTINUKE_LIMIT_ROLE_DELETE: "How many deleted roles by one person within 10 minutes make anti-nuke step in: 1 to 100, or 0 to not watch it. If you never set it, 3. Set it with `/antinuke limit`; only the server owner can.",
