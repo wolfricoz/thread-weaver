@@ -1,4 +1,4 @@
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from database.database import ForumSolveCredits
 from database.transactions.DatabaseTransactions import DatabaseTransactions
@@ -21,6 +21,12 @@ class ForumCreditTransactions(DatabaseTransactions) :
 		with self.createsession() as session :
 			query = select(ForumSolveCredits.helper_id).where(ForumSolveCredits.thread_id == thread_id)
 			return list(session.scalars(query.order_by(ForumSolveCredits.id)))
+
+	def count(self, server_id: int, helper_id: int) -> int :
+		"""How many posts on this server the member helped to solve."""
+		with self.createsession() as session :
+			return session.scalar(select(func.count()).select_from(ForumSolveCredits).where(
+				ForumSolveCredits.server_id == server_id, ForumSolveCredits.helper_id == helper_id))
 
 	def delete_for_thread(self, thread_id: int) -> int :
 		with self.createsession() as session :
