@@ -20,6 +20,7 @@ from classes.tickets import Panels, Tickets, TranscriptSettings
 from classes.tickets import Transcripts  # noqa: F401  (makes them when a ticket closes)
 from database.database import TicketPanels, Tickets as Ticket, TicketTypes
 from database.transactions.TicketTransactions import TicketTransactions
+from views.tickets import ErasureReview
 from views.tickets.TicketControls import MAX_REASON
 from views.tickets.TypeModals import OpeningModal, QuestionsModal
 
@@ -421,6 +422,26 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 			if channel or stored or dm is not None or no_channel :
 				warning = TranscriptSettings.change(interaction.user, channel, stored, dm, no_channel)
 			await say(interaction, TranscriptSettings.show(interaction.guild) + (f"\n\n⚠️ {warning}" if warning else ""))
+
+	@transcripts.command(name="review", description="Keep transcripts of members who asked for their data to be deleted")
+	async def transcripts_review(self, interaction: discord.Interaction) :
+		"""
+		This isn't available yet.
+
+		When a member uses `/gdpr removal`, the transcripts of their tickets are deleted too, within a month. You are told in
+		your moderation log and the server's owner by DM. Here you can mark the ones you need, with the reason: evidence for
+		moderation, a dispute or legal claim, or another reason that you write down. The member is told what you keep and why.
+
+		A transcript of a ticket that the evidence of a moderation case names, such as `ticket #12`, is kept by itself. You can
+		let it go here. What you keep is still deleted when the time that you store transcripts is over.
+
+		Permissions:
+		- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			TranscriptSettings.need_available()
+			await ErasureReview.start(interaction, interaction.user)
 
 	@staticmethod
 	def _line(guild: discord.Guild, kind: TicketTypes) -> str :

@@ -1,11 +1,13 @@
 """Looks after ticket transcripts, every hour: makes the ones that a restart stopped (classes/tickets/Transcripts.py) and
-applies how long servers store them (TranscriptRetention.py)."""
+applies how long servers store them (TranscriptRetention.py). For members who asked for erasure, it warns servers
+(TranscriptErasure.py) and carries out what is due, so that this doesn't have to wait for the daily task."""
 import logging
 
 from discord.ext import tasks
 from discord.ext.commands import Bot, Cog
 
-from classes.tickets import TranscriptRetention, Transcripts
+from classes.gdpr import Removal
+from classes.tickets import TranscriptErasure, TranscriptRetention, Transcripts
 
 
 class TranscriptTask(Cog) :
@@ -21,7 +23,9 @@ class TranscriptTask(Cog) :
 	async def hourly(self) :
 		"""One step failing doesn't stop the others, or the loop."""
 		for what, step in (("Making transcripts", Transcripts.catch_up),
-		                   ("Applying the retention of transcripts", TranscriptRetention.apply_periods)) :
+		                   ("Applying the retention of transcripts", TranscriptRetention.apply_periods),
+		                   ("Warning servers about data removals", TranscriptErasure.check),
+		                   ("Data removals", lambda bot : Removal.purge_due(bot=bot))) :
 			try :
 				await step(self.bot)
 			except Exception as e :

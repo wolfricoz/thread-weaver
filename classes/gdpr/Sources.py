@@ -12,8 +12,9 @@ from sqlalchemy import delete, func, insert, or_, select, update
 from classes.automod import Infractions
 from classes.boosts import CustomRoles
 from classes.engagement import Starboard
-from classes.gdpr.Registry import Record, register
+from classes.gdpr.Registry import Record, WarnFirst, register
 from classes.kernel.ConfigData import ConfigData
+from classes.tickets import TranscriptErasure
 from classes.utility import Afk
 from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
@@ -282,14 +283,23 @@ register("Tickets", _tickets, _erase_tickets, tables=("tickets",),
 
 def _transcripts(user_id: int) -> list[Record] :
 	rows = GdprTransactions().rows(select(TicketTranscripts).where(
-		TicketTranscripts.opener_id == user_id).order_by(TicketTranscripts.id))
-	return [Record(f"Transcript of ticket {row.ticket_number}, {row.type_name}: made {day(row.created_at)}, stored until "
-	               f"{day(row.expires_at)}", row.server_id) for row in rows]
+		or_(TicketTranscripts.opener_id == user_id, TicketTranscripts.decided_by == user_id)).order_by(TicketTranscripts.id))
+	records = []
+	for row in rows :
+		if row.opener_id == user_id :
+			reason = row.decision if row.decision in TranscriptErasure.REASONS else None
+			kept = f". The server needs it, because {TranscriptErasure.why(row, reason)}" if reason else ""
+			records.append(Record(f"Transcript of ticket {row.ticket_number}, {row.type_name}: made {day(row.created_at)}, stored "
+			                      f"until {day(row.expires_at)}{kept}", row.server_id, kept=reason is not None))
+		if row.decided_by == user_id :
+			records.append(Record(f"Transcript of ticket {row.ticket_number}: you decided whether to keep it", row.server_id))
+	return records
 
 
-register("Ticket transcripts", _transcripts, lambda user_id : GdprTransactions().apply(
-	delete(TicketTranscripts).where(TicketTranscripts.opener_id == user_id)), tables=("ticket_transcripts",),
-         on_removal="The transcripts of your tickets are deleted.")
+register("Ticket transcripts", _transcripts, TranscriptErasure.erase, tables=("ticket_transcripts",),
+         on_removal="Each server is told first, and can keep one that it needs as evidence or for a dispute. The others are "
+                    "deleted. You get a message about what was kept and why.",
+         warn_first=WarnFirst(TranscriptErasure.asked, TranscriptErasure.cancelled, TranscriptErasure.summary, TranscriptErasure.tell))
 
 
 # Blocks have no end date yet; proposed for the GDPR review: kept until staff lift them.

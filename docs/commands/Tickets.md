@@ -151,6 +151,24 @@ Permissions:
 
 ---
 
+### `ticket transcripts review`
+
+**Usage:** `/ticket transcripts review`
+
+> This isn't available yet.
+
+When a member uses `/gdpr removal`, the transcripts of their tickets are deleted too, within a month. You are told in
+your moderation log and the server's owner by DM. Here you can mark the ones you need, with the reason: evidence for
+moderation, a dispute or legal claim, or another reason that you write down. The member is told what you keep and why.
+
+A transcript of a ticket that the evidence of a moderation case names, such as `ticket #12`, is kept by itself. You can
+let it go here. What you keep is still deleted when the time that you store transcripts is over.
+
+Permissions:
+- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+
+---
+
 ### `close`
 
 **Usage:** `/ticket close <reason>`
