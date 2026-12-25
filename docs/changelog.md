@@ -124,7 +124,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
 - **Ticket transcripts.** This isn't available yet. When a ticket closes, the bot makes one file of everything that was said,
   with the images. It stores that for 2 years, or as long as the server picks with `/ticket transcripts settings`, sends
-  the member a copy, and can post it in a staff channel.
+  the member a copy, and can post it in a staff channel. Servers with premium can store them for up to 10 years, others for
+  up to 5. Members with Manage Server and the staff of that kind of ticket can read them on the dashboard.
 - **Channel backups.** While the Safety module is on, the bot saves once a day, and whenever anti-nuke steps in, which
   channels there are, with their category, permissions, settings and forum tags. `/snapshot restore`, or the button under an
   anti-nuke alert, makes deleted channels again; existing channels are never changed. Messages can't come back. Backups are

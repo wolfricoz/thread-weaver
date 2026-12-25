@@ -142,8 +142,9 @@ browser. It is stored for the period you pick, posted in a channel if you want, 
 member's copy never has your internal notes.
 
 Transcripts are stored for 2 years if you don't pick anything, and for 5 years at most, or 10 years with premium.
-Members are told how long when they open a ticket, so a longer period only counts for new tickets. Use it without
-options to see the settings.
+Members are told how long when they open a ticket, so a longer period only counts for new tickets. A shorter one also
+counts for the transcripts you have, but none of those is deleted in the first 30 days. When premium ends, the limit is
+5 years again, in the same way. Use it without options to see the settings.
 
 Permissions:
 - Manage Server, or a staff group that can set up tickets

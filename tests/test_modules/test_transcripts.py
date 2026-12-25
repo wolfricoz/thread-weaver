@@ -151,8 +151,8 @@ class TranscriptCase(Approved, LifecycleCase) :
 	def posted(self, channel_id=STAFF_ROOM) -> list[dict] :
 		return [message for where, message in self.sent if where == channel_id]
 
-	def set(self, **settings) :
-		TranscriptSettings.change(self.by(), **settings)
+	def set(self, **settings) -> str :
+		return TranscriptSettings.change(self.by(), **settings)
 
 	@staticmethod
 	def read(file: discord.File) -> bytes :

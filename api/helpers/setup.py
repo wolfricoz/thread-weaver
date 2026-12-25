@@ -110,8 +110,10 @@ def must_be_saved(result) :
 
 # == Who is asking ==
 
-def asks(module: str | None = None, *, scope: str | None = None, permission: str | None = None, owner: bool = False) :
-	"""The member who is asking, once they may: with this scope, with this Discord permission, or only the server owner.
+def asks(module: str | None = None, *, scope: str | None = None, permission: str | None = None, owner: bool = False,
+         allows: Callable[[discord.Member], bool] | None = None) :
+	"""The member who is asking, once they may: with this scope, with this Discord permission, only the server owner, or
+	whoever `allows` says.
 	`module` None is for what every server has, such as its settings."""
 
 	async def member(request: Request, guildid: int, user_id: str | None = None) -> discord.Member :
@@ -126,7 +128,11 @@ def asks(module: str | None = None, *, scope: str | None = None, permission: str
 		by = await member_who_asks(guild, user_id)
 		if owner and by.id != guild.owner_id :
 			raise HTTPException(status_code=403, detail="Only the server owner is allowed to do this")
-		if not (owner or (has_scope_somewhere(by, scope) if scope else getattr(by.guild_permissions, permission))) :
+		if allows :
+			allowed = allows(by)
+		else :
+			allowed = owner or (has_scope_somewhere(by, scope) if scope else getattr(by.guild_permissions, permission))
+		if not allowed :
 			raise HTTPException(status_code=403, detail="This member isn't allowed to do this on this server")
 		if module and request.method != "GET" and not Modules.is_enabled(guildid, module) :
 			raise HTTPException(status_code=409, detail=f"The {Modules.get(module).label} module is off on this server. "

@@ -1,10 +1,11 @@
-"""Finishes ticket transcripts that a restart stopped, every hour. See classes/tickets/Transcripts.py."""
+"""Looks after ticket transcripts, every hour: makes the ones that a restart stopped (classes/tickets/Transcripts.py) and
+applies how long servers store them (TranscriptRetention.py)."""
 import logging
 
 from discord.ext import tasks
 from discord.ext.commands import Bot, Cog
 
-from classes.tickets import Transcripts
+from classes.tickets import TranscriptRetention, Transcripts
 
 
 class TranscriptTask(Cog) :
@@ -19,7 +20,8 @@ class TranscriptTask(Cog) :
 	@tasks.loop(hours=1)
 	async def hourly(self) :
 		"""One step failing doesn't stop the others, or the loop."""
-		for what, step in (("Making transcripts", Transcripts.catch_up),) :
+		for what, step in (("Making transcripts", Transcripts.catch_up),
+		                   ("Applying the retention of transcripts", TranscriptRetention.apply_periods)) :
 			try :
 				await step(self.bot)
 			except Exception as e :

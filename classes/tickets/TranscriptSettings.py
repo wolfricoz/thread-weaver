@@ -6,10 +6,14 @@ stored or sent, and members are told that nothing is stored, which is then true.
 - What a member is told when their ticket opens is saved with the ticket (agree). A ticket without that never gets a
   transcript, and it's never stored for longer than they were told, whatever the server picks later.
 - A server without premium has a lower limit. After premium ends that limit counts again, also for a longer period that
-  was picked before; classes/tickets/TranscriptRetention.py says what then happens to the transcripts that exist.
+  was picked before.
+- A shorter period also counts for the transcripts that exist, but none of them goes within NOTICE_DAYS: until then, staff
+  can pick a longer period again (or get premium back) and nothing is lost. See apply_period().
 
 change() is what the command and the dashboard use. The caller checks the "tickets.manage" scope.
 """
+from datetime import datetime, timedelta, timezone
+
 import discord
 from discord_py_utilities.permissions import check_missing_channel_permissions
 
@@ -30,6 +34,8 @@ NOT_YET = "Ticket transcripts aren't available yet."
 YEAR = 365
 MIN_DAYS, DEFAULT_DAYS = 30, 2 * YEAR
 FREE_DAYS, PREMIUM_DAYS = 5 * YEAR, 10 * YEAR
+# How long a transcript stays at least, once the server's period got shorter.
+NOTICE_DAYS = 30
 # What the command offers; the dashboard can send any number of days between the limits.
 PERIODS = (30, 90, 180, YEAR, 2 * YEAR, 3 * YEAR, 5 * YEAR, 7 * YEAR, 10 * YEAR)
 
@@ -86,6 +92,20 @@ def describe(period: int) -> str :
 	return "1 year" if period == YEAR else f"{period // YEAR} years"
 
 
+# == How long ==
+
+def apply_period(guild_id: int) -> str | None :
+	"""Gives the transcripts that exist the period of now: after a change, and every hour because premium can end.
+	Returns what staff should know, or None if nothing goes sooner than it would have."""
+	sooner = TranscriptTransactions().settle(guild_id, days(guild_id), datetime.now(timezone.utc) + timedelta(days=NOTICE_DAYS))
+	if not sooner :
+		return None
+	number = f"{len(sooner)} transcripts that you already have go" if len(sooner) > 1 else "1 transcript that you already have goes"
+	return (f"Transcripts are now stored for {describe(days(guild_id))}, so {number} sooner than planned, the first on "
+	        f"{discord.utils.format_dt(min(sooner), 'D')}. To prevent that, pick a longer period before that day with `/ticket "
+	        f"transcripts settings`. More than {describe(FREE_DAYS)} needs premium.")
+
+
 # == What members are told ==
 
 def what_is_kept(guild: discord.Guild, contact: bool) -> str :
@@ -119,8 +139,9 @@ def show(guild: discord.Guild) -> str :
 
 
 def change(by: discord.Member, channel: discord.TextChannel | None = None, period: int | None = None,
-           dm_copy: bool | None = None, no_channel: bool = False) -> None :
-	"""Changes what is given and logs it. Raises Refused, and then nothing has changed."""
+           dm_copy: bool | None = None, no_channel: bool = False) -> str :
+	"""Changes what is given and logs it. Raises Refused, and then nothing has changed. Returns what this does to the
+	transcripts that exist, or an empty text."""
 	need_available()
 	guild, changes, lines = by.guild, {}, []
 	if channel is not None :
@@ -151,3 +172,7 @@ def change(by: discord.Member, channel: discord.TextChannel | None = None, perio
 		ConfigData().remove_key(guild.id, ConfigMapping.TRANSCRIPT_CHANNEL)
 	LogRouter.post(guild, LogCategory.BOT_SETTINGS, entries.ticket_setting(
 		f"📄 {by.mention} changed the ticket transcripts: they {', and '.join(lines)}."))
+	warning = (apply_period(guild.id) if period is not None else None) or ""
+	if warning :
+		LogRouter.post(guild, LogCategory.MODERATION, entries.ticket_setting(f"📄 {warning}"))
+	return warning

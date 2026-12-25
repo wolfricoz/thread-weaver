@@ -12,7 +12,8 @@ fields of a request are in the class of its body, next to the route.
 
 Other settings are plain `config` keys (ConfigMapping.py): the dashboard writes those itself and calls /config/refresh.
 
-Tickets, cases, infractions and anything else about members have no route. The one exception is the anti-nuke trusted list.
+Tickets, cases, infractions and anything else about members have no route. The exceptions are the anti-nuke trusted list and
+ticket transcripts, which wait for the GDPR review (501 until then); transcripts.py says how to show one safely.
 Actions, such as panic mode, `/lock` or `/feed test`, stay in Discord.
 
 What is needed: "owner" is the server owner; a word with a dot is a staff scope (StaffScopes.py), that comes with a
@@ -127,6 +128,12 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	PUT    /tickets/{guildid}/modmail                               tickets.manage
 	DELETE /tickets/{guildid}/modmail                               tickets.manage
 
+	Ticket transcripts: transcripts.py
+	GET    /transcripts/{guildid}                                   manage_guild, or the staff role of a ticket type
+	GET    /transcripts/{guildid}/{number}                          manage_guild, or the staff role of that ticket's type
+	GET    /transcripts/{guildid}/settings                          tickets.manage
+	PUT    /transcripts/{guildid}/settings                          tickets.manage
+
 	Counting, suggestions, starboard and feeds: engagement.py, feeds.py
 	GET    /engagement/{guildid}                                    engagement.manage
 	POST   /engagement/{guildid}/counting                           engagement.manage
@@ -166,6 +173,7 @@ from .settings import router as settings_router
 from .roles import router as roles_router
 from .automation import router as automation_router
 from .tickets import router as tickets_router
+from .transcripts import router as transcripts_router
 from .engagement import router as engagement_router
 from .feeds import router as feeds_router
 from .boosts import router as boosts_router
@@ -175,4 +183,5 @@ from .analytics import router as analytics_router
 __all__ = ["status_router", "sentry_router", "premium_router", "config_router", "modules_router",
            "embeds_router", "forums_router", "moderation_router", "safety_router",
            "logging_router", "settings_router", "roles_router", "automation_router", "tickets_router",
-           "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router"]
+           "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router",
+           "transcripts_router"]
