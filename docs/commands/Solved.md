@@ -2,7 +2,7 @@
 layout: default
 title: Solved
 parent: Commands
-nav_order: 31
+nav_order: 32
 ---
 
 <h1>Solved</h1>

@@ -49,6 +49,7 @@ BOOSTS = "BOOSTS"
 ANALYTICS = "ANALYTICS"
 FEEDS = "FEEDS"
 TICKETS = "TICKETS"
+NETWORKS = "NETWORKS"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
@@ -65,9 +66,10 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module(ROLES, "Roles", "Role panels: members pick their own roles with buttons or a dropdown.",
 	       covers=("RolePanelCommands",)),
 	Module(SAFETY, "Safety",
-	       "Anti-nuke, raid detection, panic mode, and channel permissions: copy, set in bulk, templates, undo.",
+	       "Anti-nuke, raid detection, panic mode, staff mode, and channel permissions: copy, set in bulk, templates, undo.",
 	       covers=("PermissionCommands",
 	               "SafetyCommands",
+	               "StaffModeCommands",
 	               "RaidMessages",
 	               "SnapshotTask")),
 	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.",
@@ -97,6 +99,8 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       covers=("FeedCommands", "FeedTask")),
 	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",
 	       covers=("TicketCommands", "TicketListener", "TicketTask", "ModmailCommands", "ModmailDMs")),
+	Module(NETWORKS, "Networks", "Premium: links servers with the same owner, to share roles and announcements.",
+	       covers=("NetworkCommands", "NetworkRoles", "NetworkTask")),
 )}
 
 

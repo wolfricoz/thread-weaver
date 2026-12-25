@@ -2,7 +2,7 @@
 layout: default
 title: Sticky
 parent: Commands
-nav_order: 34
+nav_order: 36
 ---
 
 <h1>Sticky</h1>

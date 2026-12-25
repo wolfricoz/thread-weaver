@@ -12,7 +12,7 @@ fields of a request are in the class of its body, next to the route.
 
 Other settings are plain `config` keys (ConfigMapping.py): the dashboard writes those itself and calls /config/refresh.
 
-Tickets, cases, infractions and anything else about members have no route. The one exception is the anti-nuke trusted list.
+Tickets, cases, infractions and anything else about members have no route. The exceptions are the anti-nuke trusted list and the approvers of staff mode.
 Actions, such as panic mode, `/lock` or `/feed test`, stay in Discord.
 
 What is needed: "owner" is the server owner; a word with a dot is a staff scope (StaffScopes.py), that comes with a
@@ -56,7 +56,7 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	POST   /keepalive/{guildid}                                     manage_threads
 	DELETE /keepalive/{guildid}/{targetid}                          manage_threads
 
-	Automod, cases, staff groups and safety: moderation.py, safety.py
+	Automod, cases, staff groups and safety: moderation.py, safety.py, staffmode.py
 	GET    /automod/{guildid}                                       automod.manage
 	POST   /automod/{guildid}/rules                                 automod.manage
 	PUT    /automod/{guildid}/rules/{ruleid}                        automod.manage
@@ -82,6 +82,14 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	PUT    /safety/{guildid}/raid                                   safety.panic
 	POST   /safety/{guildid}/raid/channels                          safety.panic
 	DELETE /safety/{guildid}/raid/channels/{channelid}              safety.panic
+	GET    /staffmode/{guildid}                                     owner
+	PUT    /staffmode/{guildid}                                     owner
+	POST   /staffmode/{guildid}/requesters                          owner
+	DELETE /staffmode/{guildid}/requesters/{roleid}                 owner
+	POST   /staffmode/{guildid}/approvers                           owner
+	DELETE /staffmode/{guildid}/approvers/{memberid}                owner
+	POST   /staffmode/{guildid}/protected                           owner
+	DELETE /staffmode/{guildid}/protected/{channelid}               owner
 
 	Logs: logging.py
 	GET    /logging/{guildid}                                       manage_guild
@@ -152,6 +160,17 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	DELETE /utility/{guildid}/locks/{scheduleid}                    channels.lock
 	GET    /analytics/{guildid}/digest                              analytics.manage
 	PUT    /analytics/{guildid}/digest                              analytics.manage
+
+	Server networks: networks.py
+	GET    /networks/{guildid}                                      networks.announce
+	POST   /networks/{guildid}                                      owner; starts one, with this server as its home
+	DELETE /networks/{guildid}                                      owner; in the home server
+	POST   /networks/{guildid}/servers                              owner; of both servers
+	DELETE /networks/{guildid}/servers/{serverid}                   owner; this server itself: it leaves
+	PUT    /networks/{guildid}/verified                             owner; the role members need before they get synced roles
+	PUT    /networks/{guildid}/channel                              networks.announce; where this server gets announcements
+	POST   /networks/{guildid}/pairs                                owner; in the home server
+	DELETE /networks/{guildid}/pairs/{pairid}                       owner; in the home server
 """
 from .status import router as status_router
 from .sentry import router as sentry_router
@@ -163,6 +182,7 @@ from .embeds import router as embeds_router
 from .forums import router as forums_router
 from .moderation import router as moderation_router
 from .safety import router as safety_router
+from .staffmode import router as staffmode_router
 from .logging import router as logging_router
 from .settings import router as settings_router
 from .roles import router as roles_router
@@ -173,9 +193,10 @@ from .feeds import router as feeds_router
 from .boosts import router as boosts_router
 from .utility import router as utility_router
 from .analytics import router as analytics_router
+from .networks import router as networks_router
 
-__all__ = ["status_router", "sentry_router", "premium_router", "config_router", "modules_router",
-           "autosetup_router",
-           "embeds_router", "forums_router", "moderation_router", "safety_router",
+__all__ = ["status_router", "sentry_router", "premium_router", "config_router", "autosetup_router", "modules_router",
+           "embeds_router", "forums_router", "moderation_router", "safety_router", "staffmode_router",
            "logging_router", "settings_router", "roles_router", "automation_router", "tickets_router",
-           "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router"]
+           "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router",
+           "networks_router"]

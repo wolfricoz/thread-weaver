@@ -34,9 +34,11 @@ from resources.configs.ConfigMapping import (  # noqa: E402
 	engagement_settings,
 	log_channels,
 	log_ignore_lists,
+	network_settings,
 	roles,
 	safety_settings,
 	server_settings,
+	staffmode_settings,
 	toggles,
 )
 
@@ -95,10 +97,12 @@ class TestDocs(unittest.TestCase) :
 		for key in channels + toggles + roles + channel_lists + log_channels + log_ignore_lists + server_settings + case_settings \
 				+ boost_settings + ticket_settings \
 				+ safety_settings \
+				+ staffmode_settings \
 				+ automod_settings \
 				+ engagement_settings \
 				+ boost_settings \
-				+ analytics_settings :
+				+ analytics_settings \
+				+ network_settings :
 			self.assertIn(f"### {key}\n", page)
 			self.assertIn(key, docs)
 

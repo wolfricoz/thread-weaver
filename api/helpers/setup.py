@@ -37,13 +37,14 @@ from classes.kernel.StaffScopes import StaffGroupError, has_scope_somewhere
 from classes.moderation.Cases import CaseError
 from classes.roles.RolePanels import PanelError
 from classes.safety.AntiNuke import AntiNukeError
+from classes.staffmode.Settings import StaffModeError
 
 # The largest number a BIGINT column holds. Discord's IDs stay below it.
 MAX_ID = 2 ** 63 - 1
 Id = Annotated[int, Field(gt=0, le=MAX_ID)]
 
 # What the shared functions raise when they refuse. The text is written for whoever asked.
-REFUSALS = (Refused, PanelError, StaffGroupError, CaseError, AntiNukeError)
+REFUSALS = (Refused, PanelError, StaffGroupError, CaseError, AntiNukeError, StaffModeError)
 _MENTION = re.compile(r"<(#|@&)(\d+)>")
 
 

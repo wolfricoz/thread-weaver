@@ -13,6 +13,7 @@ import discord
 from classes.permissions.Overrides import names_of
 from classes.support import Durations
 from classes.support.PermissionNotice import humanize_permission
+from classes.templating import fit
 from data.enums.AutoMod import Action, DONE_LABELS
 from data.enums.Cases import CASE_LABELS, SOURCE_LABELS
 from resources.configs.ConfigMapping import channels, log_channels, roles
@@ -491,6 +492,57 @@ def raid(report: str) -> LogEntry :
 	return LogEntry(report)
 
 
+def staff_mode(report: str) -> LogEntry :
+	"""Everything about staff mode (classes/staffmode/). No member, so the ignore lists never hide it: who had power, and
+	who gave it, has to be findable. Names and reasons in the report are escaped already."""
+	return LogEntry(f"🔑 {report}")
+
+
+def temporary(report: str) -> LogEntry :
+	"""A temporary role or permission (classes/permissions/Temporary.py). No member, so the ignore lists never hide it."""
+	return LogEntry(f"⏳ {report}")
+
+
+# Kinds in Discord's audit log whose name doesn't read well, for the summary of a staff mode session.
+DONE = {"kick" : "members kicked", "ban" : "members banned", "unban" : "members unbanned", "bot_add" : "bots added",
+        "member_prune" : "times inactive members were removed", "member_update" : "members changed",
+        "member_role_update" : "members' roles changed", "member_move" : "members moved in voice",
+        "member_disconnect" : "members disconnected from voice", "message_pin" : "messages pinned",
+        "message_unpin" : "messages unpinned", "message_bulk_delete" : "times many messages were deleted",
+        "channel_hide" : "channels hidden, to be deleted a day later", "guild_update" : "server settings changed", "overwrite_create" : "channel permissions added",
+        "overwrite_update" : "channel permissions changed", "overwrite_delete" : "channel permissions removed"}
+MAX_DONE = 15
+
+
+def _done(action: str) -> str :
+	"""What was done, in the plural: "channel_delete" is "channels deleted"."""
+	if action in DONE :
+		return DONE[action]
+	thing, _, verb = action.rpartition("_")
+	return f"{thing.replace('_', ' ')}s {SERVER_VERBS[verb]}" if thing and verb in SERVER_VERBS else action.replace("_", " ")
+
+
+def staff_mode_summary(row, actions: dict) -> LogEntry :
+	"""What someone did in a staff mode session that ended (classes/staffmode/Summary.py). Channels and roles are mentions:
+	Discord only shows a channel's name to who can see it."""
+	counts = sorted(actions.get("counts", {}).items(), key=lambda item : -item[1])
+	lines = [f"📋 **Staff mode summary** of <@{row.member_id}>",
+	         f"-# {discord.utils.format_dt(row.started_at, 'f')} to {discord.utils.format_dt(row.ended_at, 't')}. "
+	         + (f"Approved by <@{row.approved_by}>. " if row.approved_by else "No approval was needed. ")
+	         + f"It ended because: {row.end_reason}.",
+	         f"**Reason:** {plain(row.reason)}"]
+	lines += [f"- {_done(action).capitalize()}: **{count}**" for action, count in counts[:MAX_DONE]]
+	if len(counts) > MAX_DONE :
+		lines.append(f"- and {len(counts) - MAX_DONE} other kinds of changes")
+	if not counts :
+		lines.append("They changed nothing that Discord's audit log shows.")
+	touched = {(kind, target) : None for action, kind, target in actions.get("touched", []) if not action.endswith("_delete")
+	           or action.startswith("overwrite_")}
+	if touched :
+		lines.append("**Where:** " + ", ".join(f"<#{target}>" if kind == "channel" else f"<@&{target}>" for kind, target in touched))
+	return LogEntry("\n".join(lines))
+
+
 def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
 	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
 	                f"trusted list.")
@@ -510,6 +562,26 @@ def channels_restored(run_by: int | None, channel_ids: list[int], failed: int) -
 
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
+
+
+def left_network(server: str | None) -> LogEntry :
+	"""A server was taken out of its network, because it has another owner (classes/networks/Networks.py). `server` is its
+	name, for the log of the home server; None in the log of the server itself."""
+	which = f"**{plain(server)}**" if server else "This server"
+	return LogEntry(f"🔗 {which} was taken out of the server network, because it has another owner now. Roles that members "
+	                f"already have stay.")
+
+
+def announced(by: discord.Member, posted: int, total: int, details: list[str] = ()) -> LogEntry :
+	"""A network announcement was posted (classes/networks/Announcements.py). Never what it said. `details` is where it was
+	posted, if the sender couldn't be told."""
+	lines = [f"📣 {by.mention} posted a network announcement in {posted} of {total} servers.", *details]
+	return LogEntry(fit("\n".join(lines), 1800))
+
+
+def role_sync(text: str) -> LogEntry :
+	"""Something about role sync in a server network (classes/networks/RoleSync.py). `text` can't ping."""
+	return LogEntry(f"🔗 {text}")
 
 
 # == Automod hits (classes/automod/Engine.py). A hit that became a case is logged by the case. ==
