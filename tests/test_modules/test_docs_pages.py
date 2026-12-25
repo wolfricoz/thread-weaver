@@ -25,8 +25,6 @@ from resources.configs.Limits import FREE_BLACKLIST_WORD_LIMIT  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DOCS = os.path.join(ROOT, "docs")
 LINK = re.compile(r"\]\(([^)\s]+)\)|href=\"([^\"]+)\"")
-# Pages that may be linked before they exist: dashboard.md is written on its own branch (11-6).
-COMING = {"dashboard.md"}
 # The pages from before the overhaul. People have links to them, so a page that moves leaves one that forwards.
 OLD_PAGES = ["commands.md", "config.md", "index.md", "privacypolicy.md",
              *(f"commands/{name}.md" for name in ("CleanUp", "Config", "Dev", "Export", "Forums", "General", "Support"))]
@@ -70,7 +68,7 @@ class TestPages(unittest.TestCase) :
 					continue
 				found += 1
 				path = posixpath.normpath(posixpath.join(posixpath.dirname(page), target))
-				self.assertTrue(exists(path) or path in COMING, f"{page} links to {target}")
+				self.assertTrue(exists(path), f"{page} links to {target}")
 		self.assertGreater(found, 30)
 
 	def test_links_from_the_bot_to_the_docs(self) :

@@ -8,18 +8,20 @@ nav_order: 2
 
 Everything Forum Manager does belongs to a module. You choose per server which ones are on:
 
+- `/setup` switches on what you pick, and asks what each module needs. You can run it again at any time.
 - `/modules list` shows them, and which are on.
-- `/modules switch` switches one on or off. You need Manage Server. A module that is off keeps its settings.
+- `/modules switch` switches a single one on or off. You need Manage Server. A module that is off keeps its settings.
 - `/config permissioncheck` shows what the bot still needs for the modules you use.
 
-Some things have a limit on free servers, or need premium: see [Premium](premium.md).
+You can do the same on the [web dashboard](dashboard.md). Some things have a limit on free servers, or need premium: see
+[Premium](premium.md).
 
 ## Core
 
-Always on: the settings, help, saved embeds, your data, and the module switch itself. Exports are always there too, but
+Always on: guided setup, the settings, help, saved embeds, your data, and the module switch itself. Exports are always there too, but
 need premium.
 
-Commands: [/config](commands/Config.md), [/modules](commands/Modules.md), [/help and /privacy](commands/General.md),
+Commands: [/setup](commands/Setup.md), [/config](commands/Config.md), [/modules](commands/Modules.md), [/help and /privacy](commands/General.md),
 [/embed](commands/Embeds.md), [/gdpr](commands/Gdpr.md), [/export](commands/Export.md), [/support](commands/Support.md)
 
 ## Forums
@@ -59,8 +61,10 @@ Commands: [/warn, /timeout, /kick, /note, /history, /case, /escalation](commands
 - Panic mode makes every channel read-only until you end it.
 - Daily backups of your channels, to bring back deleted ones. Messages can't come back.
 - Channel permissions: copy them, use templates, and undo a change for up to 7 days.
+- Staff mode: staff get the right to manage channels only when they need it, for a limited time, after someone approves it.
 
-Commands: [/safety, /antinuke, /raid, /panic, /snapshot](commands/Safety.md), [/permissions](commands/Permissions.md)
+Commands: [/safety, /antinuke, /raid, /panic, /snapshot](commands/Safety.md), [/permissions](commands/Permissions.md),
+[/staffmode](commands/StaffMode.md)
 
 ## Logging
 
@@ -119,3 +123,10 @@ Posts what's new on websites with an RSS or Atom feed, on Bluesky and on Twitch.
 has set it up.
 
 Commands: [/feed](commands/Feeds.md)
+
+## Networks
+
+Links servers with the same owner, up to 25. Members can get matching roles in each of them, and you can post an
+announcement in all of them at once. Needs premium for the home server only.
+
+Commands: [/network](commands/Network.md)

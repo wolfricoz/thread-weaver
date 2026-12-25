@@ -45,6 +45,17 @@ Discord has a limit of its own of 1,000 open threads per server. The bot stops a
 - `/permissions set`: change permissions on many channels at once.
 - Link buttons on sticky messages.
 
+**Server networks**
+
+Only the home server needs premium; it covers every server in the network.
+
+- `/network create`: link the servers you own, and let a role in one give a role in another.
+- `/network announce`: post an announcement in all of them at once.
+
+**Staff mode**
+
+- Strict mode (`/staffmode strict`): staff delete channels through the bot, and a deletion can be undone for 24 hours.
+
 ## When premium ends
 
 Nothing is deleted.
@@ -54,4 +65,6 @@ Nothing is deleted.
 - **Kept threads:** while 25 or more are open, the bot doesn't open archived ones again.
 - **Blocked words:** they all keep working, but you can't add any while you have 15 or more.
 - **Regexes, duplicate posts and reply times:** they stop.
+- **Networks:** roles and announcements pause until premium is back. Members keep the roles they have.
+- **Strict mode:** it stops, and staff mode goes on without it.
 - **Clean-up:** what you set up keeps running. Switch `CLEANUP_ENABLED` off with `/config toggles` to stop all of it.
