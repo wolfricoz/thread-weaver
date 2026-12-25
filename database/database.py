@@ -821,6 +821,76 @@ class RestoredChannels(Base) :
 	started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class StaffModeState(Base) :
+	"""What staff mode keeps per server that isn't a setting (classes/staffmode/Settings.py)."""
+	__tablename__ = "staff_mode_state"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	# The Staff mode role, made by the bot. Not a setting: whoever could change it could have any role handed out.
+	role_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# The longest waiting period for approvers that was ever set. It can't go below this.
+	waiting_hours: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+	# The owner said that requests need no approval. The setting alone isn't enough for that.
+	approval_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class StaffModeSessions(Base) :
+	"""A request for staff mode and the session that came from it (classes/staffmode/Sessions.py)."""
+	__tablename__ = "staff_mode_sessions"
+	__table_args__ = (Index("staff_mode_sessions_open_unique", "server_id", "member_id", unique=True,
+	                        postgresql_where=text("extends_id IS NULL AND status IN ('pending', 'active')")),
+	                  Index("staff_mode_sessions_extension_unique", "extends_id", unique=True,
+	                        postgresql_where=text("status = 'pending'")))
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	member_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# For a request to extend: the session it's about. Its own row never becomes active.
+	extends_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	reason: Mapped[str] = mapped_column(String(300))
+	minutes: Mapped[int] = mapped_column(Integer)
+	status: Mapped[str] = mapped_column(String(10))
+	requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+	approved_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# Who ended or denied it; empty if the bot did.
+	ended_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	end_reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
+	snapshot_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# JSON: how often they did what, and the IDs of the channels they deleted. Never names, members or messages.
+	actions: Mapped[str] = mapped_column(Text, default="{}", server_default=text("'{}'"))
+	# JSON: where the question was posted, as [channel, message]. Emptied once it's answered.
+	messages: Mapped[str] = mapped_column(Text, default="[]", server_default=text("'[]'"))
+
+
+class StaffModeApproverGrants(Base) :
+	"""Since when someone is an approver of staff mode (classes/staffmode/ApproverGuards.py)."""
+	__tablename__ = "staff_mode_approver_grants"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	member_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False, index=True)
+	# The approver role they have it from; 0 for who is named in the settings.
+	role_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	# Empty: the owner chose them, so they don't have to wait.
+	got_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class StaffModePendingDeletes(Base) :
+	"""A channel hidden in strict mode, deleted for real a day later (classes/staffmode/StrictMode.py)."""
+	__tablename__ = "staff_mode_pending_deletes"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	channel_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+	hidden_by: Mapped[int] = mapped_column(BigInteger, index=True)
+	hidden_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+	delete_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+	# The channel's overrides before it was hidden, as JSON. They can name single members.
+	overrides: Mapped[str] = mapped_column(Text)
+	# waiting, restoring or deleting: only one of the two can happen.
+	state: Mapped[str] = mapped_column(String(10))
+
+
 class ServerNetworks(Base) :
 	"""Servers of one owner that are linked, with their home server (classes/networks/Networks.py)."""
 	__tablename__ = "server_networks"

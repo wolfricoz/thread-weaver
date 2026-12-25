@@ -37,6 +37,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"The Tickets module has `/ticket` for tickets in threads, and `/modmail` so members can DM your staff.\n"
 		"The Networks module has `/network`: share roles and announcements between the servers you own (premium).\n"
 		"Something not working? `/config permissioncheck` shows what I need and how to fix it.\n"
+		"Staff can ask for powerful permissions for a short time with `/staffmode`, in the Safety module.\n"
 		"Members can see or delete their own data with `/gdpr`.\n\n"
 		"### Forum posts\n"
 		"Every new post gets a message with buttons for its author: mark it solved, close it, rename it or hand it over. "

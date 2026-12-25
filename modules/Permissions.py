@@ -13,12 +13,15 @@ from classes.kernel.Modules import ModuleCog, SAFETY
 from classes.kernel.StaffScopes import CHANGE_PERMISSIONS, require_scope
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import permission_template
-from classes.permissions import Access, Copy, MassSet, Templates, Undo
+from classes.permissions import Access, Copy, MassSet, Templates, Temporary, Undo
 from classes.permissions.Overrides import Target, with_inside
 from classes.permissions.Roles import safe_name
 from classes.permissions.Templates import BUILT_IN, NAME_LIMIT, TemplateError
+from classes.permissions.Temporary import TemporaryError
 from classes.permissions.Writer import COPY, PermissionWriter, TEMPLATE
+from classes.support.PermissionNotice import humanize_permission
 from classes.support.Transformers import AnyChannelOption
+from classes.templating import fit
 from views.permissions.ConfirmChange import SILENT, propose
 from views.permissions.MassSetLayout import MassSetLayout
 from views.permissions.TemplateLayout import TemplateLayout, describe
@@ -41,6 +44,38 @@ async def _own_template(interaction: discord.Interaction, current: str) -> list[
 	return _names(interaction, current, built_in=False)
 
 
+async def _permission(_interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+	"""Autocomplete: the permissions a channel can have, by Discord's own names."""
+	return [Choice(name=humanize_permission(name), value=name) for name in Temporary.PERMISSIONS
+	        if current.lower() in humanize_permission(name).lower()][:25]
+
+
+async def _grants(interaction: discord.Interaction, current: str) -> list[Choice[str]] :
+	"""Autocomplete: what is temporary now. Only for who may use these commands."""
+	guild = interaction.guild
+	if not Access.may_use(interaction) :
+		return []
+
+	def name(action) -> str :
+		who = guild.get_member(action.target_id) or guild.get_role(action.target_id) or action.target_id
+		if action.kind == Temporary.ROLE_KIND :
+			return f"@{who}: role {guild.get_role(action.details['role']) or action.details['role']}"
+		where = guild.get_channel(action.details["channel"]) or action.details["channel"]
+		return f"@{who}: {humanize_permission(action.details['permission'])} in #{where}"
+
+	named = [(action.id, name(action)[:100]) for action in Temporary.current(guild)]
+	return [Choice(name=text, value=str(action_id)) for action_id, text in named if current.lower() in text.lower()][:25]
+
+
+async def _temporary(interaction: discord.Interaction, work) -> None :
+	"""Answers privately with what `work` returns, or with why it was refused."""
+	try :
+		text = await work
+	except TemporaryError as refused :
+		text = f"❌ {refused}"
+	await interaction.followup.send(fit(text), ephemeral=True, allowed_mentions=SILENT)
+
+
 def _label(channel: discord.abc.GuildChannel) -> str :
 	return f"#{safe_name(channel.name)}"
 
@@ -52,8 +87,11 @@ class PermissionCommands(ModuleCog, GroupCog, name="permissions", description="C
 
 	template = app_commands.Group(name="template", description="Named sets of permissions to use on any channel")
 
+	temporary = app_commands.Group(name="temporary", description="Roles and permissions that end by themselves")
+
 	def __init__(self, bot: Bot) :
 		self.bot = bot
+		Temporary.register(bot.get_guild)
 
 	@app_commands.command(name="copy", description="Copy a channel's or category's permissions onto others")
 	@app_commands.describe(source="Copy from this channel or category", target="Copy onto this channel or category",
@@ -150,6 +188,78 @@ class PermissionCommands(ModuleCog, GroupCog, name="permissions", description="C
 		made = f"Made by <@{found.change.run_by}> {discord.utils.format_dt(found.change.created_at, 'R')}."
 		await propose(interaction, found.writer, [
 			made, "Anything changed in these channels since then is undone too."], done=found.finished)
+
+	@temporary.command(name="role", description="Give a member a role for a number of hours")
+	@app_commands.describe(member="Who gets it", role="The role", hours="After how many hours it comes off")
+	@require_scope(CHANGE_PERMISSIONS)
+	async def temporary_role(self, interaction: discord.Interaction, member: discord.Member, role: discord.Role,
+	                         hours: app_commands.Range[int, 1, Temporary.MAX_HOURS]) :
+		"""
+		The role comes off by itself, also if the bot was restarted. Roles with powerful permissions can't be given this way:
+		use `/staffmode` for those. You can only give roles below your own highest role.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		- Manage Roles, for you and for the bot
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		await _temporary(interaction, Temporary.give_role(interaction.user, member, role, hours))
+
+	@temporary.command(name="channel", description="Allow or deny one permission in a channel for a number of hours")
+	@app_commands.describe(channel="The channel or category", target="The role or member", permission="The permission",
+	                       state="Allow or deny it", hours="After how many hours it goes back to how it was")
+	@app_commands.choices(state=[Choice(name="Allow", value="allow"), Choice(name="Deny", value="deny")])
+	@app_commands.autocomplete(permission=_permission)
+	@require_scope(CHANGE_PERMISSIONS)
+	async def temporary_channel(self, interaction: discord.Interaction, channel: AnyChannelOption,
+	                            target: discord.Role | discord.Member, permission: str, state: Choice[str],
+	                            hours: app_commands.Range[int, 1, Temporary.MAX_HOURS]) :
+		"""
+		You see what would change first, and confirm it. Afterwards the permission goes back to what it was, also if the bot
+		was restarted. If staff change it in the meantime, their change stays. `/permissions undo` works too.
+
+		You can only hand out permissions you have in the channel yourself.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		try :
+			grant = Temporary.plan(interaction.user, channel, target, permission, state.value == "allow", hours)
+		except TemporaryError as refused :
+			await interaction.followup.send(f"❌ {refused}", ephemeral=True, allowed_mentions=SILENT)
+			return
+		await propose(interaction, grant.writer, [grant.note], recheck=grant.book, done=grant.finished)
+
+	@temporary.command(name="list", description="Show the roles and permissions that are temporary now")
+	@require_scope(CHANGE_PERMISSIONS)
+	async def temporary_list(self, interaction: discord.Interaction) :
+		"""
+		The first to end is at the top.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		"""
+		lines = [f"- {Temporary.describe(action)}, until {discord.utils.format_dt(action.run_at, 'f')}"
+		         for action in Temporary.current(interaction.guild)]
+		await interaction.response.send_message(fit("\n".join(lines) or "Nothing is temporary now."), ephemeral=True,
+		                                        allowed_mentions=SILENT)
+
+	@temporary.command(name="end", description="End a temporary role or permission now")
+	@app_commands.describe(which="What to end")
+	@app_commands.autocomplete(which=_grants)
+	@require_scope(CHANGE_PERMISSIONS)
+	async def temporary_end(self, interaction: discord.Interaction, which: str) :
+		"""
+		The role comes off, or the permission goes back to what it was before.
+
+		Permissions:
+		- Administrator, or a staff group that may change channel permissions
+		- For a role: Manage Roles
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		number = int(which) if which.isascii() and which.isdecimal() and len(which) < 19 else 0
+		await _temporary(interaction, Temporary.end(interaction.user, number))
 
 	@template.command(name="create", description="Make a permission template of your own")
 	@app_commands.describe(name="Its name", channel="Start with this channel's permissions (default: empty)")

@@ -24,6 +24,7 @@ from classes.networks import Announcements, Networks, RoleSync
 from classes.permissions.Roles import automatic_role_problem, safe_name
 from classes.roles import RolePanels, RolePicks
 from classes.safety import AntiNuke, Lockdown, RaidDetection, Settings
+from classes.staffmode import Checks as StaffModeChecks
 from classes.support.PermissionNotice import CORE_GUILD_PERMISSIONS, describe_permission
 from classes.tickets import Panels
 from classes.utility import LockSchedules, Sticky
@@ -137,6 +138,7 @@ def safety(guild: discord.Guild) -> Iterator[Check] :
 			yield Check(ROLE, "Anti-nuke", ERROR, f"I can't take {role.mention} away in an attack, because my own role isn't above "
 			                                      f"it. Drag my role higher in **Server Settings → Roles**.", role=role)
 	yield from _lockable(guild, raids)
+	yield from StaffModeChecks.checks(guild)
 
 
 def _lockable(guild: discord.Guild, raids: bool) -> Iterator[Check] :

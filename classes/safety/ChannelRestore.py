@@ -28,13 +28,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from classes.logging import entries
 from classes.logging.AuditLogs import RESTORED
 from classes.logging.LogRouter import LogCategory, LogRouter
-from classes.permissions import Overrides
+from classes.permissions import Overrides, Temporary
 from classes.permissions.Overrides import MEMBER, ROLE, Override
 from classes.permissions.Roles import safe_name
 from classes.safety import Panic, ServerSnapshots
 from classes.safety.Background import urgent
 from classes.safety.Lockdown import ENDING, LockdownError
 from classes.safety.Snapshots import Snapshot
+from classes.staffmode import Settings as StaffMode
 from classes.support.PermissionNotice import humanize_permission
 from database.transactions.RestoredChannelTransactions import RestoredChannelTransactions
 
@@ -100,13 +101,19 @@ def refusal(guild: discord.Guild) -> str | None :
 
 def fitted(guild: discord.Guild, snapshot: Snapshot, channel_id: int) -> tuple[Overrides.ChannelOverrides, list[str]] :
 	"""The channel's overrides that can be set now, and the permissions it denies that the bot can't deny. Discord: only
-	what a bot may do itself, and Manage Permissions only with Administrator."""
+	what a bot may do itself, and Manage Permissions only with Administrator.
+
+	The Staff mode role is left out of that: a protected channel (17-6) denies it Manage Permissions, and would otherwise
+	never come back. The channel is made without that part, and Protected.sweep() adds it within a minute."""
 	mine = guild.me.guild_permissions
 	held = ~0 if mine.administrator else mine.value & ~Overrides.bits("manage_roles")
 	found, lacking = {}, 0
-	for target, override in snapshot.overrides(channel_id).items() :
+	saved = Temporary.without_ended(guild.id, channel_id, snapshot.overrides(channel_id), snapshot.taken_at)
+	for target, override in saved.items() :
 		if target.kind != MEMBER and guild.get_role(target.id) is None :
 			continue
+		if target.id == StaffMode.role_id(guild.id) :
+			override = Override(override.allow, override.deny & held)
 		lacking |= override.deny & ~held
 		if fitting := Override(override.allow & held, override.deny) :
 			found[target] = fitting

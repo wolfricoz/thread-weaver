@@ -43,6 +43,7 @@ from classes.permissions.Roles import cannot_give, safe_name
 from classes.permissions.Writer import is_own_change
 from classes.safety import Alerts, Lockdown, Panic, ServerSnapshots, Settings, Snapshots
 from classes.safety.Background import spawn, urgent
+from classes.staffmode import Settings as StaffMode
 from classes.support.PermissionNotice import humanize_permission
 from data.enums.Cases import CaseSource, CaseType
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -213,8 +214,10 @@ def threat_in(entry: discord.AuditLogEntry) -> tuple[Threat, str] | None :
 		return threat, f"The bot is <@{target_id}>." if threat == Threat.BOT_ADD and target_id else ""
 	me, own_role = entry.guild.me, entry.guild.self_role
 	if entry.action == AuditLogAction.member_role_update :
+		# The Staff mode role, and the role that approves staff mode (17), are power too, whatever their permissions are.
+		watched = StaffMode.watched(entry.guild.id)
 		given = [role for role in getattr(entry.changes.after, "roles", None) or ()
-		         if isinstance(role, discord.Role) and is_dangerous(role)]
+		         if isinstance(role, discord.Role) and (is_dangerous(role) or role.id in watched)]
 		member_id = getattr(entry.target, "id", None)
 		if given and member_id and not (me and member_id == me.id) :
 			return Threat.GRANT, f"They gave <@{member_id}> {_names(given)}."
@@ -286,6 +289,8 @@ async def respond(guild: discord.Guild, actor_id: int, threat: Threat, count: in
 			else :
 				stripped = await _strip(guild, member, threat)
 				lines += _strip_lines(stripped)
+				if await _end_staff_mode(guild, member) :
+					lines.append("They were in staff mode; that has ended too.")
 				if response == Response.KICK :
 					lines.append(await _kick(guild, member, threat))
 		# After the roles are gone, so it can't hold that up. It has the channels that were just deleted too, and it comes
@@ -316,7 +321,9 @@ async def _strip(guild: discord.Guild, member: discord.Member, threat: Threat) -
 	if not taken :
 		return Stripped(left=left)
 	try :
-		row_id = AntiNukeTransactions().quarantine(guild.id, member.id, [role.id for role in taken], threat)
+		# The Staff mode role isn't saved: giving their roles back must not put them in staff mode.
+		row_id = AntiNukeTransactions().quarantine(guild.id, member.id, [
+			role.id for role in taken if role.id != StaffMode.role_id(guild.id)], threat)
 	except SQLAlchemyError as e :
 		logging.error(f"Anti-nuke: the roles of {member.id} in {guild.id} can't be saved: {type(e).__name__}")
 		return Stripped(left=tuple(role for role in mine if is_dangerous(role)),
@@ -330,6 +337,16 @@ async def _strip(guild: discord.Guild, member: discord.Member, threat: Threat) -
 		left += tuple(role for role in failed if is_dangerous(role))
 		taken = [role for role in taken if role not in failed]
 	return Stripped(row_id, tuple(taken), left)
+
+
+async def _end_staff_mode(guild: discord.Guild, member: discord.Member) -> bool :
+	from classes.staffmode import Sessions, StrictMode  # they use the alerts and panic mode, which use this module's neighbours
+	spawn(StrictMode.undo_by(guild, member.id), "bringing back what staff mode was deleting")
+	try :
+		return await Sessions.end(guild, member.id, "revoked", "anti-nuke stepped in") is not None
+	except SQLAlchemyError as e :
+		logging.error(f"Anti-nuke: a staff mode session in {guild.id} couldn't be ended: {type(e).__name__}")
+		return False
 
 
 async def _one_by_one(member: discord.Member, roles: list[discord.Role], reason: str) -> list[discord.Role] :
@@ -399,7 +416,7 @@ async def restore(guild: discord.Guild, member_id: int, by: discord.Member) -> s
 			raise AntiNukeError("I have no roles of theirs. They may be back already.")
 		if by.id == member_id :
 			raise AntiNukeError("Someone else has to give you your roles back.")
-		saved = {int(role_id) for role_id in row.roles.split(",") if role_id}
+		saved = {int(role_id) for role_id in row.roles.split(",") if role_id} - {StaffMode.role_id(guild.id)}
 		roles = [role for role in guild.roles if role.id in saved]
 		if by.id != guild.owner_id and any(role >= by.top_role for role in roles) :
 			raise AntiNukeError("Some of those roles aren't below your own highest role, so the server owner has to do this.")
