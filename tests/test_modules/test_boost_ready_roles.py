@@ -232,7 +232,7 @@ class TestList(ReadyCase) :
 
 
 class TestPerksToo(ReadyCase) :
-	"""A role is on one list. If the settings ever say otherwise, a perk is never taken from someone who boosts."""
+	"""A role is on one list. If it ever is on both, a booster never loses the perk."""
 
 	async def test_not_on_both_lists(self) :
 		with self.assertRaisesRegex(Refused, "one of the roles that boosters can pick") :

@@ -44,7 +44,7 @@ class ThankYouSettings(Body) :
 
 
 class OwnRoles(Body) :
-	"""What to change; anything left out stays. `role_id` is the role that own roles go just below; null: none."""
+	"""What to change; the rest stays. `role_id`: the role that own roles go just below; null: none."""
 	enabled: bool = False
 	role_id: Id | None = None
 

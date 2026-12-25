@@ -389,7 +389,7 @@ class TestAnchor(RoleCase) :
 
 
 class TestSwitch(RoleCase) :
-	"""Boosters' own roles are an option next to the ready-made roles. Gold is on the list here, and not a perk."""
+	"""Own roles are an option next to the ready-made roles. Gold is on the list here, not a perk."""
 
 	def setUp(self) :
 		super().setUp()
