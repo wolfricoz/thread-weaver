@@ -36,6 +36,9 @@ async def open_setup(interaction: discord.Interaction) -> None :
 	if interaction.guild is None or not interaction.user.guild_permissions.manage_guild :
 		await interaction.response.send_message("You need Manage Server to set me up.", ephemeral=True)
 		return
+	if Modules.outside_beta(interaction.guild.id) :
+		await interaction.response.send_message(f"❌ {Modules.NOT_IN_BETA}", ephemeral=True)
+		return
 	await interaction.response.send_message(view=SetupLayout(interaction.user), ephemeral=True, allowed_mentions=NO_PINGS)
 
 

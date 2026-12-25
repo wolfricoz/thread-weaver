@@ -13,16 +13,20 @@ from database.database import create_bot_database, drop_bot_database
 # Importing the cog runs AccessControl(), which reads the staff table.
 create_bot_database()
 
+import discord  # noqa: E402
 from discord.app_commands import Choice  # noqa: E402
 
+from classes.automation.common import Refused  # noqa: E402
 from classes.kernel import Modules  # noqa: E402
 from classes.kernel.AccessControl import AccessControl, is_beta_bot  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Modules import FORUMS, ModuleDisabled  # noqa: E402
+from classes.setup import Setup  # noqa: E402
 from database.transactions.BetaTransactions import BetaTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Dev import NO_BETA_BOT, Dev  # noqa: E402
 from modules.Modules import ModuleSwitch  # noqa: E402
+from views.setup.SetupLayout import open_setup  # noqa: E402
 
 IN, OUT, UNKNOWN, DEV = 501, 502, 503, 7
 
@@ -120,6 +124,20 @@ class TestBetaCommands(BetaCase) :
 		self.assertIn("out of the beta", self.run_command(Dev.beta_remove, str(IN)))
 		self.assertFalse(Modules.is_enabled(IN, FORUMS))
 		self.assertIn("isn't in the beta", self.run_command(Dev.beta_remove, str(IN)))
+
+	def test_setup_says_so_instead_of_starting(self) :
+		boss = lambda guild_id : SimpleNamespace(guild=SimpleNamespace(id=guild_id),
+		                                         guild_permissions=discord.Permissions(manage_guild=True))
+		self.beta_bot()
+		BetaTransactions().add(IN)
+		AccessControl().reload_beta()
+		answer = AsyncMock()
+		asyncio.run(open_setup(SimpleNamespace(guild=SimpleNamespace(id=OUT), user=boss(OUT),
+		                                       response=SimpleNamespace(send_message=answer))))
+		self.assertIn(Modules.NOT_IN_BETA, answer.await_args.args[0])
+		with self.assertRaisesRegex(Refused, "beta") :
+			Setup.switch_on(boss(OUT), [FORUMS])
+		self.assertEqual(Setup.switch_on(boss(IN), [FORUMS]), [])  # it was on already
 
 	def test_what_cannot_be_added(self) :
 		self.beta_bot()
