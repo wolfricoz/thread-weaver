@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import discord
 
 from classes.automation.common import Refused
-from classes.boosts import CustomRoles, Tracking
+from classes.boosts import CustomRoles, Perks, ReadyRoles, Tracking
 from classes.boosts.Perks import GRACE
 from classes.gdpr import Registry, Sources  # noqa: F401
 from classes.kernel import Scheduler, StaffScopes
@@ -40,7 +40,9 @@ class RoleCase(PerkCase) :
 	def setUp(self) :
 		super().setUp()
 		CustomRoles.reset()
+		ReadyRoles.reset()
 		self.addCleanup(CustomRoles.reset)
+		self.addCleanup(ReadyRoles.reset)
 		self.set_handlers([CustomRoles.on_start], [CustomRoles.on_end])
 		self.ids = itertools.count(900)
 		self.guild.name = "Boosted"
@@ -57,6 +59,7 @@ class RoleCase(PerkCase) :
 		self.log = patch.object(CustomRoles.LogRouter, "post", MagicMock()).start()
 		self.addCleanup(patch.stopall)
 		ConfigData().add_key(GUILD, ConfigMapping.BOOST_ROLE_ANCHOR, SHINY, overwrite=True)
+		ConfigData().add_key(GUILD, ConfigMapping.BOOST_OWN_ROLES, "ENABLED", overwrite=True)
 		self.commands = BoostRoleCommands(self.bot)
 		self.sam = self.member(SAM, OLD)
 
@@ -156,7 +159,8 @@ class TestMaking(RoleCase) :
 		await self.refuses("Only members who boost", name="x")
 		self.sam.premium_since = OLD
 		ConfigData().remove_key(GUILD, ConfigMapping.BOOST_ROLE_ANCHOR)
-		await self.refuses("doesn't offer", name="x")
+		await self.refuses("told the server's staff", name="x")
+		self.assertIn("pick the role that these go under", self.told())
 		self.guild.create_role.assert_not_awaited()
 
 	async def test_ten_minutes_between_changes(self) :
@@ -347,6 +351,8 @@ class TestAnchor(RoleCase) :
 		del self.roles[SHINY]
 		self.assertIn("was deleted", CustomRoles.anchor_problems(self.guild)[0])
 		CustomRoles.set_anchor(self.staff, None)
+		self.assertIn("pick the role that these go under", CustomRoles.anchor_problems(self.guild)[0])
+		CustomRoles.set_on(self.staff, False)
 		self.assertEqual(CustomRoles.anchor_problems(self.guild), [])
 
 	async def test_the_anchor_is_gone(self) :
@@ -372,7 +378,7 @@ class TestAnchor(RoleCase) :
 		await panel.anchor.callback.callback(panel, interaction, SimpleNamespace(values=[self.roles[HIGH]]))
 		self.assertIn("❌", interaction.followup.send.await_args.args[0])
 		await panel.anchor.callback.callback(panel, interaction, SimpleNamespace(values=[]))
-		self.assertIn("own: off", interaction.response.edit_message.await_args.kwargs["content"])
+		self.assertIn("own: not working", interaction.response.edit_message.await_args.kwargs["content"])
 
 	async def test_no_staff_group(self) :
 		await self.save(name="Sunny")
@@ -380,6 +386,103 @@ class TestAnchor(RoleCase) :
 		with self.assertRaises(StaffScopes.StaffGroupError) as refused :
 			StaffScopes.set_role(self.staff, StaffScopes.MODERATOR, self.role())
 		self.assertIn("boosts the server", str(refused.exception))
+
+
+class TestSwitch(RoleCase) :
+	"""Boosters' own roles are an option next to the ready-made roles. Gold is on the list here, and not a perk."""
+
+	def setUp(self) :
+		super().setUp()
+		self.staff = self.member(STAFF)
+		self.staff.top_role = self.roles[HIGH]
+		ConfigData().set_id_list(GUILD, ConfigMapping.BOOST_PERK_ROLES, set())
+		ConfigData().set_id_list(GUILD, ConfigMapping.BOOST_READY_ROLES, {GOLD})
+
+	async def test_off_by_default_also_with_an_anchor(self) :
+		ConfigData().remove_key(GUILD, ConfigMapping.BOOST_OWN_ROLES)
+		self.assertFalse(CustomRoles.is_on(GUILD))
+		await self.refuses("uses ready-made roles for boosters. Pick one with `/boostrole choose`", name="x")
+		self.sam.premium_since = None
+		await self.refuses("uses ready-made roles", name="x")  # they shouldn't boost for this
+		ConfigData().set_id_list(GUILD, ConfigMapping.BOOST_READY_ROLES, set())
+		await self.refuses("doesn't offer", name="x")
+		self.guild.create_role.assert_not_awaited()
+		self.assertIn("own: off", summary(self.guild))
+
+	async def test_switching_it_off_later(self) :
+		await self.save(name="Sunny")
+		role = self.role()
+		CustomRoles.set_on(self.staff, False)
+		self.wait()
+		await self.refuses("Yours stays until your boost ends", name="Moony")
+		role.edit.assert_not_awaited()
+		self.assertEqual(self.held(), [role.id])
+		self.assertIn("Existing ones (1) can't be changed, and stay until", summary(self.guild))
+		self.assertIn("deleted", await CustomRoles.remove(self.sam))
+		self.assertNotIn("Sunny", self.order())
+		self.assertIn("Gold", self.order())
+		self.assertNotIn("Existing ones", summary(self.guild))
+
+	async def test_switched_off_it_still_goes_after_the_boost(self) :
+		self.sam.premium_since = None
+		await self.start()
+		await self.save(name="Sunny")
+		CustomRoles.set_on(self.staff, False)
+		await self.end()
+		await self.start()
+		await self.after(GRACE)
+		self.assertIn("Sunny", self.order(), "boosting again keeps it")
+		await self.end()
+		await self.after(GRACE)
+		self.assertNotIn("Sunny", self.order())
+
+	async def test_the_button(self) :
+		interaction = SimpleNamespace(user=self.staff, guild=self.guild, response=SimpleNamespace(edit_message=AsyncMock()))
+		for on, label in ((False, "Allow boosters' own roles"), (True, "Stop boosters' own roles")) :
+			panel = BoostPanel(self.staff)
+			with patch.object(CustomRoles, "log_change_by") as logged :
+				await panel.own.callback.callback(panel, interaction, panel.own)
+			logged.assert_called_once()
+			self.assertEqual(CustomRoles.is_on(GUILD), on)
+			self.assertEqual(interaction.response.edit_message.await_args.kwargs["view"].own.label, label)
+
+	async def test_their_own_role_replaces_the_one_from_the_list(self) :
+		await ReadyRoles.choose(self.sam, GOLD)
+		self.assertEqual(self.held(), [GOLD])
+		answer = await self.save(name="Sunny")
+		self.assertIn(f"It replaces <@&{GOLD}>", answer)
+		self.assertNotIn("⚠️", answer)
+		self.assertEqual(self.held(), [self.role().id])
+
+	async def test_never_both_when_the_old_one_is_stuck(self) :
+		await ReadyRoles.choose(self.sam, GOLD)
+		self.sam.remove_roles.side_effect = http_error(403)
+		self.assertIn("can't have both", await self.save(name="Sunny"))
+		self.assertEqual(self.held(), [GOLD])
+		self.sam.remove_roles.side_effect = lambda role, reason : self.sam.roles.remove(role)
+		self.wait()
+		await self.save(colour=5)
+		self.assertEqual(self.held(), [self.role().id], "the next change puts it right")
+
+	async def test_discord_is_down_when_it_is_given(self) :
+		self.guild.fetch_member.side_effect = http_error(503)
+		self.assertIn("couldn't give you the role", await self.save(name="Sunny"))
+		self.assertEqual(self.held(), [])
+
+	async def test_with_their_own_role_they_cant_pick(self) :
+		await self.save(name="Sunny")
+		with self.assertRaisesRegex(Refused, "/boostrole remove") :
+			await ReadyRoles.choose(self.sam, GOLD)
+		self.assertEqual(self.held(), [self.role().id])
+		await CustomRoles.remove(self.sam)
+		await ReadyRoles.choose(self.sam, GOLD)
+		self.assertEqual(self.held(), [GOLD])
+
+	async def test_a_boosters_role_cant_be_on_a_list(self) :
+		await self.save(name="Sunny")
+		for change in (ReadyRoles.set_roles, Perks.set_roles) :
+			with self.assertRaisesRegex(Refused, "belongs to a member") :
+				change(self.staff, [self.role()])
 
 
 class TestEnding(RoleCase) :

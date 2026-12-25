@@ -1,7 +1,9 @@
 """A role of their own for each member who boosts: they pick the name, colour and icon (section 16, runbook item 16-4).
 
-It's on once staff pick an anchor role with /boost setup. Members use /boostrole set and /boostrole remove
-(modules/BoostRole.py). save() and remove() talk to Discord, so they run in the queue, one at a time.
+An option that is off by default: every booster gets a role, and Discord allows 250 on a server. Normally boosters pick a
+ready-made role (ReadyRoles.py). Staff switch it on with /boost setup, and pick an anchor role there. Members use
+/boostrole set and /boostrole remove (modules/BoostRole.py). save() and remove() talk to Discord, so they run in the queue,
+one at a time.
 
 - The role has no permissions, isn't shown separately and can't be pinged by everyone. Every edit takes permissions off
   again that somebody gave it by hand, and it can't get a staff group.
@@ -12,6 +14,9 @@ It's on once staff pick an anchor role with /boost setup. Members use /boostrole
 - When the boost ends or the member leaves, a timed action deletes the role after Perks.GRACE, also while the module is
   off. Boosting again cancels it. Like the perks, it can run early: it asks Discord whether the member boosts.
 - Staff can delete a role by hand. The booster can then make a new one.
+- When staff switch this off, roles that exist stay until the boost ends or the booster removes them. Nobody can change
+  them any more: that would let them go on with what staff just stopped.
+- A role of their own or one from the list, never both. Making one takes off the role from the list (_wear()).
 - /gdpr removal deletes the role at once, also while the member boosts: they chose its name (forget_member()).
 
 anchor_problems(guild) says in full sentences what is wrong with the setup, for /boost setup and the permission check
@@ -24,9 +29,10 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
-from classes.automation.common import Refused
+from classes.automation.common import Refused, log_change_by
 from classes.automod import Engine
 from classes.automod.rules.text import clean
+from classes.boosts import ReadyRoles
 from classes.boosts.Perks import GRACE, MAX_TRIES, RETRY
 from classes.kernel import Scheduler, StaffScopes
 from classes.kernel.ConfigData import ConfigData
@@ -50,6 +56,7 @@ MAX_SERVER_ROLES, KEEP_FREE = 250, 10
 # Discord's limit for a role icon.
 MAX_ICON = 256 * 1024
 ICON_LEVEL = 2
+NOT_GIVEN = "⚠️ I couldn't give you the role. Ask the server's staff for it."
 # Names that would look like staff or like a ping, on every server.
 RESERVED = {"admin", "administrator", "mod", "moderator", "staff", "owner", "everyone", "here"}
 _COLOUR = re.compile(r"#?([0-9a-f]{6})", re.IGNORECASE)
@@ -72,7 +79,27 @@ def _now() -> datetime :
 	return datetime.now(timezone.utc)
 
 
-# == The anchor ==
+# == The switch and the anchor ==
+
+def is_on(guild_id: int) -> bool :
+	"""Whether boosters can make a role of their own here."""
+	return ConfigData().get_toggle(guild_id, ConfigMapping.BOOST_OWN_ROLES)
+
+
+def set_on(by: discord.Member, on: bool) -> None :
+	"""Switches boosters' own roles on or off. Roles that exist stay."""
+	guild = by.guild
+	if on == is_on(guild.id) :
+		return
+	_told.pop(guild.id, None)
+	ConfigData().add_key(guild.id, ConfigMapping.BOOST_OWN_ROLES, "ENABLED" if on else "DISABLED", overwrite=True)
+	log_change_by(guild, by, ConfigMapping.BOOST_OWN_ROLES, "on" if on else "off")
+
+
+def existing(guild: discord.Guild) -> int :
+	"""How many boosters have a role of their own now."""
+	return sum(guild.get_role(row.role_id) is not None for row in BoosterRoleTransactions().for_server(guild.id))
+
 
 def anchor_id(guild_id: int) -> int | None :
 	value = str(ConfigData().get_guild(guild_id).get(ConfigMapping.BOOST_ROLE_ANCHOR) or "")
@@ -86,7 +113,7 @@ def anchor(guild: discord.Guild) -> discord.Role | None :
 
 def set_anchor(by: discord.Member, role: discord.Role | None) -> None :
 	"""Picks the anchor, and moves the roles that boosters already have under it. None: nobody can make or change a
-	role any more. Raises Refused."""
+	role until there is a new one. Raises Refused."""
 	guild = by.guild
 	_told.pop(guild.id, None)
 	if role is None :
@@ -114,7 +141,9 @@ def _blocked(guild: discord.Guild, role: discord.Role) -> str | None :
 
 
 def blocker(guild: discord.Guild) -> str | None :
-	"""Why boosters can't make a role although staff picked an anchor, for staff. None if they can."""
+	"""Why boosters can't make a role although staff switched it on, for staff. None if they can."""
+	if anchor_id(guild.id) is None :
+		return "Boosters can't make their own role yet: pick the role that these go under with `/boost setup`."
 	role = anchor(guild)
 	if role is None :
 		return "The role that booster roles go under was deleted. Pick another one with `/boost setup`."
@@ -124,7 +153,7 @@ def blocker(guild: discord.Guild) -> str | None :
 def anchor_problems(guild: discord.Guild) -> list[str] :
 	"""What is wrong with the setup of the booster roles, in sentences for staff. Empty if nothing is, or if staff
 	don't use them."""
-	if anchor_id(guild.id) is None :
+	if not is_on(guild.id) :
 		return []
 	if why := blocker(guild) :
 		return [why]
@@ -218,18 +247,28 @@ async def read_icon(guild: discord.Guild, file: discord.Attachment) -> bytes :
 def refusal(member: discord.Member) -> str | None :
 	"""Why this member can't make or change a role now, or None."""
 	guild = member.guild
+	row = BoosterRoleTransactions().get(guild.id, member.id)
+	if not is_on(guild.id) :  # first: nobody should start to boost for something this server doesn't have
+		return _switched_off(guild, row is not None)
 	if member.premium_since is None :
 		return "Only members who boost this server can have a role of their own."
-	if anchor_id(guild.id) is None :
-		return "This server doesn't offer roles for boosters."
 	if why := blocker(guild) :
 		_tell_staff(guild, why)
 		return "This doesn't work right now. I told the server's staff what to fix."
-	row = BoosterRoleTransactions().get(guild.id, member.id)
 	changed = [moment for moment in (row and row.updated_at, _changed.get((guild.id, member.id))) if moment]
 	if changed and (again := max(changed) + EDIT_EVERY) > _now() :
 		return f"You can change your role once every 10 minutes. Try again {discord.utils.format_dt(again, 'R')}."
 	return None
+
+
+def _switched_off(guild: discord.Guild, has_one: bool) -> str :
+	ready = bool(ReadyRoles.roles(guild))
+	if has_one :
+		return ("This server no longer lets boosters make or change their own role. Yours stays until your boost ends, or "
+		        "until you delete it with `/boostrole remove`." + (" Then you can pick one with `/boostrole choose`." if ready else ""))
+	if ready :
+		return "This server uses ready-made roles for boosters. Pick one with `/boostrole choose`."
+	return "This server doesn't offer roles for boosters."
 
 
 def _tell_staff(guild: discord.Guild, problem: str) -> None :
@@ -273,8 +312,8 @@ async def save(member: discord.Member, name: str | None = None, colour: int | No
 		raise Refused("Discord didn't accept that." + (" Try another image." if icon else " Try again later.")) from None
 	_remember(guild.id, member.id)
 	LogRouter.post(guild, LogCategory.MODERATION, booster_role_changed(member, role.id, name or role.name, icon is not None))
-	problems = [await _put_below(guild, role), await _give(member, role)]
-	return "\n".join([answer.format(role.mention), *(f"⚠️ {problem}" for problem in problems if problem)])
+	notes = [await _put_below(guild, role), await _wear(member, role)]
+	return "\n".join([answer.format(role.mention), *(note for note in notes if note)])
 
 
 async def _create(member: discord.Member, name: str | None, colour: int | None, icon: bytes | None,
@@ -319,6 +358,18 @@ def _remember(guild_id: int, member_id: int) -> None :
 	_changed[(guild_id, member_id)] = now
 
 
+async def _wear(member: discord.Member, role: discord.Role) -> str | None :
+	"""Gives the member their role instead of the one they picked from the list. Returns what else they should know."""
+	try :
+		had = await ReadyRoles.drop(member)
+	except Refused as refused :
+		return f"⚠️ {refused} You can't have both, so I didn't give you your own role."
+	except discord.HTTPException as e :
+		logging.warning(f"Booster role {role.id} in {member.guild.id} couldn't be given: {e.status}")
+		return NOT_GIVEN
+	return await _give(member, role) or (f"It replaces {', '.join(r.mention for r in had)}." if had else None)
+
+
 async def _give(member: discord.Member, role: discord.Role) -> str | None :
 	"""Gives the member their role. Returns what went wrong, for them."""
 	if role in member.roles :
@@ -328,15 +379,15 @@ async def _give(member: discord.Member, role: discord.Role) -> str | None :
 		return None
 	except discord.HTTPException as e :
 		logging.warning(f"Booster role {role.id} in {member.guild.id} couldn't be given: {e.status}")
-		return "I couldn't give you the role. Ask the server's staff for it."
+		return NOT_GIVEN
 
 
 async def remove(member: discord.Member) -> str :
-	"""Deletes the member's role for /boostrole remove. Raises Refused."""
+	"""Deletes the member's role for /boostrole remove, or takes off the one from the list. Raises Refused."""
 	guild = member.guild
 	row = BoosterRoleTransactions().get(guild.id, member.id)
 	if row is None :
-		raise Refused("You don't have a role of your own here.")
+		return await ReadyRoles.give_back(member)
 	if why := await _delete(guild, row.role_id, "Removed by its booster") :
 		_tell_staff(guild, why)
 		raise Refused("I couldn't delete your role. I told the server's staff what to fix.")
@@ -376,7 +427,7 @@ async def _put_below(guild: discord.Guild, role: discord.Role) -> str | None :
 			await _send_positions(guild, new_positions(roles, {role.id}, above.id))
 	except discord.HTTPException as e :
 		logging.warning(f"Booster role {role.id} in {guild.id} couldn't be moved: {e.status}")
-		return "I couldn't put it in the right place in the role list, so its colour may not show."
+		return "⚠️ I couldn't put it in the right place in the role list, so its colour may not show."
 	return None
 
 
