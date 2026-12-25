@@ -1,0 +1,121 @@
+---
+layout: default
+title: All modules
+nav_order: 2
+---
+
+# All modules
+
+Everything Forum Manager does belongs to a module. You choose per server which ones are on:
+
+- `/modules list` shows them, and which are on.
+- `/modules switch` switches one on or off. You need Manage Server. A module that is off keeps its settings.
+- `/config permissioncheck` shows what the bot still needs for the modules you use.
+
+Some things have a limit on free servers, or need premium: see [Premium](premium.md).
+
+## Core
+
+Always on: the settings, help, saved embeds, your data, and the module switch itself. Exports are always there too, but
+need premium.
+
+Commands: [/config](commands/Config.md), [/modules](commands/Modules.md), [/help and /privacy](commands/General.md),
+[/embed](commands/Embeds.md), [/gdpr](commands/Gdpr.md), [/export](commands/Export.md), [/support](commands/Support.md)
+
+## Forums
+
+For forums where people ask questions or give feedback:
+
+- Buttons on every new post, to mark it solved, close it, rename it or hand it over.
+- Credit for whoever solved a post, and similar posts under a new one.
+- Forms for new posts, rules for tags, and a question to the author when a post goes quiet.
+- Keep-alive, so threads you choose aren't archived.
+- Clean-up of old, quiet or abandoned posts, and alerts about posts that wait for staff.
+- Checks per forum on length, words, patterns and duplicate posts. These need the Automod module as well.
+
+Commands: [/forum](commands/Forums.md), [/post](commands/Posts.md), [/solved and /reopen](commands/Solved.md),
+[/keepalive](commands/KeepAlive.md), [/cleanup](commands/CleanUp.md), [/promote](commands/Promotion.md)
+
+## Automod
+
+Rules that check every new and edited message: words, invites, links, phishing links, mentions, floods, repeats,
+capitals, emoji, file types, invisible text, spam bots, and channels for only media or only text. A rule can log, delete,
+warn, time out or kick, and can skip roles and channels.
+
+Commands: [/automod](commands/AutoMod.md)
+
+## Moderation
+
+Staff groups with their own permissions in the bot, and numbered cases for warnings, timeouts, kicks and notes. Points
+can lead to an automatic timeout or kick. `/purge` deletes many messages at once.
+
+Commands: [/warn, /timeout, /kick, /note, /history, /case, /escalation](commands/Moderation.md),
+[/staff](commands/Staff.md), [/purge](commands/Purge.md)
+
+## Safety
+
+- Anti-nuke stops a staff account or bot that takes the server apart.
+- Raid detection locks the channels you picked when many members join or post at once.
+- Panic mode makes every channel read-only until you end it.
+- Daily backups of your channels, to bring back deleted ones. Messages can't come back.
+- Channel permissions: copy them, use templates, and undo a change for up to 7 days.
+
+Commands: [/safety, /antinuke, /raid, /panic, /snapshot](commands/Safety.md), [/permissions](commands/Permissions.md)
+
+## Logging
+
+Posts what happens on the server to your log channels: messages, members, moderation, the server itself, voice, and
+changes to the bot's settings. Each kind can have its own channel, and you can leave channels, roles, members and bots out.
+
+Commands: [/logging](commands/Logging.md)
+
+## Tickets
+
+Members open a ticket with a button: a private thread with your staff, or a post in a forum. With modmail, members reach
+your staff by sending the bot a DM.
+
+Commands: [/ticket](commands/Tickets.md), [/modmail and /reply](commands/Modmail.md)
+
+## Automation
+
+Autoresponders answer messages that match a text or regex. Tags are saved answers that members post with `/tag`.
+
+Commands: [/autoresponder](commands/Autoresponders.md), [/tags and /tag](commands/Tags.md)
+
+## Roles
+
+Panels where members pick their own roles with buttons or a dropdown.
+
+Commands: [/rolepanel](commands/RolePanels.md)
+
+## Engagement
+
+Counting channels, suggestions that members vote on, and a starboard.
+
+Commands: [/counting](commands/Counting.md), [/suggestion](commands/Suggestions.md), [/starboard](commands/Starboard.md)
+
+## Utility
+
+Sticky messages, channel locks (also at set hours), `/afk`, and details about members, roles and the server.
+
+Commands: [/sticky](commands/Sticky.md), [/lock, /unlock and /schedule](commands/Lock.md), [/afk](commands/Afk.md),
+[/userinfo, /serverinfo, /avatar and /roleinfo](commands/Info.md)
+
+## Boosts
+
+Extra roles and a thank-you for members who boost, and a role of their own that they make themselves.
+
+Commands: [/boost](commands/Boosts.md), [/boostrole](commands/BoostRole.md)
+
+## Analytics
+
+A weekly digest with the server's numbers, for staff. Totals only, never names.
+
+Commands: [/digest](commands/Analytics.md)
+
+## Feeds
+
+Posts what's new on websites with an RSS or Atom feed, on Bluesky and on Twitch. Twitch only works if whoever runs the bot
+has set it up.
+
+Commands: [/feed](commands/Feeds.md)
