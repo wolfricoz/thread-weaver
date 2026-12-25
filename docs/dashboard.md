@@ -16,13 +16,13 @@ What you set up with commands, you can also set up on the **web dashboard**, whe
 
 1. Go to the [dashboard](https://strykerdevelopment.com).
 2. Sign in with your Discord account.
-3. Pick your server. You need **Manage Server** there, just like for most commands.
+3. Pick your server. You only see servers that you own or where you have **Administrator**.
 
 `/setup` and `/help` in Discord have a button to the dashboard too.
 
 ## Who may change what
 
-The rules are the same as for the commands:
+Once you're in, the rules are the same as for the commands:
 
 - Most settings need **Manage Server**, or the staff permission that the command needs. See `/staff group`.
 - Only the **server owner** can change staff groups, safety alerts, anti-nuke and its trusted list,
