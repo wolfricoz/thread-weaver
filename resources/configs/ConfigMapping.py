@@ -376,5 +376,5 @@ docs = {
 	# === Analytics ===
 	ConfigMapping.DIGEST_CHANNEL: "Where the weekly digest is posted, every Monday at 09:00 in the server's time zone (`/config timezone`). Use a channel only staff can see. Set it with `/digest channel`.",
 	# === Server networks ===
-	ConfigMapping.NETWORK_VERIFIED_ROLE: "Premium: the role that members need before they get roles from the server network. Pick the one AgeVerifier gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.",
+	ConfigMapping.NETWORK_VERIFIED_ROLE: "Premium: the role that members need before they get roles from the server network. Pick the one that your verification bot gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.",
 }

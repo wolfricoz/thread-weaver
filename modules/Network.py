@@ -345,7 +345,7 @@ class NetworkCommands(ModuleCog, GroupCog, name="network", description="Link the
 		return lines
 
 	@app_commands.command(name="verified", description="Choose the role members need here before they get synced roles")
-	@app_commands.describe(role="The role AgeVerifier gives here (leave empty if members don't have to verify)")
+	@app_commands.describe(role="The role members get when they're verified (leave empty if they don't have to verify)")
 	async def verified(self, interaction: discord.Interaction, role: discord.Role | None = None) :
 		"""
 		Sets the verified role of this server. Members only get roles from the network here once they have it, so AgeVerifier can verify them first. It also can't be in a role pair. Leave `role` empty if members don't have to verify here; members who were waiting then get their roles within an hour.

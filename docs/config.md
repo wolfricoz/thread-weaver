@@ -165,7 +165,7 @@ Toggle to send modmail replies as *Staff of* your server, without the name and r
 <h2>Server networks</h2>
 
 ### NETWORK_VERIFIED_ROLE
-Premium: the role that members need before they get roles from the server network. Pick the one AgeVerifier gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.
+Premium: the role that members need before they get roles from the server network. Pick the one that your verification bot gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.
 
 ### NETWORK_ANNOUNCE_CHANNEL
 Premium: where announcements from the server network are posted in this server. Without it, this server gets none. Set it with `/network channel`.
