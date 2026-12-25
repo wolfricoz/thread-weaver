@@ -9,6 +9,8 @@
 - Ending never gives up: if Discord refuses, it's tried again every hour, and staff see it in the log.
 - A permission goes back to what it was before (allowed, denied or neutral), and only if it's still as the bot set it: what
   staff changed since then stays. In a locked channel it waits until the lock ends, because that puts the channel back.
+- On a category it also reaches the synced channels in it. Those are written down too, because a channel that stops being
+  synced in the meantime keeps a copy of the permission.
 - What has ended doesn't come back: not with the roles that anti-nuke gives back, and not when /permissions undo or
   /snapshot restore uses a copy of the channel from that time (without_ended()).
 - Someone's /gdpr removal makes the end due at once. For a member, the action's target is the member, so it's found.
@@ -200,7 +202,8 @@ def plan(by: discord.Member, channel: discord.abc.GuildChannel, target: discord.
 			return "This was given already."
 		start = _now()
 		booked.append(Scheduler.schedule(guild.id, CHANNEL_KIND, start + length, who.id, {
-			"channel" : channel.id, "type" : who.kind, "permission" : permission, "allow" : allow,
+			"channel" : channel.id, "inside" : [child.id for child in _followers(channel)],
+			"type" : who.kind, "permission" : permission, "allow" : allow,
 			"before" : _state(before, bit), "by" : by.id, "from" : start.timestamp(), "until" : (start + length).timestamp()}))
 		return None
 
@@ -231,26 +234,36 @@ def _channel(guild: discord.Guild, channel_id: int) -> discord.abc.GuildChannel 
 	return guild.get_channel(ServerSnapshots.now_at(guild, channel_id, restored) or 0)
 
 
+def _followers(channel: discord.abc.GuildChannel) -> list[discord.abc.GuildChannel] :
+	return Overrides.followers(channel) if isinstance(channel, discord.CategoryChannel) else []
+
+
+def _reached(guild: discord.Guild, details: dict) -> list[discord.abc.GuildChannel] :
+	"""The channels that got the permission and still exist, the picked one first."""
+	return [found for channel_id in (details["channel"], *details["inside"]) if (found := _channel(guild, channel_id))]
+
+
 def _back(guild: discord.Guild, action: Action, run_by: int | None) -> PermissionWriter | None :
-	"""The change that takes a permission back. None if there is nothing to take back."""
-	details = action.details
-	channel, who = _channel(guild, details["channel"]), Target(details["type"], action.target_id)
-	if channel is None :
+	"""The change that takes a permission back. None if there is nothing to take back. Where staff changed it since, it
+	stays. Channels that are still synced follow their category, so they aren't changed themselves."""
+	details, who, changes, following = action.details, Target(action.details["type"], action.target_id), [], set()
+	bit = bits(details["permission"])
+	for channel in _reached(guild, details) :
+		now = Overrides.read(channel).get(who, Override())
+		if channel.id not in following and _state(now, bit) == _set_to(details) :
+			changes.append(change(channel, who, _with(now, bit, details["before"])))
+			following |= {child.id for child in _followers(channel)}
+	if not changes :
 		return None
-	now, bit = Overrides.read(channel).get(who, Override()), bits(details["permission"])
-	if _state(now, bit) != _set_to(details) :
-		return None  # someone changed it since
-	return PermissionWriter(guild, [change(channel, who, _with(now, bit, details["before"]))], END_WRITE, run_by,
-	                        f"A temporary permission ended in #{safe_name(channel.name)}")
+	return PermissionWriter(guild, changes, END_WRITE, run_by, f"Ended a temporary {humanize_permission(details['permission'])}")
 
 
 async def _end_permission(guild: discord.Guild, action: Action, run_by: int | None = None) -> str | None :
 	"""Takes the permission back. Returns why that failed, or None. Raises _Locked. Waits for the queue, so never in a
 	queued task."""
 	# First of all: a lock hides what the bot set, and brings it back when it ends.
-	channel = _channel(guild, action.details["channel"])
-	inside = Overrides.followers(channel) if isinstance(channel, discord.CategoryChannel) else []
-	if channel is not None and (why := Lockdown.refusal(guild.id, [channel, *inside])) :
+	reached = _reached(guild, action.details)
+	if why := Lockdown.refusal(guild.id, [found for channel in reached for found in (channel, *_followers(channel))]) :
 		raise _Locked(why)
 	writer = _back(guild, action, run_by)
 	if writer is not None :
@@ -274,8 +287,11 @@ def _remember(guild: discord.Guild, action: Action) -> None :
 	now = _now().timestamp()
 	if now < action.details["until"] - 60 and "ended" not in action.details :
 		return
+	# With the IDs that restored channels have now, for copies from after that.
+	details = action.details
+	channels = {details["channel"], *details["inside"], *(channel.id for channel in _reached(guild, details))}
 	Scheduler.schedule(guild.id, ENDED_KIND, _now() + timedelta(days=SNAPSHOT_RETENTION_DAYS + 1), action.target_id,
-	                   {**action.details, "ended" : now})
+	                   {**details, "channels" : sorted(channels), "ended" : now})
 
 
 def without_ended(guild_id: int, channel_id: int, saved: ChannelOverrides, taken_at: datetime) -> ChannelOverrides :
@@ -283,7 +299,7 @@ def without_ended(guild_id: int, channel_id: int, saved: ChannelOverrides, taken
 	found = dict(saved)
 	for action in Scheduler.pending(guild_id, ENDED_KIND) :
 		details, who = action.details, Target(action.details["type"], action.target_id)
-		if details["channel"] != channel_id or not details["from"] <= taken_at.timestamp() <= details["ended"] :
+		if channel_id not in details["channels"] or not details["from"] <= taken_at.timestamp() <= details["ended"] :
 			continue
 		override, bit = found.get(who, Override()), bits(details["permission"])
 		if _state(override, bit) == _set_to(details) :
@@ -305,8 +321,8 @@ async def end(by: discord.Member, action_id: int) -> str :
 			raise TemporaryError(why)
 		why = await queued(_end_role(guild, action))
 	else :
-		channel, writer = _channel(guild, action.details["channel"]), _back(guild, action, by.id)
-		if why := Access.refusal(by, writer) if writer else Access.outside(by, [channel] if channel else []) :
+		writer = _back(guild, action, by.id)
+		if why := Access.refusal(by, writer) if writer else Access.outside(by, _reached(guild, action.details)) :
 			raise TemporaryError(why)
 		try :
 			why = await _end_permission(guild, replace(action, details={**action.details, "ended" : 0}), by.id)

@@ -23,8 +23,8 @@ from classes.staffmode import Setup
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
 from database.transactions.ScheduledActionTransactions import ScheduledActionTransactions
 from modules.Permissions import PermissionCommands
-from tests.test_modules.test_permission_access import (ADMIN, ADMINS, GENERAL, GUILD, MEMBERS, MOD, MOD_ROLE, OTHER, OWNER,
-                                                       SEND)
+from tests.test_modules.test_permission_access import (ADMIN, ADMINS, CATEGORY, GENERAL, GUILD, MEMBERS, MOD, MOD_ROLE,
+                                                       OTHER, OWNER, SEND, SYNCED)
 from tests.test_modules.test_permission_writer import http_error
 from tests.test_modules.test_staffmode_settings import APPROVERS
 
@@ -287,6 +287,31 @@ class TestPermissions(TemporaryCase) :
 		self.assertTrue(self.override(new.id).allow & bits("create_public_threads"))
 		await self.after(hours=5)
 		self.assertEqual((self.override(new.id), self.given()), (Override(), []))
+
+	async def test_a_channel_that_left_its_category(self) :
+		"""It took a copy of the category's permissions, with the temporary one in it."""
+		before = self.server.get(CATEGORY)
+		await self.allow(channel=CATEGORY)
+		self.assertTrue(self.override(SYNCED).allow & bits("create_public_threads"), "it follows its category")
+		mods = Target(ROLE, MOD_ROLE)
+		self.server.set(SYNCED, {**self.server.get(SYNCED), mods : Override(allow=SEND)})
+		await self.after(hours=5)
+		self.assertEqual((self.server.get(CATEGORY), self.server.get(SYNCED)), (before, {**before, mods : Override(allow=SEND)}))
+		self.assertEqual(self.given(), [])
+
+	async def test_a_channel_that_still_follows(self) :
+		before = self.server.get(CATEGORY)
+		await self.allow(channel=CATEGORY)
+		await self.after(hours=5)
+		self.assertEqual((self.server.get(CATEGORY), self.server.get(SYNCED)), (before, before))
+
+	async def test_a_copy_of_a_channel_inside(self) :
+		await self.allow(channel=CATEGORY)
+		snapshot = self.take()
+		await self.after(hours=5)
+		saved = Temporary.without_ended(GUILD, SYNCED, snapshot.overrides(SYNCED), snapshot.taken_at)
+		self.assertTrue(snapshot.overrides(SYNCED)[SOMEONE].allow & bits("create_public_threads"))
+		self.assertFalse(saved[SOMEONE].allow)
 
 	async def test_a_channel_restored_after_the_end(self) :
 		await self.allow()
