@@ -64,6 +64,7 @@ class TestRunner(RunnerTestCase) :
 		self.assertEqual(periods["log files"], 7, "privacy policy: log files deleted after 7 days")
 		self.assertEqual(periods["tickets"], 90, "runbook 07: ticket records are deleted 90 days after closing")
 		self.assertEqual(periods["moderation cases"], 1095, "3 years after they were opened")
+		self.assertEqual(periods["deleted forum posts"], 180, "180 days after the post was deleted")
 
 	def test_server_purge_goes_through_the_runner(self) :
 		with patch.object(RetentionPolicy, "ServerTransactions") as servers :

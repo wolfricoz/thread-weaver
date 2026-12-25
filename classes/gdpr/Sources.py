@@ -56,7 +56,7 @@ def _posts(user_id: int) -> list[Record] :
 		if post.owner_id == user_id :
 			records.append(Record(
 				f"{name}: yours, followed since {day(post.created_at)}, last activity {day(post.last_activity_at)}, "
-				f"solved {day(post.solved_at)}, closed {day(post.closed_at)}", post.server_id))
+				f"solved {day(post.solved_at)}, closed {day(post.closed_at)}, deleted {day(post.deleted_at)}", post.server_id))
 		if post.solved_by == user_id :
 			records.append(Record(f"{name}: you marked it solved on {day(post.solved_at)}", post.server_id))
 	return records
@@ -70,8 +70,8 @@ def _erase_posts(user_id: int) -> int :
 
 
 register("Forum posts", _posts, _erase_posts, tables=("forum_threads",),
-         on_removal="I no longer know which posts are yours, so you can't use the buttons on them. "
-                    "The posts themselves stay on Discord.")
+         on_removal="I no longer know which posts are yours, so you can't use the buttons on them. What I know about a post is "
+                    "deleted 180 days after the post is. The posts themselves stay on Discord.")
 
 
 def _credits(user_id: int) -> list[Record] :

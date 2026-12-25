@@ -171,7 +171,8 @@ class TestListenersAndTasks(ModuleTestCase) :
 		from tasks import ForumTask as task_module
 		cog = task_module.ForumTask.__new__(task_module.ForumTask)
 		cog.bot = SimpleNamespace(guilds=[SimpleNamespace(id=OFF), SimpleNamespace(id=ON)])
-		with patch.object(task_module, "ForumTransactions") as forums, patch.object(task_module, "KeepAlive") as keep_alive :
+		with patch.object(task_module, "ForumTransactions") as forums, patch.object(task_module, "KeepAlive") as keep_alive, \
+				patch.object(task_module, "DeletedPosts") :
 			forums.return_value.get_all.return_value = []
 			run(cog.check_forums_task.coro(cog))
 		self.assertEqual([c.args for c in forums.return_value.get_all.call_args_list], [(ON,)])

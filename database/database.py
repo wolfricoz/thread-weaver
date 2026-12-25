@@ -151,6 +151,10 @@ class ForumThreads(Base) :
 	first_staff_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	sla_alerted: Mapped[bool] = mapped_column(Boolean, default=False)
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	# When the post was deleted on Discord, or when the bot found out; the row goes 180 days later. And when the bot last
+	# asked Discord whether it still exists (classes/discordcontrollers/forum/DeletedPosts.py).
+	deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ForumSolveCredits(Base) :

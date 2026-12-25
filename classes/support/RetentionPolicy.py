@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from database.transactions.BoostTransactions import BoostTransactions
 from database.transactions.CaseTransactions import CaseTransactions
 from database.transactions.CounterTransactions import CounterTransactions
+from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from database.transactions.PermissionChangeTransactions import PermissionChangeTransactions
 from database.transactions.RestoredChannelTransactions import RestoredChannelTransactions
 from database.transactions.ServerTransactions import ServerTransactions
@@ -42,6 +43,8 @@ STAFF_MODE_RETENTION_DAYS = 365
 # Moderation cases, counted from when they were opened: 3 years. A timeout lasts 28 days at most and Discord ends it, so
 # no punishment is still running by then.
 CASE_RETENTION_DAYS = 1095
+# What the bot knows about a forum post, counted from when the post was deleted (DeletedPosts.py): 180 days.
+DELETED_POST_RETENTION_DAYS = 180
 # Today's file is log.txt; rotated ones are log.txt.MM-DD-YYYY. Files from before 01-12 are log-MM-DD-YYYY.txt.
 _DATED_LOG = re.compile(r"^log(?:-(\d{2}-\d{2}-\d{4})\.txt|\.txt\.(\d{2}-\d{2}-\d{4}))$")
 
@@ -121,6 +124,7 @@ register("tickets", TICKET_RETENTION_DAYS, lambda days : TicketTransactions().pu
 register("staff mode", STAFF_MODE_RETENTION_DAYS, lambda days : StaffModeTransactions().purge_older_than(
 	datetime.now(timezone.utc) - timedelta(days=days)))
 register("moderation cases", CASE_RETENTION_DAYS, lambda days : CaseTransactions().purge_older_than(days))
+register("deleted forum posts", DELETED_POST_RETENTION_DAYS, lambda days : ForumThreadTransactions().purge_deleted(days))
 register("daily counters", COUNTER_RETENTION_DAYS, lambda days : CounterTransactions().purge_before(
 	datetime.now(timezone.utc).date() - timedelta(days=days)))
 
