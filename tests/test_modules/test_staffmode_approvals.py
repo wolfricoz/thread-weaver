@@ -133,6 +133,7 @@ class TestAnswering(ApprovalCase) :
 		await self.start()
 		self.assertIn("You denied", await self.clicks(OWNER, approve=False))
 		self.assertFalse(self.elevated())
+		self.assertTrue(self.sent[MOD][-1][0].endswith("\nYour request for staff mode was denied."), self.sent[MOD][-1][0])
 		self.assertIn("Denied by", next(iter(self.changed.values()))["content"])
 		self.assertIn("answered already", await self.clicks(APPROVER))
 		self.assertFalse(self.elevated())
@@ -210,6 +211,15 @@ class TestAnswering(ApprovalCase) :
 		self.assertIn("couldn't start", next(iter(self.changed.values()))["content"])
 
 
+	async def test_denied_with_a_command(self) :
+		await self.set_up()
+		for work in (lambda : Approvals.end(self.owner, MOD), lambda : Approvals.end_all(self.owner)) :
+			await self.start()
+			await self.settled(work())
+			self.assertEqual(self.session().status, "denied")
+			self.assertTrue(self.sent[MOD][-1][0].endswith("\nYour request for staff mode was denied."), self.sent[MOD][-1][0])
+
+
 class TestSilence(ApprovalCase) :
 
 	async def test_no_answer_is_a_no(self) :
@@ -222,7 +232,7 @@ class TestSilence(ApprovalCase) :
 		await self.looked()
 		self.assertEqual(self.session().status, "denied")
 		self.assertIn("nobody answered", next(iter(self.changed.values()))["content"])
-		self.assertIn("nobody answered", self.sent[MOD][-1][0])
+		self.assertIn("was denied: nobody answered within 15 minutes.", self.sent[MOD][-1][0])
 		self.assertIn("answered already", await self.clicks(APPROVER))
 
 	async def test_a_late_click(self) :

@@ -180,7 +180,8 @@ async def _deny(guild: discord.Guild, row: StaffModeSessions, by: int | None, wh
 		raise StaffModeError("This request was answered already.")
 	log(guild, f"The request of <@{row.member_id}> for {'more ' if row.extends_id else ''}staff mode was denied"
 	           + (f" by <@{by}>." if by else f": {why}."))
-	Queue().add(Sessions.tell(guild, row.member_id, f"Your request for staff mode was denied: {why}."), priority=1)
+	Queue().add(Sessions.tell(guild, row.member_id, f"Your request for {'more ' if row.extends_id else ''}staff mode was denied"
+	                                                + ("." if by else f": {why}.")), priority=1)
 
 
 def withdraw(guild: discord.Guild, member_id: int) -> bool :
