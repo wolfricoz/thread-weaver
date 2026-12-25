@@ -1,7 +1,6 @@
 """Tests for how long ticket transcripts are stored and who may read them (classes/tickets/TranscriptRetention.py and
 api/transcripts.py, overhaul item 07-6)."""
 import unittest
-import zlib
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -14,7 +13,7 @@ from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.permissions import ModuleChecks
 from classes.support import RetentionPolicy
-from classes.tickets import Tickets, TranscriptRetention, TranscriptSettings, Transcripts
+from classes.tickets import Tickets, TranscriptCrypto, TranscriptMarks, TranscriptRetention, TranscriptSettings, TranscriptTerms, Transcripts
 from database.database import Servers, TicketTypes
 from database.transactions.CaseTransactions import CaseTransactions
 from database.transactions.TicketTransactions import TicketTransactions
@@ -25,7 +24,7 @@ from tasks.TranscriptTask import TranscriptTask
 from tests.test_modules.api_helpers import (GUILD as API_GUILD, MEMBER as API_MEMBER, OTHER, ROLE, STAFF, STAFF_ROLE, SetupApiTestCase,
                                             SetupApiTests, TEXT)
 from tests.test_modules.test_ticket_panels import GUILD, HELPER, LOBBY, MEMBER, MEMBER_2, OWNER, STAFF_ROOM
-from tests.test_modules.test_transcripts import TranscriptCase
+from tests.test_modules.test_transcripts import KEY, TranscriptCase
 
 YEAR = 365
 # In quotes, so that the helper that reads answers as JSON can read this one too.
@@ -38,10 +37,10 @@ def now() -> datetime :
 
 def save(server_id, number, opener=MEMBER, days=730, age=0, left=None, type_id=None, source=Tickets.PANEL, html=HTML) -> None :
 	"""A transcript that was made `age` days ago and goes in `left` days."""
-	made = now() - timedelta(days=age)
+	made, sealed = now() - timedelta(days=age), TranscriptCrypto.pack(html, server_id, number)
 	TranscriptTransactions().save(
-		server_id, number, source=source, type_name="Help", type_id=type_id, opener_id=opener, html=zlib.compress(html), size=9,
-		created_at=made, days=days, expires_at=made + timedelta(days=days) if left is None else now() + timedelta(days=left))
+		server_id, number, source=source, type_name="Help", type_id=type_id, opener_id=opener, html=sealed, size=len(sealed),
+		key_id=TranscriptCrypto.key_id_of(sealed), created_at=made, days=days, expires_at=made + timedelta(days=days) if left is None else now() + timedelta(days=left))
 
 
 class RetentionCase(TranscriptCase) :
@@ -49,7 +48,7 @@ class RetentionCase(TranscriptCase) :
 	def setUp(self) :
 		super().setUp()
 		self.approve()
-		self.bot = SimpleNamespace(get_guild=lambda i : self.guild if i == GUILD else None)
+		self.bot = SimpleNamespace(get_guild=lambda i : self.guild if i == GUILD else None, guilds=[self.guild])
 
 	def left(self) -> dict[int, int] :
 		"""How many days each transcript still has."""
@@ -97,7 +96,7 @@ class TestPeriods(RetentionCase) :
 		self.set(period=90)
 		before = self.stored()[0].expires_at
 		later = now() + timedelta(days=5)
-		self.assertEqual(TranscriptTransactions().settle(GUILD, 90, later + timedelta(days=30)), [])
+		self.assertEqual(TranscriptTransactions().settle(GUILD, 90, later + timedelta(days=30), marks=False), [])
 		self.assertEqual(self.stored()[0].expires_at, before)
 
 	def test_changing_your_mind_loses_nothing(self) :
@@ -111,26 +110,30 @@ class TestPeriods(RetentionCase) :
 		self.assertEqual(self.left()[2], 630)
 
 	async def test_premium_that_ends(self) :
-		save(GUILD, 1, days=10 * YEAR, age=6 * YEAR)
-		save(GUILD, 2, days=10 * YEAR, age=YEAR)
+		"""Marks fall back to the server's period, with 30 days' notice."""
+		save(GUILD, 1, age=6 * YEAR, left=9)
+		save(GUILD, 2, age=YEAR)
+		save(GUILD, 3, age=YEAR)
 		with patch.object(AccessControl(), "premium", [GUILD]) :
-			self.set(period=10 * YEAR)
+			for number in (1, 2) :
+				TranscriptMarks.mark(self.by(OWNER), 10 * YEAR, "A dispute", number=number)
 			await TranscriptRetention.apply_periods(self.bot)
-			self.assertEqual(self.left(), {1 : 4 * YEAR, 2 : 9 * YEAR})
+			self.assertEqual(self.left(), {1 : 4 * YEAR, 2 : 9 * YEAR, 3 : YEAR})
 			self.assertEqual(self.dms, [])
 		await TranscriptRetention.apply_periods(self.bot)
 		await self.drain()
-		self.assertEqual(self.left(), {1 : 30, 2 : 4 * YEAR})
+		self.assertEqual(self.left(), {1 : 30, 2 : YEAR, 3 : YEAR})
 		(user, message), = self.dms
 		self.assertEqual(user, OWNER)
-		self.assertIn("stored for 5 years, so 2 transcripts", message["content"])
-		self.assertIn("stored for 5 years, so 2 transcripts", self.logged())
+		self.assertIn("only count with premium, so 2 transcripts that you already have go sooner", message["content"])
+		self.assertIn("get premium back before that day", message["content"])
+		self.assertIn("only count with premium", self.logged())
 		await TranscriptRetention.apply_periods(self.bot)
 		await self.drain()
 		self.assertEqual(len(self.dms), 1, "warned once")
 		with patch.object(AccessControl(), "premium", [GUILD]) :
 			await TranscriptRetention.apply_periods(self.bot)
-		self.assertEqual(self.left(), {1 : 4 * YEAR, 2 : 9 * YEAR}, "premium is back")
+		self.assertEqual(self.left(), {1 : 4 * YEAR, 2 : 9 * YEAR, 3 : YEAR}, "premium is back")
 
 	async def test_the_hourly_task(self) :
 		task = TranscriptTask.__new__(TranscriptTask)
@@ -200,14 +203,22 @@ BASE = f"/transcripts/{API_GUILD}"
 class TestRoutes(SetupApiTests, SetupApiTestCase) :
 	ROUTERS = ("transcripts_router",)
 	CALLS = [("GET", BASE, None), ("GET", f"{BASE}/settings", None), ("PUT", f"{BASE}/settings", {"dm" : False}),
-	         ("GET", f"{BASE}/1", None)]
-	FOREIGN = [("GET", f"{BASE}/2", None), ("PUT", f"{BASE}/settings", {"channel_id" : 1201})]
+	         ("GET", f"{BASE}/1", None), ("GET", f"{BASE}/switch", None),
+	         ("PUT", f"{BASE}/switch", {"on" : True, "days" : 730, "accept_terms" : TranscriptTerms.VERSION}),
+	         ("GET", f"{BASE}/deleted", None), ("PUT", f"{BASE}/1/mark", {"days" : 3650, "reason" : "A dispute"}),
+	         ("DELETE", f"{BASE}/1/mark", None), ("PUT", f"{BASE}/members/77/mark", {"days" : 3650, "reason" : "A dispute"}),
+	         ("DELETE", f"{BASE}/members/77/mark", None), ("POST", f"{BASE}/1/delete", {"reason" : "By mistake"})]
+	FOREIGN = [("GET", f"{BASE}/2", None), ("PUT", f"{BASE}/2/mark", {"days" : 3650, "reason" : "x"}), ("DELETE", f"{BASE}/2/mark", None),
+	           ("POST", f"{BASE}/2/delete", {"reason" : "x"}), ("PUT", f"{BASE}/settings", {"channel_id" : 1201})]
 
 	def setUp(self) :
 		super().setUp()
 		pending = patch.object(Pending, "is_pending", return_value=False)
 		pending.start()
 		self.addCleanup(pending.stop)
+		keys = patch.dict("os.environ", {TranscriptCrypto.KEY : KEY, TranscriptCrypto.OLD_KEYS : ""})
+		keys.start()
+		self.addCleanup(keys.stop)
 		for guild in (self.guild, self.other) :
 			for channel in guild.channels :
 				channel.permissions_for = lambda who : discord.Permissions.none() if isinstance(who, discord.Role) \
@@ -266,12 +277,63 @@ class TestRoutes(SetupApiTests, SetupApiTestCase) :
 		with patch.object(AccessControl(), "premium", []) :
 			answer = self.ok("PUT", f"{BASE}/settings", {"channel_id" : str(TEXT), "days" : 1825, "dm" : False})
 			self.assertEqual((answer["channel_id"], answer["days"], answer["dm"]), (str(TEXT), 1825, False))
-			self.assertEqual(answer["limits"], {"least" : 30, "most" : 1825, "premium" : 3650})
-			self.refused("PUT", f"{BASE}/settings", {"days" : 1826}, says="10 years with premium")
+			self.assertEqual(answer["limits"], {"least" : 30, "most" : 1825, "marked" : 3650})
+			self.refused("PUT", f"{BASE}/settings", {"days" : 1826}, says="5 years at most")
 			self.refused("PUT", f"{BASE}/settings", {}, says="Nothing to change")
 			self.refused("PUT", f"{BASE}/settings", {"days" : 10 ** 30})
-		self.assertEqual(self.ok("PUT", f"{BASE}/settings", {"days" : 3650})["days"], 3650, "with premium")
+		self.refused("PUT", f"{BASE}/settings", {"days" : 3650}, says="5 years at most")  # with premium, only a mark
 		self.assertIsNone(self.ok("PUT", f"{BASE}/settings", {"channel_id" : None})["channel_id"])
+
+	def test_the_switch(self) :
+		answer = self.ok("GET", f"{BASE}/switch")
+		self.assertEqual((answer["on"], answer["days"], answer["terms"]["accepted"], answer["problem"]), (False, None, None, None))
+		self.assertEqual(answer["limits"], {"least" : 30, "most" : 1825, "suggested" : 730})
+		self.assertEqual((answer["terms"]["text"], answer["terms"]["version"]), (TranscriptTerms.TEXT, TranscriptTerms.VERSION))
+		path, version = f"{BASE}/switch", TranscriptTerms.VERSION
+		self.refused("PUT", path, {"on" : True, "days" : 730}, says="accept_terms")
+		self.refused("PUT", path, {"on" : True, "accept_terms" : version}, says="days")
+		self.refused("PUT", path, {"on" : True, "days" : 730, "accept_terms" : version + 1}, says="Read them again")
+		self.refused("PUT", path, {"on" : True, "days" : 3650, "accept_terms" : version}, says="5 years at most")
+		self.refused("PUT", path, {"on" : False}, says="off already")
+		self.refused("PUT", path, {"on" : True, "days" : 730, "accept_terms" : version}, user=API_MEMBER, status=403)
+		answer = self.ok("PUT", path, {"on" : True, "days" : 730, "accept_terms" : version})
+		self.assertEqual((answer["on"], answer["days"], answer["terms"]["accepted"]["version"], answer["message"]), (True, 730, version, ""))
+		self.assertIsInstance(answer["terms"]["accepted"]["by_id"], str)
+		with patch.dict("os.environ", {TranscriptCrypto.KEY : ""}) :
+			self.assertIn("no valid key", self.ok("GET", path)["problem"])
+		self.assertFalse(self.ok("PUT", path, {"on" : False})["on"])
+
+	def test_marking(self) :
+		path, mark = f"{BASE}/1/mark", {"days" : 3650, "reason" : "A dispute"}
+		with patch.object(AccessControl(), "premium", []) :
+			self.refused("PUT", path, mark, says="needs premium")
+		with patch.object(AccessControl(), "premium", [API_GUILD]) :
+			answer = self.ok("PUT", path, mark)
+			self.assertEqual((answer["mark"]["reason"], answer["mark"]["until"]), ("A dispute", answer["expires_at"]))
+			self.refused("PUT", path, mark, user=API_MEMBER, status=404)
+			self.assertIsNone(self.ok("DELETE", path)["mark"])
+			self.assertIn("#1", self.ok("PUT", f"{BASE}/members/77/mark", mark)["message"])
+			self.assertIsNotNone(self.ok("GET", BASE)["transcripts"][0]["mark"])
+			self.ok("DELETE", f"{BASE}/members/77/mark")
+			self.refused("PUT", f"{BASE}/members/78/mark", mark, says="no stored transcript")
+
+	def test_deleting(self) :
+		path = f"{BASE}/1/delete"
+		self.refused("POST", path, {"reason" : "x"}, user=API_MEMBER, status=404)
+		self.refused("POST", path, {"reason" : " "}, says="Write down why")
+		self.refused("POST", path, {"reason" : "x", "images_only" : True}, says="no images")
+		self.assertIn("Deleted the transcript of ticket #1", self.ok("POST", path, {"reason" : "By mistake"}, status=200)["message"])
+		self.refused("GET", f"{BASE}/1", status=404)
+		answer = self.ok("GET", f"{BASE}/deleted")
+		self.assertEqual((answer["total"], answer["deleted"][0]["number"], answer["deleted"][0]["reason"]), (1, 1, "By mistake"))
+		self.refused("GET", f"{BASE}/deleted", user=API_MEMBER, status=403)
+
+	def test_one_that_cant_be_read(self) :
+		with patch.dict("os.environ", {TranscriptCrypto.KEY : "ab" * 32}) :
+			self.assertFalse(self.ok("GET", BASE)["transcripts"][0]["readable"])
+			self.refused("GET", f"{BASE}/1", says="don't have the key")
+			self.ok("POST", f"{BASE}/1/delete", {"reason" : "It can't be read"}, status=200)
+		self.assertEqual(self.ok("GET", BASE)["total"], 0)
 
 	def test_waiting_for_approval(self) :
 		with patch.object(Pending, "is_pending", return_value=True) :

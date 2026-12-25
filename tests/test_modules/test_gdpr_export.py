@@ -29,7 +29,7 @@ from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Au
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
 	RolePanels, RoleSyncPairs, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Staff, \
 	StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StarboardEntries, SuggestionVotes, \
-	Suggestions, Tags, TicketTranscripts, TicketTypes, Tickets  # noqa: E402
+	Suggestions, Tags, TicketTranscripts, TicketTypes, Tickets, TranscriptDeletions, TranscriptServers  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
@@ -53,6 +53,7 @@ NOT_A_MEMBER = {
 	"embed_id" : "a saved embed",
 	"rule_id" : "an automod rule", "case_id" : "a row in mod_cases",
 	"member_count" : "a number of members",
+	"transcript_id" : "a row in ticket_transcripts",
 	"channel_id" : "a channel", "message_id" : "the bot's own message",
 	"staff_role_id" : "a role", "parent_id" : "a channel",
 	"old_channel_id" : "a channel", "new_channel_id" : "a channel",
@@ -133,7 +134,9 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    Tickets(server_id=HERE, number=offset + 3, type_id=kind.id, opener_id=other, thread_id=thread + 2, source="panel",
 	            claimed_by=member, closed_at=NOW, closed_by=member))
 	add(TicketTranscripts(server_id=HERE, ticket_number=offset + 1, source="panel", type_name=kind.name, type_id=kind.id,
-	                      opener_id=member, html=b"x", size=1, created_at=NOW, days=730, expires_at=NOW + timedelta(days=730)))
+	                      opener_id=member, html=b"x", key_id="0" * 16, size=1, created_at=NOW, days=730, expires_at=NOW + timedelta(days=730)))
+	add(TranscriptDeletions(server_id=HERE, ticket_number=offset + 3, images_only=False, deleted_by=member))
+	add(TranscriptServers(server_id=home, terms_version=1, accepted_by=member, accepted_at=NOW))
 	add(Suggestions(thread_id=thread, server_id=HERE, forum_id=17, author_id=member, status="denied", decided_by=other,
 	                reason="No", decided_at=NOW))
 	add(StarboardEntries(message_id=thread, server_id=HERE, channel_id=17, author_id=member, starboard_channel_id=18,
