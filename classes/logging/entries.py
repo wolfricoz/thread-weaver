@@ -497,6 +497,11 @@ def staff_mode(report: str) -> LogEntry :
 	return LogEntry(f"🔑 {report}")
 
 
+def temporary(report: str) -> LogEntry :
+	"""A temporary role or permission (classes/permissions/Temporary.py). No member, so the ignore lists never hide it."""
+	return LogEntry(f"⏳ {report}")
+
+
 # Kinds in Discord's audit log whose name doesn't read well, for the summary of a staff mode session.
 DONE = {"kick" : "members kicked", "ban" : "members banned", "unban" : "members unbanned", "bot_add" : "bots added",
         "member_prune" : "times inactive members were removed", "member_update" : "members changed",

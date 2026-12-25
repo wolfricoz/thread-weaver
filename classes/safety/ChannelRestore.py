@@ -28,7 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from classes.logging import entries
 from classes.logging.AuditLogs import RESTORED
 from classes.logging.LogRouter import LogCategory, LogRouter
-from classes.permissions import Overrides
+from classes.permissions import Overrides, Temporary
 from classes.permissions.Overrides import MEMBER, ROLE, Override
 from classes.permissions.Roles import safe_name
 from classes.safety import Panic, ServerSnapshots
@@ -108,7 +108,8 @@ def fitted(guild: discord.Guild, snapshot: Snapshot, channel_id: int) -> tuple[O
 	mine = guild.me.guild_permissions
 	held = ~0 if mine.administrator else mine.value & ~Overrides.bits("manage_roles")
 	found, lacking = {}, 0
-	for target, override in snapshot.overrides(channel_id).items() :
+	saved = Temporary.without_ended(guild.id, channel_id, snapshot.overrides(channel_id), snapshot.taken_at)
+	for target, override in saved.items() :
 		if target.kind != MEMBER and guild.get_role(target.id) is None :
 			continue
 		if target.id == StaffMode.role_id(guild.id) :
