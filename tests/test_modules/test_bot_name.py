@@ -14,6 +14,9 @@ from project.data import BOT_NAME
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NAMES = ("banwatch", "ban watch", "ageverifier", "forum manager", "thread weaver")
 SKIPPED = {"project/data.py", "modules/Support.py"}
+# Member standing asks Banwatch for a ban count, so these mean the other bot. Only that name, and only here.
+MEANS_BANWATCH = {"api/standing.py", "classes/banwatch.py", "classes/standing/Levels.py", "modules/Standing.py",
+                  "resources/configs/ConfigMapping.py", "views/moderation/StandingBlock.py"}
 
 
 def docstring_nodes(tree) :
@@ -47,7 +50,8 @@ class TestBotName(unittest.TestCase) :
 					text = node.value.lower()
 					if "github.io/" in text :
 						continue  # repository URLs, not names
-					found += [f"{path}:{node.lineno}: {name}" for name in NAMES if name in text]
+					found += [f"{path}:{node.lineno}: {name}" for name in NAMES
+					          if name in text and not (name == "banwatch" and path in MEANS_BANWATCH)]
 		self.assertEqual(found, [], "use project.data.BOT_NAME instead")
 
 	def test_codename_is_not_the_public_name(self) :
