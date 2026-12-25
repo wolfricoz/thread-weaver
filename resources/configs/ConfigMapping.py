@@ -79,6 +79,20 @@ class ConfigMapping(StrEnum) :
 	POINTS_TIMEOUT = "POINTS_TIMEOUT"
 	POINTS_KICK = "POINTS_KICK"
 
+	# === Member standing (section 15; written by /standing) ===
+	STANDING_PILLAR_DAYS = "STANDING_PILLAR_DAYS"
+	STANDING_PILLAR_CLEAN_DAYS = "STANDING_PILLAR_CLEAN_DAYS"
+	STANDING_PILLAR_CREDITS = "STANDING_PILLAR_CREDITS"
+	STANDING_OUTSTANDING_DAYS = "STANDING_OUTSTANDING_DAYS"
+	STANDING_OUTSTANDING_CLEAN_DAYS = "STANDING_OUTSTANDING_CLEAN_DAYS"
+	STANDING_GOOD_DAYS = "STANDING_GOOD_DAYS"
+	STANDING_GOOD_CLEAN_DAYS = "STANDING_GOOD_CLEAN_DAYS"
+	STANDING_WATCH_POINTS = "STANDING_WATCH_POINTS"
+	STANDING_WATCH_DAYS = "STANDING_WATCH_DAYS"
+	STANDING_CONCERN_DAYS = "STANDING_CONCERN_DAYS"
+	STANDING_REPEAT_ESCALATIONS = "STANDING_REPEAT_ESCALATIONS"
+	STANDING_REPEAT_DAYS = "STANDING_REPEAT_DAYS"
+
 	# === Server time zone (section 13; read and written through classes/kernel/ServerTime.py) ===
 	TIMEZONE = "TIMEZONE"
 
@@ -188,7 +202,19 @@ case_settings = [
 	ConfigMapping.CASE_DM_KICK_TEXT,
 	ConfigMapping.POINTS_WARN,
 	ConfigMapping.POINTS_TIMEOUT,
-	ConfigMapping.POINTS_KICK
+	ConfigMapping.POINTS_KICK,
+	ConfigMapping.STANDING_PILLAR_DAYS,
+	ConfigMapping.STANDING_PILLAR_CLEAN_DAYS,
+	ConfigMapping.STANDING_PILLAR_CREDITS,
+	ConfigMapping.STANDING_OUTSTANDING_DAYS,
+	ConfigMapping.STANDING_OUTSTANDING_CLEAN_DAYS,
+	ConfigMapping.STANDING_GOOD_DAYS,
+	ConfigMapping.STANDING_GOOD_CLEAN_DAYS,
+	ConfigMapping.STANDING_WATCH_POINTS,
+	ConfigMapping.STANDING_WATCH_DAYS,
+	ConfigMapping.STANDING_CONCERN_DAYS,
+	ConfigMapping.STANDING_REPEAT_ESCALATIONS,
+	ConfigMapping.STANDING_REPEAT_DAYS,
 ]
 
 # Set with /automod, not /config.
@@ -349,6 +375,19 @@ docs = {
 	ConfigMapping.RAID_QUIET_MINUTES: "After how many quiet minutes raid protection ends by itself: 1 to 1440. If you never set it, 10. Set it with `/raid settings`.",
 	ConfigMapping.RAID_PANIC: "Whether a raid also switches panic mode on: `ENABLED` or `DISABLED` (default). Set it with `/raid settings`.",
 	ConfigMapping.RAID_CHANNELS: "The channels that are locked during a raid. Set them with `/raid channel`.",
+	# === Member standing ===
+	ConfigMapping.STANDING_PILLAR_DAYS: "How many days a member has to be in the server for *Pillar of the community*: 365 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_PILLAR_CLEAN_DAYS: "How many days without a case *Pillar of the community* takes: 365 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_PILLAR_CREDITS: "How many solved-answer credits *Pillar of the community* takes: 25 by default, 0 for none. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_OUTSTANDING_DAYS: "How many days a member has to be in the server for *Outstanding*: 180 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_OUTSTANDING_CLEAN_DAYS: "How many days without a case *Outstanding* takes: 180 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_GOOD_DAYS: "How many days a member has to be in the server for *Good standing*: 30 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_GOOD_CLEAN_DAYS: "How many days without a case *Good standing* takes: 90 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_WATCH_POINTS: "From how many infraction points a member is on *Watch*: 1 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_WATCH_DAYS: "How many days a warning keeps a member on *Watch*: 30 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_CONCERN_DAYS: "How many days a timeout or kick keeps a member on *Concern*: 90 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_REPEAT_ESCALATIONS: "After how many automatic punishments from `/escalation` a member is a *Repeat offender*: 3 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_REPEAT_DAYS: "How many days those automatic punishments count: 90 by default. Set it with `/standing settings`. This isn't available yet.",
 	# === Automod rules ===
 	ConfigMapping.AUTOMOD_RETENTION_DAYS: "How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.",
 	# === Engagement ===

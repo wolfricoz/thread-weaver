@@ -55,7 +55,7 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	POST   /keepalive/{guildid}                                     manage_threads
 	DELETE /keepalive/{guildid}/{targetid}                          manage_threads
 
-	Automod, cases, staff groups and safety: moderation.py, safety.py
+	Automod, cases, staff groups and safety: moderation.py, standing.py, safety.py
 	GET    /automod/{guildid}                                       automod.manage
 	POST   /automod/{guildid}/rules                                 automod.manage
 	PUT    /automod/{guildid}/rules/{ruleid}                        automod.manage
@@ -65,6 +65,8 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	PUT    /moderation/{guildid}                                    cases.settings
 	PUT    /moderation/{guildid}/escalation/{points}                cases.settings
 	DELETE /moderation/{guildid}/escalation/{points}                cases.settings
+	GET    /standing/{guildid}                                      cases.settings; 422 until the feature is approved
+	PUT    /standing/{guildid}                                      cases.settings
 	GET    /staff/{guildid}                                         manage_guild
 	POST   /staff/{guildid}/{group}/roles                           owner
 	DELETE /staff/{guildid}/roles/{roleid}                          owner
@@ -161,6 +163,7 @@ from .embeds import router as embeds_router
 from .forums import router as forums_router
 from .moderation import router as moderation_router
 from .safety import router as safety_router
+from .standing import router as standing_router
 from .logging import router as logging_router
 from .settings import router as settings_router
 from .roles import router as roles_router
@@ -174,5 +177,6 @@ from .analytics import router as analytics_router
 
 __all__ = ["status_router", "sentry_router", "premium_router", "config_router", "modules_router",
            "embeds_router", "forums_router", "moderation_router", "safety_router",
+           "standing_router",
            "logging_router", "settings_router", "roles_router", "automation_router", "tickets_router",
            "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router"]
