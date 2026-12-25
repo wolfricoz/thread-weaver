@@ -21,6 +21,9 @@ It talks to Discord, so it belongs in the queue. Which one to call:
 Reading: member_cases(), find_case(), history_lines() and Escalation.active_points(). A feature with more to show in
 /history (automod infractions) adds a section with add_history_section().
 
+A case is deleted 3 years after it was opened, with its earlier reasons and the automod infractions that led to it
+(RetentionPolicy.py). Everything that looks up a case can find that it's gone.
+
 There is no ban, here or anywhere in this bot. Reasons are never written to the bot's own log files.
 """
 import asyncio

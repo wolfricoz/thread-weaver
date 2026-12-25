@@ -165,8 +165,8 @@ register("Server settings that name you", lambda user_id : [
 
 
 # == Cases (03) ==
-# Whether a removal should also erase cases, and what a member may read of a staff note, is still to be decided in the
-# GDPR review. Until then they stay, and a note's text isn't shown.
+# They stay after a removal, until 3 years after they were opened (classes/support/RetentionPolicy.py). A staff note's
+# text isn't shown.
 
 def _cases(user_id: int) -> list[Record] :
 	records = []
@@ -188,12 +188,12 @@ def _cases(user_id: int) -> list[Record] :
 
 
 register("Moderation cases", _cases, None, tables=("mod_cases", "mod_case_edits"),
-         on_removal="They stay, so that the server keeps its record of warnings and punishments. "
-                    "Ask the server's staff about them.")
+         on_removal="They stay, so that the server keeps its record of warnings and punishments. A case is deleted 3 years "
+                    "after it was opened. Ask the server's staff about them.")
 
 
 # == Automod infractions (03) ==
-# As with cases, whether a removal erases these is for the GDPR review. Each server's own period deletes them anyway.
+# As with cases, a removal leaves these. Each server's own period deletes them, or the end of the case they led to.
 
 def _automod(user_id: int) -> list[Record] :
 	return [Record(f"{day(row.created_at)}: {Infractions.rule_label(row.rule_type)} in channel {row.channel_id}, "
@@ -203,7 +203,8 @@ def _automod(user_id: int) -> list[Record] :
 
 register("Automod rules you broke", _automod, None, tables=("automod_infractions",),
          on_removal="They stay, so that the server can see patterns, until the server's own period is over: a year by "
-                    "default and at most two, or as long as the case they led to. What you wrote is never stored.")
+                    "default and at most two. One that led to a case is deleted together with that case, 3 years after the "
+                    "case was opened. What you wrote is never stored.")
 
 
 # == AFK (13) ==

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from database.transactions.BoostTransactions import BoostTransactions
+from database.transactions.CaseTransactions import CaseTransactions
 from database.transactions.CounterTransactions import CounterTransactions
 from database.transactions.PermissionChangeTransactions import PermissionChangeTransactions
 from database.transactions.RestoredChannelTransactions import RestoredChannelTransactions
@@ -36,9 +37,11 @@ BOOST_RETENTION_DAYS = 90
 COUNTER_RETENTION_DAYS = 730
 # Ticket records, counted from when the ticket closed (runbook 07-3: 90 days).
 TICKET_RETENTION_DAYS = 90
-# Who had staff mode, why, who approved it and what they did, counted from the request (runbook 17: 1 year is PROPOSED,
-# still open for the GDPR review).
+# Who had staff mode, why, who approved it and what they did, counted from the request: 1 year.
 STAFF_MODE_RETENTION_DAYS = 365
+# Moderation cases, counted from when they were opened: 3 years. A timeout lasts 28 days at most and Discord ends it, so
+# no punishment is still running by then.
+CASE_RETENTION_DAYS = 1095
 # Today's file is log.txt; rotated ones are log.txt.MM-DD-YYYY. Files from before 01-12 are log-MM-DD-YYYY.txt.
 _DATED_LOG = re.compile(r"^log(?:-(\d{2}-\d{2}-\d{4})\.txt|\.txt\.(\d{2}-\d{2}-\d{4}))$")
 
@@ -117,6 +120,7 @@ register("boosts", BOOST_RETENTION_DAYS, lambda days : BoostTransactions().purge
 register("tickets", TICKET_RETENTION_DAYS, lambda days : TicketTransactions().purge_closed(days))
 register("staff mode", STAFF_MODE_RETENTION_DAYS, lambda days : StaffModeTransactions().purge_older_than(
 	datetime.now(timezone.utc) - timedelta(days=days)))
+register("moderation cases", CASE_RETENTION_DAYS, lambda days : CaseTransactions().purge_older_than(days))
 register("daily counters", COUNTER_RETENTION_DAYS, lambda days : CounterTransactions().purge_before(
 	datetime.now(timezone.utc).date() - timedelta(days=days)))
 

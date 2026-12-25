@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 from discord.app_commands import Choice
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import OperationalError
 
 from database.database import create_bot_database, drop_bot_database
@@ -26,8 +27,9 @@ from classes.logging.LogRouter import LogCategory, MAX_FILE_BYTES  # noqa: E402
 from classes.moderation import Cases, PunishmentDMs  # noqa: E402
 from classes.moderation.Cases import CaseNotSaved, CaseRefused  # noqa: E402
 from classes.moderation.PunishmentDMs import DmStatus  # noqa: E402
-from classes.support import Durations  # noqa: E402
+from classes.support import Durations, RetentionPolicy  # noqa: E402
 from data.enums.Cases import CaseSource, CaseType  # noqa: E402
+from database.database import AutomodInfractions, ModCaseEdits, ModCases  # noqa: E402
 from database.transactions.CaseTransactions import CaseTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules import Moderation  # noqa: E402
@@ -118,6 +120,64 @@ class CaseTestCase(unittest.TestCase) :
 
 	def logged(self) :
 		return [call.args[2].text for call in self.log.call_args_list]
+
+
+class TestRetention(CaseTestCase) :
+	"""Cases go 3 years after they were opened, with everything that hangs on them."""
+
+	def purge(self) -> int :
+		purge = next(p for p in RetentionPolicy.registered() if p.name == "moderation cases")
+		return purge.run(purge.days)
+
+	def opened(self, number, ago: timedelta) -> None :
+		with CaseTransactions().createsession() as session, session.begin() :
+			session.execute(update(ModCases).where(ModCases.number == number).values(
+				created_at=datetime.now(timezone.utc) - ago))
+
+	def count(self, model) -> int :
+		with CaseTransactions().createsession() as session :
+			return session.scalar(select(func.count()).select_from(model))
+
+	def test_old_cases_go_with_their_edits_and_infractions(self) :
+		old, recent = self.open().case, self.open().case
+		for case in (old, recent) :
+			CaseTransactions().set_reason(case.id, MOD, "Changed later")
+			with CaseTransactions().createsession() as session, session.begin() :
+				session.add(AutomodInfractions(server_id=GUILD, member_id=MEMBER, rule_type="words", action="warn", channel_id=1,
+				                               case_id=case.id))
+		with CaseTransactions().createsession() as session, session.begin() :
+			session.add(AutomodInfractions(server_id=GUILD, member_id=MEMBER, rule_type="words", action="log", channel_id=1))
+		self.opened(old.number, timedelta(days=1095, hours=1))
+		self.opened(recent.number, timedelta(days=1094, hours=23))
+		self.assertEqual(self.purge(), 1)
+		self.assertEqual([case.number for case in self.cases()], [recent.number])
+		self.assertEqual((self.count(ModCaseEdits), self.count(AutomodInfractions)), (1, 2))
+		self.assertEqual(self.purge(), 0)
+
+	def test_a_number_is_never_used_again(self) :
+		last = self.open().case.number
+		self.opened(last, timedelta(days=2000))
+		self.assertEqual(self.purge(), 1)
+		self.assertEqual(self.open().case.number, last + 1)
+
+	def test_what_looks_a_case_up_finds_that_it_is_gone(self) :
+		number = self.open().case.number
+		self.opened(number, timedelta(days=2000))
+		self.purge()
+		self.assertIsNone(Cases.find_case(GUILD, number))
+		self.assertIn("No cases.", Cases.history_lines(self.guild, self.member))
+		for change in (lambda : Cases.edit_case(self.mod, number, "x"), lambda : Cases.delete_case(self.mod, number)) :
+			with self.assertRaisesRegex(CaseRefused, f"no case #{number}") :
+				change()
+
+	def test_a_timeout_that_runs_is_not_touched(self) :
+		self.assertLess(Cases.MAX_TIMEOUT, timedelta(days=RetentionPolicy.CASE_RETENTION_DAYS))
+		self.open(CaseType.TIMEOUT, duration=Cases.MAX_TIMEOUT)
+		until = self.member.timed_out_until
+		self.assertEqual(self.purge(), 0)
+		self.opened(1, timedelta(days=2000))
+		self.assertEqual(self.purge(), 1)
+		self.assertEqual((self.member.timed_out_until, self.member.edit.await_count), (until, 1), "Discord ends it, not the bot")
 
 
 class TestOpening(CaseTestCase) :

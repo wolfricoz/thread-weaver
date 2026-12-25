@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -101,3 +101,12 @@ class CaseTransactions(DatabaseTransactions) :
 			result = session.execute(delete(ModCases).where(ModCases.server_id == server_id, ModCases.number == number))
 			self.commit(session)
 			return result.rowcount > 0
+
+	def purge_older_than(self, days: int) -> int :
+		"""Deletes cases opened over `days` ago, whatever happened to them since. Their earlier reasons and the automod
+		infractions that led to them go with them. The counter stays, so their numbers aren't used again."""
+		with self.createsession() as session :
+			result = session.execute(delete(ModCases).where(
+				ModCases.created_at < datetime.now(timezone.utc) - timedelta(days=days)))
+			self.commit(session)
+			return result.rowcount
