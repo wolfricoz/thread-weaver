@@ -1,5 +1,5 @@
 #!/bin/bash
-# Updates the bot: pull, back up the database, migrate it, restart. Stops at the first step that fails, before the
+# Updates the bot: pull, migrate the database, restart. Stops at the first step that fails, before the
 # restart, so the version that is running keeps running. The next run then starts over, also without new commits.
 cd "$(dirname "$0")" || exit 1
 source venv/bin/activate || exit 1
@@ -32,9 +32,6 @@ fi
 
 echo "Updates detected (from $(cat "$PENDING")). Installing dependencies..."
 pip install -r requirements.txt || stop "pip install failed."
-
-echo "Backing up the database..."
-python -m scripts.backup || stop "The backup failed."
 
 echo "Updating the database..."
 alembic upgrade head || stop "The migration failed."

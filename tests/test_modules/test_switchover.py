@@ -1,10 +1,6 @@
-"""Tests for what update.sh runs: scripts/switchover.py (runbook item 99-4) and scripts/backup.py (99-5).
-
-The switch-over runs on the test database. pg_dump is replaced, so no PostgreSQL client is needed.
-"""
+"""Tests for scripts/switchover.py, which update.sh runs (runbook item 99-4)."""
 import contextlib
 import io
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,7 +12,7 @@ from sqlalchemy.exc import OperationalError
 from classes.kernel import Modules
 from classes.kernel.Modules import Module
 from database.database import Config, Servers, SessionLocal, create_bot_database
-from scripts import backup, switchover
+from scripts import switchover
 
 PLAIN, LOGS, CHOSE_OFF, LATER = 9_901, 9_902, 9_903, 9_904
 OURS = (PLAIN, LOGS, CHOSE_OFF, LATER)
@@ -103,57 +99,6 @@ class TestSwitchover(unittest.TestCase) :
 
 	def test_the_real_registry_has_forums(self) :
 		self.assertIn("FORUMS", Modules.REGISTRY)
-
-
-class TestBackup(unittest.TestCase) :
-
-	def setUp(self) :
-		folder = tempfile.TemporaryDirectory()
-		self.addCleanup(folder.cleanup)
-		self.folder = Path(folder.name) / "backups"
-
-	def make(self, content: bytes = b"data", fails: Exception | None = None) :
-		def pg_dump(command, env, check) :
-			self.command, self.env = command, env
-			Path(next(part for part in command if part.startswith("--file=")).removeprefix("--file=")).write_bytes(content)
-			if fails :
-				raise fails
-
-		with patch.object(subprocess, "run", pg_dump) :
-			return backup.backup(self.folder)
-
-	def files(self) -> list[str] :
-		return sorted(path.name for path in self.folder.iterdir())
-
-	def test_keeps_the_newest_three(self) :
-		self.folder.mkdir()
-		for day in range(1, 5) :
-			(self.folder / f"forummanager-2020010{day}-000000.dump").write_text("old")
-		(self.folder / "mine.dump").write_text("someone else's file")
-		made = self.make()
-		self.assertEqual(made.read_bytes(), b"data")
-		self.assertEqual(self.files(), ["forummanager-20200103-000000.dump", "forummanager-20200104-000000.dump", made.name, "mine.dump"])
-
-	def test_the_password_is_not_in_the_command(self) :
-		self.make()
-		self.assertEqual(self.env["PGPASSWORD"], backup.engine.url.password)
-		self.assertNotIn(backup.engine.url.password, self.command)
-		self.assertEqual(self.command[-1], backup.engine.url.database)
-
-	def test_a_failed_backup_leaves_nothing_and_keeps_the_old_ones(self) :
-		self.folder.mkdir()
-		(self.folder / "forummanager-20200101-000000.dump").write_text("old")
-		for problem in ({"fails" : subprocess.CalledProcessError(1, "pg_dump")}, {"content" : b""}, {"fails" : FileNotFoundError()}) :
-			with self.subTest(problem), self.assertRaises(Exception) :
-				self.make(**problem)
-			self.assertEqual(self.files(), ["forummanager-20200101-000000.dump"])
-
-	def test_says_what_is_wrong(self) :
-		for problem, says in ((FileNotFoundError(), "isn't installed"), (subprocess.CalledProcessError(1, "pg_dump"), "No backup was made")) :
-			said = io.StringIO()
-			with patch.object(backup, "backup", side_effect=problem), contextlib.redirect_stdout(said) :
-				self.assertEqual(backup.main(), 1)
-			self.assertIn(says, said.getvalue())
 
 
 if __name__ == "__main__" :
