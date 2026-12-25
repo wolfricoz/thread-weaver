@@ -19,6 +19,7 @@ from classes.automation import Actions  # noqa: E402
 from classes.automation.Actions import AddRole, Delete, React, Reply  # noqa: E402
 from classes.automation.common import Refused  # noqa: E402
 from classes.kernel import StaffScopes  # noqa: E402
+from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Queue import Queue, describe_task  # noqa: E402
 
 GUILD, AUTHOR, BOT, ROLE, EMBED, EMOJI = 1701, 2, 3, 40, 50, 700000000000000000
@@ -43,6 +44,7 @@ class ActionTestCase(unittest.TestCase) :
 		self.addCleanup(Queue().clear)
 		self.addCleanup(patch.stopall)
 		patch.dict(StaffScopes._cache, {GUILD : ()}).start()  # no staff groups
+		patch.dict(ConfigData().data, {str(GUILD) : {}}).start()  # no settings, so no staff mode either
 		self.notice = patch.object(Actions.PermissionNotice, "notify", AsyncMock()).start()
 		self.log = patch.object(Actions.LogRouter, "post").start()
 		self.embed = discord.Embed(title="Saved")
