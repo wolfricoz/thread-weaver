@@ -21,7 +21,7 @@ from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Bo
 	Config, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
 	RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, \
-	Tags, TicketTypes, Tickets
+	Tags, TicketTranscripts, TicketTypes, Tickets
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
@@ -276,6 +276,20 @@ register("Tickets", _tickets, _erase_tickets, tables=("tickets",),
          on_removal="The records of your closed tickets are deleted, and your name is taken off tickets you handled. A ticket "
                     "that is still open needs its record; that goes 90 days after it closes. The threads themselves are on "
                     "Discord: ask the server's staff about them.")
+
+
+# Transcripts wait for the GDPR review themselves (classes/gdpr/Pending.py), so until then there are none.
+
+def _transcripts(user_id: int) -> list[Record] :
+	rows = GdprTransactions().rows(select(TicketTranscripts).where(
+		TicketTranscripts.opener_id == user_id).order_by(TicketTranscripts.id))
+	return [Record(f"Transcript of ticket {row.ticket_number}, {row.type_name}: made {day(row.created_at)}, stored until "
+	               f"{day(row.expires_at)}", row.server_id) for row in rows]
+
+
+register("Ticket transcripts", _transcripts, lambda user_id : GdprTransactions().apply(
+	delete(TicketTranscripts).where(TicketTranscripts.opener_id == user_id)), tables=("ticket_transcripts",),
+         on_removal="The transcripts of your tickets are deleted.")
 
 
 # Blocks have no end date yet; proposed for the GDPR review: kept until staff lift them.

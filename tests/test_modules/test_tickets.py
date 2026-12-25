@@ -598,8 +598,13 @@ class TestPrivacy(LifecycleCase) :
 	def test_no_column_for_what_was_said(self) :
 		columns = {column.name for column in Row.__table__.columns}
 		self.assertEqual(columns & {"content", "message", "answers", "form", "transcript", "html"}, set())
+
+	async def test_what_was_said_isnt_stored_while_transcripts_wait_for_approval(self) :
+		ticket, thread = await self.open()
+		await Tickets.close(ticket, thread, self.by(HELPER), None)
+		await self.drain()
 		with self.rows.createsession() as session :
-			self.assertIsNone(session.scalar(text("SELECT to_regclass('ticket_transcripts')")))
+			self.assertEqual(session.scalar(text("SELECT count(*) FROM ticket_transcripts")), 0)
 
 	async def test_module_off(self) :
 		kind = self.type()

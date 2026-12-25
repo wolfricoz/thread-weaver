@@ -162,6 +162,15 @@ Where the weekly digest is posted, every Monday at 09:00 in the server's time zo
 
 ### MODMAIL_ANONYMOUS
 Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.
+
+### TRANSCRIPT_CHANNEL
+Where the transcript of a closed ticket is posted. Pick a channel that only staff can see. Set it with `/ticket transcripts settings`. This isn't available yet.
+
+### TRANSCRIPT_DAYS
+How many days I store the transcript of a closed ticket: 730 (2 years) by default, from 30 up to 1825 (5 years), or 3650 (10 years) with premium. Set it with `/ticket transcripts settings`. This isn't available yet.
+
+### TRANSCRIPT_DM
+Toggle for sending members a copy of the transcript by DM when their ticket closes. On by default. Set it with `/ticket transcripts settings`. This isn't available yet.
 <h2>Safety</h2>
 
 ### SAFETY_ALERT_CHANNEL

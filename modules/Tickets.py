@@ -16,7 +16,8 @@ from classes.kernel.StaffScopes import MANAGE_TICKETS, has_scope, require_scope
 from classes.permissions.Roles import safe_name
 from classes.roles.RolePicks import say
 from classes.support.Transformers import TextChannelOption, ThreadParentOption
-from classes.tickets import Panels, Tickets
+from classes.tickets import Panels, Tickets, TranscriptSettings
+from classes.tickets import Transcripts  # noqa: F401  (makes them when a ticket closes)
 from database.database import TicketPanels, Tickets as Ticket, TicketTypes
 from database.transactions.TicketTransactions import TicketTransactions
 from views.tickets.TicketControls import MAX_REASON
@@ -100,6 +101,7 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 
 	panel = app_commands.Group(name="panel", description="The messages with buttons that open tickets")
 	type = app_commands.Group(name="type", description="The kinds of ticket: who handles them and where they go")
+	transcripts = app_commands.Group(name="transcripts", description="Copies of what was said in closed tickets")
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
@@ -386,6 +388,37 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 		lines += ["**Without a panel**", *(self._line(guild, kind) for kind in loose)] if loose else []
 		for page in pages(lines or ["This server has no ticket panels. Make one with `/ticket panel create`."]) :
 			await say(interaction, page)
+
+	# == Transcripts ==
+
+	@transcripts.command(name="settings", description="Pick where transcripts go and how long they're stored")
+	@app_commands.describe(channel="Where to post them; only staff may be able to see it", stored="How long I store them",
+	                       dm="Whether the member gets a copy by DM", no_channel="Set to True to stop posting them in a channel")
+	@app_commands.choices(stored=[Choice(name=TranscriptSettings.describe(period) + (
+		" (premium)" if period > TranscriptSettings.FREE_DAYS else ""), value=period) for period in TranscriptSettings.PERIODS])
+	@require_scope(MANAGE_TICKETS)
+	async def transcripts_settings(self, interaction: discord.Interaction, channel: TextChannelOption | None = None,
+	                               stored: int | None = None, dm: bool | None = None, no_channel: bool = False) :
+		"""
+		This isn't available yet.
+
+		When a ticket closes, I make a transcript: one file with everything that was said and the images, that opens in a
+		browser. It is stored for the period you pick, posted in a channel if you want, and sent to the member. In modmail, the
+		member's copy never has your internal notes.
+
+		Transcripts are stored for 2 years if you don't pick anything, and for 5 years at most, or 10 years with premium.
+		Members are told how long when they open a ticket, so a longer period only counts for new tickets. Use it without
+		options to see the settings.
+
+		Permissions:
+		- Manage Server, or a staff group that can set up tickets
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			TranscriptSettings.need_available()
+			if channel or stored or dm is not None or no_channel :
+				TranscriptSettings.change(interaction.user, channel, stored, dm, no_channel)
+			await say(interaction, TranscriptSettings.show(interaction.guild))
 
 	@staticmethod
 	def _line(guild: discord.Guild, kind: TicketTypes) -> str :

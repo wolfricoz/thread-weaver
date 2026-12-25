@@ -821,6 +821,50 @@ class RestoredChannels(Base) :
 	started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class TicketTranscriptTerms(Base) :
+	"""What a member was told about the transcript when their ticket opened (section 07)."""
+	__tablename__ = "ticket_transcript_terms"
+	# A ticket without this row never gets a transcript: its member was told that nothing is stored.
+	ticket_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("tickets.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	# How long the transcript is stored at most, and whether they get a copy by DM.
+	days: Mapped[int] = mapped_column(BigInteger)
+	dm_copy: Mapped[bool] = mapped_column(Boolean)
+	# When the last transcript was made. Empty, or before the ticket closed: it still has to be made.
+	made_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TicketTranscripts(Base) :
+	"""What was said in a closed ticket (classes/tickets/Transcripts.py, section 07)."""
+	__tablename__ = "ticket_transcripts"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	# Copied from the ticket, whose own record goes after 90 days.
+	ticket_number: Mapped[int] = mapped_column(BigInteger)
+	source: Mapped[str] = mapped_column(String(20))
+	type_name: Mapped[str] = mapped_column(String(40))
+	# Its staff role may read the transcript. None once the type was removed: then only Manage Server.
+	type_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ticket_types.id", ondelete="SET NULL"), nullable=True)
+	opener_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Compressed with zlib, up to 8 MB. Only read when it's asked for: lists don't need it.
+	html: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+	size: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+	# The member was told that it's stored for this many days at most, so a longer period never applies to it.
+	days: Mapped[int] = mapped_column(BigInteger)
+	expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+	# What staff decided about it after an erasure request (classes/tickets/TranscriptErasure.py): why it's kept, or
+	# "release". Empty: nothing.
+	decision: Mapped[str | None] = mapped_column(String(20), nullable=True)
+	decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+	decided_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# While an erasure request runs: when it's deleted unless staff keep it, and when they were warned.
+	erasure_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+	__table_args__ = (UniqueConstraint("server_id", "ticket_number", name="ticket_transcripts_server_id_number_unique"),)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

@@ -27,7 +27,7 @@ from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.permissions.Roles import safe_name
 from classes.templating import fit, render
-from classes.tickets import Panels, Tickets
+from classes.tickets import Panels, Tickets, TranscriptSettings
 from classes.tickets.common import ThreadGone, Window, find_thread, is_bots_private_thread
 from database.database import TicketPanels, Tickets as Ticket, TicketTypes
 from database.transactions.ModmailTransactions import ModmailTransactions
@@ -366,6 +366,8 @@ async def reply_by(ticket_id: int, guild: discord.Guild, by: discord.Member, tex
 	TicketTransactions().touch(thread.id, discord.utils.utcnow())
 	shown = discord.Embed(description=text, colour=FROM_STAFF)
 	shown.set_author(name=f"Sent to the member by {by.display_name}"[:256])
+	if TranscriptSettings.available() :  # the member's copy of the transcript has to show the same name
+		shown.set_footer(text=f"{TranscriptSettings.SEEN_AS}{reply.author.name}")
 	if attachment is not None :
 		shown.add_field(name="File", value=discord.utils.escape_markdown(attachment.filename)[:1024])
 	if not await _note(thread, None, embed=shown) :
