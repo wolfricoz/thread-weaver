@@ -8,16 +8,24 @@ import discord
 from classes.automation.common import Refused, log_changes_by
 from classes.gdpr import Pending
 from classes.kernel.ConfigData import ConfigData
-from classes.standing.Levels import FEATURE, THRESHOLDS
+from classes.standing.Levels import BANWATCH, FEATURE, THRESHOLDS
 from resources.configs.ConfigMapping import ConfigMapping
 
 NOT_YET = "Member standing isn't available yet."
+BANWATCH_NOT_YET = "Asking Banwatch isn't available yet."
 
 
 def check_available() -> None :
 	"""Refuses while the review of this feature isn't approved."""
 	if Pending.is_pending(FEATURE) :
 		raise Refused(NOT_YET)
+
+
+def check_banwatch(on: bool) -> None :
+	"""Refuses switching Banwatch on while that waits (classes/gdpr/Pending.py). Off is always possible."""
+	check_available()
+	if on and Pending.is_pending(BANWATCH) :
+		raise Refused(BANWATCH_NOT_YET)
 
 
 def set_thresholds(by: discord.Member, changes: dict[str, int | None]) -> None :
@@ -42,7 +50,7 @@ def set_thresholds(by: discord.Member, changes: dict[str, int | None]) -> None :
 
 def switch_banwatch(by: discord.Member, on: bool) -> None :
 	"""Whether standing also asks Banwatch how many bans it knows. Off until a server switches it on."""
-	check_available()
+	check_banwatch(on)
 	value = "ENABLED" if on else "DISABLED"
 	_save(by, ConfigMapping.STANDING_BANWATCH, value)
 	log_changes_by(by.guild, by, {ConfigMapping.STANDING_BANWATCH : value})

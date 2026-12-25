@@ -137,40 +137,40 @@ How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escala
 How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.
 
 ### STANDING_PILLAR_DAYS
-How many days a member has to be in the server for *Pillar of the community*: 365 by default. Set it with `/standing settings`. This isn't available yet.
+How many days a member has to be in the server for *Pillar of the community*: 365 by default. Set it with `/standing settings`.
 
 ### STANDING_PILLAR_CLEAN_DAYS
-How many days without a case *Pillar of the community* takes: 365 by default. Set it with `/standing settings`. This isn't available yet.
+How many days without a case *Pillar of the community* takes: 365 by default. Set it with `/standing settings`.
 
 ### STANDING_PILLAR_CREDITS
-How many solved-answer credits *Pillar of the community* takes: 25 by default, 0 for none. Set it with `/standing settings`. This isn't available yet.
+How many solved-answer credits *Pillar of the community* takes: 25 by default, 0 for none. Set it with `/standing settings`.
 
 ### STANDING_OUTSTANDING_DAYS
-How many days a member has to be in the server for *Outstanding*: 180 by default. Set it with `/standing settings`. This isn't available yet.
+How many days a member has to be in the server for *Outstanding*: 180 by default. Set it with `/standing settings`.
 
 ### STANDING_OUTSTANDING_CLEAN_DAYS
-How many days without a case *Outstanding* takes: 180 by default. Set it with `/standing settings`. This isn't available yet.
+How many days without a case *Outstanding* takes: 180 by default. Set it with `/standing settings`.
 
 ### STANDING_GOOD_DAYS
-How many days a member has to be in the server for *Good standing*: 30 by default. Set it with `/standing settings`. This isn't available yet.
+How many days a member has to be in the server for *Good standing*: 30 by default. Set it with `/standing settings`.
 
 ### STANDING_GOOD_CLEAN_DAYS
-How many days without a case *Good standing* takes: 90 by default. Set it with `/standing settings`. This isn't available yet.
+How many days without a case *Good standing* takes: 90 by default. Set it with `/standing settings`.
 
 ### STANDING_WATCH_POINTS
-From how many infraction points a member is on *Watch*: 1 by default. Set it with `/standing settings`. This isn't available yet.
+From how many infraction points a member is on *Watch*: 1 by default. Set it with `/standing settings`.
 
 ### STANDING_WATCH_DAYS
-How many days a warning keeps a member on *Watch*: 30 by default. Set it with `/standing settings`. This isn't available yet.
+How many days a warning keeps a member on *Watch*: 30 by default. Set it with `/standing settings`.
 
 ### STANDING_CONCERN_DAYS
-How many days a timeout or kick keeps a member on *Concern*: 90 by default. Set it with `/standing settings`. This isn't available yet.
+How many days a timeout or kick keeps a member on *Concern*: 90 by default. Set it with `/standing settings`.
 
 ### STANDING_REPEAT_ESCALATIONS
-After how many automatic punishments from `/escalation` a member is a *Repeat offender*: 3 by default. Set it with `/standing settings`. This isn't available yet.
+After how many automatic punishments from `/escalation` a member is a *Repeat offender*: 3 by default. Set it with `/standing settings`.
 
 ### STANDING_REPEAT_DAYS
-How many days those automatic punishments count: 90 by default. Set it with `/standing settings`. This isn't available yet.
+How many days those automatic punishments count: 90 by default. Set it with `/standing settings`.
 
 ### STANDING_BANWATCH
 Toggle: member standing also asks Banwatch how many bans it knows for the member. Off by default. Set it with `/standing banwatch`. This isn't available yet.

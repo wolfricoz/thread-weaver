@@ -49,10 +49,10 @@ Commands: [/automod](commands/AutoMod.md)
 ## Moderation
 
 Staff groups with their own permissions in the bot, and numbered cases for warnings, timeouts, kicks and notes. Points
-can lead to an automatic timeout or kick. `/purge` deletes many messages at once.
+can lead to an automatic timeout or kick. Member standing shows staff at a glance how someone is doing. `/purge` deletes many messages at once.
 
 Commands: [/warn, /timeout, /kick, /note, /history, /case, /escalation](commands/Moderation.md),
-[/staff](commands/Staff.md), [/purge](commands/Purge.md)
+[/staff](commands/Staff.md), [/standing](commands/Standing.md), [/purge](commands/Purge.md)
 
 ## Safety
 

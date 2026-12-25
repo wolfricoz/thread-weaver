@@ -383,7 +383,8 @@ class TestStanding(GdprCase) :
 		self.assertIn("could not be read just now", text.split("== Member standing ==")[1])
 
 	async def test_not_mentioned_before_the_review_is_approved(self) :
-		with patch.object(Levels, "work_out") as work, patch.object(Levels, "bans_of") as bans :
+		with patch("classes.gdpr.Pending.is_pending", return_value=True), patch.object(Levels, "work_out") as work, \
+				patch.object(Levels, "bans_of") as bans :
 			summary, text = await self.copy()
 		work.assert_not_called()
 		bans.assert_not_called()

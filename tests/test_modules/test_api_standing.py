@@ -51,6 +51,13 @@ class TestStandingRoutes(SetupApiTests, SetupApiTestCase) :
 				self.refused("PUT", PATH, body, says=says)
 		self.assertEqual(self.ok("GET", PATH)["thresholds"]["good_days"]["value"], 30)
 
+	def test_banwatch_waits_and_then_nothing_is_saved(self) :
+		self.pending.side_effect = lambda name : name == Levels.BANWATCH
+		self.refused("PUT", PATH, {"banwatch" : True, "thresholds" : {"good_days" : 45}}, says="isn't available yet")
+		self.assertEqual(self.ok("GET", PATH)["thresholds"]["good_days"]["value"], 30)
+		self.ok("PUT", PATH, {"banwatch" : False, "thresholds" : {"good_days" : 45}})
+		self.assertEqual(self.ok("GET", PATH)["thresholds"]["good_days"]["value"], 45)
+
 	def test_not_available_before_the_review_is_approved(self) :
 		self.pending.return_value = True
 		for method, path, body in self.CALLS :
