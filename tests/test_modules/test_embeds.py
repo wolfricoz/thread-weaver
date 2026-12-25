@@ -25,9 +25,10 @@ from classes.kernel.Queue import Queue  # noqa: E402
 from classes.kernel.StaffScopes import MANAGE_EMBEDS, has_scope  # noqa: E402
 from database.transactions.EmbedTransactions import EmbedTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
+from database.transactions.StaffScopeTransactions import StaffScopeTransactions  # noqa: E402
 from modules import Embeds as command_module  # noqa: E402
 from modules.Embeds import SavedEmbedCommands  # noqa: E402
-from tests.test_modules import test_api_config as api_base  # noqa: E402
+from tests.test_modules import api_helpers as helpers  # noqa: E402
 from views.automation import EmbedBuilder as builder_module  # noqa: E402
 from views.automation.EmbedBuilder import EmbedBuilder  # noqa: E402
 
@@ -458,9 +459,13 @@ class TestBuilder(EmbedTestCase) :
 			self.assertFalse(run(allowed(view, self.user)))
 
 
-class TestApi(api_base.ApiTestCase) :
+class TestApi(helpers.SetupApiTests, helpers.SetupApiTestCase) :
 
-	PATH = f"/embeds/{api_base.GUILD}"
+	PATH = f"/embeds/{helpers.GUILD}"
+	ROUTERS = ("embeds_router",)
+	CALLS = [("GET", PATH, None), ("POST", PATH, {"name" : "a", "embed" : FULL}),
+	         ("PUT", f"{PATH}/1", FULL), ("DELETE", f"{PATH}/1", None)]
+	FOREIGN = [("PUT", f"{PATH}/1", FULL), ("DELETE", f"{PATH}/1", None)]
 
 	def setUp(self) :
 		super().setUp()
@@ -468,58 +473,56 @@ class TestApi(api_base.ApiTestCase) :
 		uses.start()
 		self.addCleanup(uses.stop)
 
-	def create(self, embed=None, name="Rules") :
-		return self.call("POST", self.PATH, {"name" : name, "embed" : embed or FULL})
+	def make_foreign(self) :
+		Embeds.create(helpers.OTHER, "theirs", FULL, created_by=None)
 
-	def test_every_route_needs_the_token(self) :
-		routes = {(method, route.path) for route in api_base.api.embeds_router.routes for method in route.methods}
-		calls = [("GET", self.PATH, None), ("POST", self.PATH, {"name" : "a", "embed" : FULL}),
-		         ("PUT", f"{self.PATH}/1", FULL), ("DELETE", f"{self.PATH}/1", None)]
-		self.assertEqual(len(routes), len(calls))
-		for method, path, body in calls :
-			with self.subTest(method) :
-				self.assertEqual(self.call(method, path, body, token=None)[0], 401)
-				self.assertEqual(self.call(method, path, body, token="wrong")[0], 403)
-				self.assertEqual(self.call(method, path, body, client="203.0.113.5")[0], 403)
-		self.assertEqual(EmbedTransactions().names(api_base.GUILD), [])
+	def foreign_state(self) :
+		return self.ok("GET", f"/embeds/{helpers.OTHER}")["embeds"]
+
+	def test_what_every_route_must_do(self) :
+		self.check_all_routes()
+
+	def test_who_may(self) :
+		"""The staff scope of /embed, not just any member; and the log has who it was."""
+		StaffScopeTransactions().set_role(helpers.GUILD, helpers.ROLE, "senior", commands="embeds.manage", channels=None)
+		StaffScopes.clear_cache()
+		with patch("api.embeds.log") as log :
+			made = self.ok("POST", self.PATH, {"name" : "rules", "embed" : FULL}, user=helpers.MEMBER)
+		self.assertEqual(log.call_args.args[0].id, helpers.MEMBER)
+		self.assertEqual(EmbedTransactions().get(helpers.GUILD, int(made["id"])).created_by, helpers.MEMBER)
+		self.refused("GET", self.PATH, user=helpers.STAFF, status=403, says="isn't allowed")
 
 	def test_create_list_change_delete(self) :
-		status, made = self.create()
-		self.assertEqual((status, made["name"], made["embed"]), (201, "rules", FULL))
-		status, listed = self.call("GET", self.PATH)
-		self.assertEqual((status, listed["embeds"], listed["limits"]["fields"]), (200, [made], 25))
+		made = self.ok("POST", self.PATH, {"name" : "Rules", "embed" : FULL})
+		self.assertEqual((made["name"], made["embed"]), ("rules", FULL))
+		listed = self.ok("GET", self.PATH)
+		self.assertEqual((listed["embeds"], listed["limits"]["fields"]), ([made], 25))
 		self.assertIn("user", listed["placeholders"])
-		status, changed = self.call("PUT", f"{self.PATH}/{made['id']}", {"title" : "New"})
-		self.assertEqual((status, changed["embed"]), (200, {"title" : "New"}))
-		self.assertEqual(self.call("DELETE", f"{self.PATH}/{made['id']}")[0], 200)
-		self.assertEqual(self.call("GET", self.PATH)[1]["embeds"], [])
+		self.assertEqual(self.ok("PUT", f"{self.PATH}/{made['id']}", {"title" : "New"})["embed"], {"title" : "New"})
+		self.ok("DELETE", f"{self.PATH}/{made['id']}")
+		self.assertEqual(self.ok("GET", self.PATH)["embeds"], [])
 		self.assertEqual(len(Queue().low_priority_queue), 3, "every change goes to the change log")
 
 	def test_the_same_limits_as_in_discord(self) :
-		made = self.create()[1]
+		made = self.ok("POST", self.PATH, {"name" : "rules", "embed" : FULL})
 		for embed, word in REFUSED :
 			if not isinstance(embed, dict) :
 				continue  # FastAPI refuses this before the validator does
 			with self.subTest(str(embed)[:80]) :
-				for method, path, body in (("POST", self.PATH, {"name" : "new", "embed" : embed}),
-				                           ("PUT", f"{self.PATH}/{made['id']}", embed)) :
-					status, answer = self.call(method, path, body)
-					self.assertEqual(status, 422)
-					self.assertIn(word, answer["detail"])
-		self.assertEqual([row.data for row in EmbedTransactions().for_server(api_base.GUILD)], [FULL])
+				self.refused("POST", self.PATH, {"name" : "new", "embed" : embed}, says=word)
+				self.refused("PUT", f"{self.PATH}/{made['id']}", embed, says=word)
+		self.assertEqual([row.data for row in EmbedTransactions().for_server(helpers.GUILD)], [FULL])
 
 	def test_refusals(self) :
-		made = self.create()[1]
-		self.assertEqual(self.create()[0], 409)
-		self.assertEqual(self.create(name="a`b")[0], 422)
-		self.assertEqual(self.call("GET", "/embeds/999")[0], 404)
+		made = self.ok("POST", self.PATH, {"name" : "rules", "embed" : FULL})
+		self.refused("POST", self.PATH, {"name" : "Rules", "embed" : FULL}, status=409)
+		self.refused("POST", self.PATH, {"name" : "a`b", "embed" : FULL})
+		self.refused("GET", "/embeds/999", status=404)
 		for number in ("999999", "99999999999999999999999") :
-			self.assertEqual(self.call("PUT", f"{self.PATH}/{number}", FULL)[0], 404)
-			self.assertEqual(self.call("DELETE", f"{self.PATH}/{number}")[0], 404)
+			self.refused("PUT", f"{self.PATH}/{number}", FULL, status=404)
+			self.refused("DELETE", f"{self.PATH}/{number}", status=404)
 		Embeds.register_use("tags", lambda guild_id, embed_id : ["faq"])
-		status, answer = self.call("DELETE", f"{self.PATH}/{made['id']}")
-		self.assertEqual(status, 409)
-		self.assertIn("faq", answer["detail"])
+		self.refused("DELETE", f"{self.PATH}/{made['id']}", status=409, says="faq")
 
 
 if __name__ == "__main__" :

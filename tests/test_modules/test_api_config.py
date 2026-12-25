@@ -33,7 +33,6 @@ FORUMS_KEY = Modules.get(Modules.FORUMS).key
 # Every route item 11-1 adds, with a body the route accepts.
 NEW_ROUTES = [
 	("POST", f"/config/refresh/{GUILD}", None),
-	("POST", f"/config/{GUILD}/autosetup", None),
 	("POST", f"/config/{GUILD}/permissioncheck", None),
 	("GET", f"/config/{GUILD}/permissions", None),
 	("POST", f"/config/{GUILD}/changes/log", {"AUTOMOD_LOG" : "5"}),
@@ -152,18 +151,6 @@ class TestRefresh(ApiTestCase) :
 
 	def test_invalid_server_id(self) :
 		self.assertEqual(self.call("POST", "/config/refresh/abc")[0], 422)
-
-
-class TestAutoSetup(ApiTestCase) :
-
-	def test_says_it_is_not_available(self) :
-		status, answer = self.call("POST", f"/config/{GUILD}/autosetup")
-		self.assertEqual(status, 501)
-		self.assertIn("Nothing was changed", answer["detail"])
-		self.assertTrue(Queue().empty())
-
-	def test_unknown_server(self) :
-		self.assertEqual(self.call("POST", f"/config/{ELSEWHERE}/autosetup")[0], 404)
 
 
 class TestPermissions(ApiTestCase) :

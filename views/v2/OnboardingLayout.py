@@ -1,66 +1,48 @@
+"""The welcome message for a new server: how to set the bot up.
+
+It can be in a channel for months, so its buttons must keep working after a restart: modules/Setup.py registers this view,
+and the custom_ids never change. Both buttons open /setup (runbook item 11-4).
+"""
 import os
 
 import discord
-from discord_py_utilities.messages import send_response
 
-from classes.ConfigSetup import ConfigSetup
 from database.transactions.ServerTransactions import ServerTransactions
 from project.data import BOT_NAME, DOCS_URL
-
+from views.setup.SetupLayout import open_setup
 
 
 class OnboardingLayout(discord.ui.LayoutView) :
-	"""This is the 2.0 embed layout for onboarding messages."""
-
-	def __init__(self):
-		super().__init__(timeout=None, )
+	"""How to set the bot up, with buttons that start it."""
 	custom_id = "onboarding_layout"
-	support_server = ServerTransactions().get(int(os.getenv("GUILD")))
-
-
 
 	container = discord.ui.Container(
+		discord.ui.TextDisplay(f"""## Thank you for inviting {BOT_NAME}! Let's get you started.
 
-		discord.ui.TextDisplay(
+Run `/setup`, or use a button below:
+1. **Set up with a preset**: pick a set of modules, such as *Forum community* or *Safety*.
+2. **Choose modules**: switch on only what you want.
+3. **Dashboard**: do the same on the website.
 
-
-			content=f"""## Thank you for inviting {BOT_NAME}! Let's get you started.
-
-To get started with {BOT_NAME}, you need to configure it. There are a few ways to do this:
-1. **Automatic Setup**: This will create the necessary channels and roles with default settings. This is recommended for most servers to get up and running quickly.
-2. **Manual Setup**: This allows you to configure the bot manually on Discord using the `/config` command for more granular control.
-3. **Dashboard Setup**: Configure the bot through our web dashboard for an easy-to-use interface.
-
-Please select one of the setup methods below to begin.
-"""
-		),
-		discord.ui.Separator(visible=True),
-
+I ask only what each module needs, and you see what it does before it's switched on. I don't make channels or roles.
+You need Manage Server."""),
 		accent_colour=discord.Colour.purple()
 	)
-
-
 	actions = discord.ui.ActionRow()
 
-	@actions.button(label="Automatic Setup", style=discord.ButtonStyle.primary, custom_id="onboarding_automatic_setup")
+	def __init__(self) :
+		super().__init__(timeout=None)
+		links = [("Dashboard", os.getenv("DASHBOARD_URL")), ("Documentation", DOCS_URL)]
+		support_server = ServerTransactions().get(int(os.getenv("GUILD") or 0))
+		if support_server is not None :
+			links.append(("Support Server", support_server.invite))
+		self.add_item(discord.ui.ActionRow(*(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=url)
+		                                     for label, url in links if url)))
+
+	@actions.button(label="Set up with a preset", style=discord.ButtonStyle.primary, custom_id="onboarding_automatic_setup")
 	async def onboarding_automatic_setup(self, interaction: discord.Interaction, button: discord.ui.Button) :
-		if not interaction.user.guild_permissions.manage_guild:
-			await send_response(interaction, "You need to be an manage_guild to use automatic setup.", ephemeral=True)
-			return
-		await ConfigSetup().automated_setup(interaction)
+		await open_setup(interaction)
 
-	@actions.button(label="Manual Setup", style=discord.ButtonStyle.primary, custom_id="onboarding_manual_setup")
+	@actions.button(label="Choose modules", style=discord.ButtonStyle.primary, custom_id="onboarding_manual_setup")
 	async def onboarding_manual_setup(self, interaction: discord.Interaction, button: discord.ui.Button) :
-		if not interaction.user.guild_permissions.manage_guild:
-			await send_response(interaction, "You need to be an manage_guild to use manual setup.", ephemeral=True)
-			return
-
-		await ConfigSetup().manual_setup(interaction)
-
-	links = discord.ui.ActionRow()
-	links.add_item(discord.ui.Button(label="Dashboard Setup", style=discord.ButtonStyle.link, url=os.getenv("DASHBOARD_URL")))
-	links.add_item(discord.ui.Button(label="Documentation", style=discord.ButtonStyle.link, url=DOCS_URL))
-	if support_server is not None:
-		links.add_item(discord.ui.Button(label="Support Server", style=discord.ButtonStyle.link, url=support_server.invite))
-
-
+		await open_setup(interaction)

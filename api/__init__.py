@@ -18,13 +18,14 @@ Actions, such as panic mode, `/lock` or `/feed test`, stay in Discord.
 What is needed: "owner" is the server owner; a word with a dot is a staff scope (StaffScopes.py), that comes with a
 Discord permission or a staff group; the others are Discord permissions. "token" needs no user_id.
 
-	The bot and its settings: status.py, sentry.py, premium.py, config.py, settings.py, modules.py
+	The bot and its settings: status.py, sentry.py, premium.py, config.py, autosetup.py, settings.py, modules.py
 	GET    /status                                                  token
 	POST   /ping                                                    token
 	GET    /sentry-debug                                            token
 	PUT    /premium/update                                          token; reads the premium servers again
 	POST   /config/refresh/{guildid}                                token; after writing config keys
-	POST   /config/{guildid}/autosetup                              token
+	GET    /config/{guildid}/autosetup                              manage_guild; what `/setup` asks (autosetup.py)
+	POST   /config/{guildid}/autosetup                              manage_guild; some answers need more, such as the owner
 	POST   /config/{guildid}/permissioncheck                        token
 	GET    /config/{guildid}/permissions                            token
 	POST   /config/{guildid}/changes/log                            token
@@ -102,10 +103,10 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	PUT    /boosts/{guildid}/own-roles                              boosts.manage; the role that boosters' own roles go under
 
 	Embeds, autoresponders and tags: embeds.py, automation.py
-	GET    /embeds/{guildid}                                        token
-	POST   /embeds/{guildid}                                        token
-	PUT    /embeds/{guildid}/{embedid}                              token
-	DELETE /embeds/{guildid}/{embedid}                              token
+	GET    /embeds/{guildid}                                        embeds.manage
+	POST   /embeds/{guildid}                                        embeds.manage
+	PUT    /embeds/{guildid}/{embedid}                              embeds.manage
+	DELETE /embeds/{guildid}/{embedid}                              embeds.manage
 	GET    /automation/{guildid}/autoresponders                     autoresponders.manage
 	POST   /automation/{guildid}/autoresponders                     autoresponders.manage
 	PUT    /automation/{guildid}/autoresponders/{autoresponderid}   autoresponders.manage
@@ -156,6 +157,7 @@ from .status import router as status_router
 from .sentry import router as sentry_router
 from .premium import router as premium_router
 from .config import router as config_router
+from .autosetup import router as autosetup_router
 from .modules import router as modules_router
 from .embeds import router as embeds_router
 from .forums import router as forums_router
@@ -173,6 +175,7 @@ from .utility import router as utility_router
 from .analytics import router as analytics_router
 
 __all__ = ["status_router", "sentry_router", "premium_router", "config_router", "modules_router",
+           "autosetup_router",
            "embeds_router", "forums_router", "moderation_router", "safety_router",
            "logging_router", "settings_router", "roles_router", "automation_router", "tickets_router",
            "engagement_router", "feeds_router", "boosts_router", "utility_router", "analytics_router"]

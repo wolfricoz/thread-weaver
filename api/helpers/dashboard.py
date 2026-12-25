@@ -2,7 +2,6 @@
 AgeVerifier has and this bot doesn't have yet:
 
 - `queue_permission_check()` posts the permission check in Discord (classes/configsetup.py, item 11-2).
-- `start_auto_setup()` becomes the guided setup in item 11-4. Until then it refuses: nothing is set up.
 - `queue_change_log()` moves to the bot-settings log in item 04-6.
 """
 import discord
@@ -31,11 +30,6 @@ def queue_permission_check(guild: discord.Guild) -> str :
 	"""Queues the check that posts in Discord, and returns what the dashboard may say about it."""
 	Queue().add(configsetup.check_and_report(guild), priority=2)
 	return f"Permission check for {guild.name} queued. It is posted in the moderation log, or sent to the server owner"
-
-
-def start_auto_setup(guild: discord.Guild) -> dict :
-	"""Refuses with 501, so the dashboard never reports a setup that didn't start (item 11-4)."""
-	raise HTTPException(status_code=501, detail="Automatic setup isn't available for this bot yet. Nothing was changed")
 
 
 def queue_change_log(guild: discord.Guild, changes: dict, user_name: str) -> None :

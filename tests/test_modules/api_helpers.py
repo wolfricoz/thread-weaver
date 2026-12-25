@@ -30,6 +30,8 @@ TAG_A, TAG_B = 401, 402
 OTHER_TEXT, OTHER_FORUM, OTHER_ROLE, OTHER_THREAD = 1201, 1202, 1301, 1205
 NOWHERE = 999999
 HUGE = 2 ** 70
+# Routes of the core, which has no switch.
+CORE = ("/settings/", "/embeds/", "/config/")
 
 
 class FakeGuild :
@@ -239,7 +241,7 @@ class SetupApiTests :
 				status, answer = self.ask(method, path, body)
 				if method == "GET" :
 					self.assertEqual(status, 200, answer)
-				elif not path.startswith("/settings/") :  # the core has no switch
+				elif not path.startswith(CORE) :
 					self.assertEqual(status, 409, answer)
 
 	def _an_unknown_server(self) :
