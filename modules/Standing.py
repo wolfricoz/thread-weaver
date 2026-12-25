@@ -4,16 +4,19 @@ import logging
 
 import discord
 from discord import app_commands
+from discord.app_commands import Choice
 from discord.ext.commands import Bot
 from sqlalchemy.exc import SQLAlchemyError
 
 from classes.automation.common import Refused
+from classes.banwatch import BanWatch
 from classes.kernel.Modules import MODERATION, ModuleCog
 from classes.kernel.StaffScopes import require_scope
 from classes.roles.RolePicks import say
 from classes.standing import Levels, Setup
 
 Days = app_commands.Range[int, 1, 3650]
+ON_OFF = [Choice(name="on", value="ENABLED"), Choice(name="off", value="DISABLED")]
 
 
 def _explained(command) :
@@ -38,7 +41,8 @@ def overview(guild_id: int) -> str :
 	return "\n".join([
 		"**Member standing: thresholds**",
 		*(f"- {threshold.about}: **{limits[name]}**" + ("" if limits[name] == threshold.default else f" (default {threshold.default})")
-		  for name, threshold in Levels.THRESHOLDS.items())])
+		  for name, threshold in Levels.THRESHOLDS.items()),
+		f"Bans known to Banwatch: **{'on' if Levels.banwatch_on(guild_id) else 'off'}** (`/standing banwatch`)"])
 
 
 class StandingCommands(ModuleCog) :
@@ -106,6 +110,32 @@ class StandingCommands(ModuleCog) :
 		if changes :
 			Setup.set_thresholds(interaction.user, changes)
 		await say(interaction, ("Saved.\n" if changes else "") + overview(interaction.guild.id))
+
+	@standing.command(name="banwatch", description="Choose whether member standing asks Banwatch how many bans it knows")
+	@app_commands.describe(switch="on: ask Banwatch for the number of bans whenever staff look at someone's standing")
+	@app_commands.choices(switch=ON_OFF)
+	@require_scope("cases.settings")
+	@_explained
+	async def banwatch(self, interaction: discord.Interaction, switch: Choice[str]) :
+		"""
+		This isn't available yet.
+
+		With this on, looking at someone's standing sends their user ID to Banwatch, which answers with how many bans it
+		knows: only a number, no servers or reasons. Off by default. Banwatch doesn't have to be in your server.
+
+		Bans elsewhere weigh less than what happens here. However many there are, they lower the level by one step at most,
+		and never to *Concern* or *Repeat offender*. Someone who has been here for 180 days without a case in the last 90
+		days isn't lowered at all. When Banwatch doesn't answer, the number is left out.
+
+		Permissions:
+		- The staff permission `cases.settings`; without staff groups: Manage Server
+		"""
+		on = switch.value == "ENABLED"
+		Setup.switch_banwatch(interaction.user, on)
+		text = "Member standing now also shows how many bans Banwatch knows." if on else "Banwatch is no longer asked."
+		if on and not BanWatch().connected :
+			text += "\n⚠️ I'm not connected to Banwatch yet, so the number stays away until whoever runs me sets that up."
+		await say(interaction, text)
 
 
 async def setup(bot: Bot) :

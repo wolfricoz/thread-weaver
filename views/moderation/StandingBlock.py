@@ -12,6 +12,7 @@ import logging
 
 import discord
 
+from classes import banwatch
 from classes.automation.common import Refused
 from classes.kernel.StaffScopes import has_scope
 from classes.standing import Levels
@@ -42,7 +43,10 @@ async def standing_lines(viewer: discord.Member, guild: discord.Guild, user_id: 
 		return ["### Member standing", "This couldn't be read right now."]
 	if standing is None :
 		return []
-	return [f"### Member standing: {standing.title}", *(f"**{name}:** {value}" for name, value in standing.breakdown()), FOOTER]
+	lines = [f"### Member standing: {standing.title}", *(f"**{name}:** {value}" for name, value in standing.breakdown())]
+	if standing.bans and guild.get_member(banwatch.BOT_ID) is not None :
+		lines.append("-# Banwatch's `/lookup` has the details of those bans.")
+	return [*lines, FOOTER]
 
 
 async def press_standing(interaction: discord.Interaction, ticket: Tickets) -> None :

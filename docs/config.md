@@ -172,6 +172,9 @@ After how many automatic punishments from `/escalation` a member is a *Repeat of
 ### STANDING_REPEAT_DAYS
 How many days those automatic punishments count: 90 by default. Set it with `/standing settings`. This isn't available yet.
 
+### STANDING_BANWATCH
+Toggle: member standing also asks Banwatch how many bans it knows for the member. Off by default. Set it with `/standing banwatch`. This isn't available yet.
+
 ### AUTOMOD_RETENTION_DAYS
 How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.
 <h2>Boosts</h2>

@@ -39,3 +39,21 @@ Permissions:
 
 ---
 
+### `banwatch`
+
+**Usage:** `/standing banwatch <switch>`
+
+> This isn't available yet.
+
+With this on, looking at someone's standing sends their user ID to Banwatch, which answers with how many bans it
+knows: only a number, no servers or reasons. Off by default. Banwatch doesn't have to be in your server.
+
+Bans elsewhere weigh less than what happens here. However many there are, they lower the level by one step at most,
+and never to *Concern* or *Repeat offender*. Someone who has been here for 180 days without a case in the last 90
+days isn't lowered at all. When Banwatch doesn't answer, the number is left out.
+
+Permissions:
+- The staff permission `cases.settings`; without staff groups: Manage Server
+
+---
+

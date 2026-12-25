@@ -51,6 +51,8 @@ _DATE = re.compile(r"\b(\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4})\b")
 _MARKER = re.compile(r"(\b(?:reason|notes?|content|title)\b\s*[:=]?\s*)\S.*", re.IGNORECASE | re.DOTALL)
 # `thread title`, `blacklisted word`: the bot's own messages quote user content in backticks.
 _QUOTED = re.compile(r"`[^`]+`")
+# The address of a ban count (classes/banwatch.py), which Sentry's aiohttp integration remembers, ends in who it is about.
+_BAN_COUNT = re.compile(r"(/bans/count/)\w+")
 
 # Slash-command options whose text value is kept in the command context: fixed choices and ids. Every other
 # text option (names, words, patterns, messages) is free text a member or moderator typed, so it is redacted.
@@ -63,6 +65,7 @@ def scrub_text(text: Any) -> Any :
 	"""Replaces quoted text, whatever follows a marker, and dates. Non-strings are returned unchanged."""
 	if not isinstance(text, str) :
 		return text
+	text = _BAN_COUNT.sub(rf"\1{FILTERED}", text)
 	text = _QUOTED.sub(f"`{FILTERED}`", text)
 	text = _MARKER.sub(lambda match : match.group(1) + FILTERED, text)
 	return _DATE.sub(FILTERED, text)

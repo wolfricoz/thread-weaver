@@ -1,5 +1,5 @@
 """Tests for the levels of member standing and their settings (classes/standing/Levels.py and Setup.py, /standing,
-overhaul item 15-3). The boundaries are checked on made-up signals; the rest runs on the test database.
+overhaul items 15-3 and 15-5). The boundaries are checked on made-up signals; the rest runs on the test database.
 """
 import unittest
 from datetime import timedelta
@@ -8,7 +8,10 @@ from unittest.mock import MagicMock, patch
 
 import discord
 
+from discord.app_commands import Choice
+
 from classes.automation.common import Refused
+from classes.banwatch import BanWatch
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.standing import Levels, Setup
@@ -115,7 +118,67 @@ class TestLevels(unittest.TestCase) :
 		self.assertIn(("Last case", "120 days ago"), Levels.decide(signals(fact(days=120)), DEFAULTS).breakdown())
 
 
+class TestBansElsewhere(unittest.TestCase) :
+	"""How much bans in other servers weigh."""
+
+	def weighed(self, *cases, bans=1, **options) -> Levels.Standing :
+		return Levels.weigh(Levels.decide(signals(*cases, **options), DEFAULTS), bans)
+
+	def test_one_step_at_most(self) :
+		for bans in (1, 2, 500) :
+			self.assertEqual(self.weighed(days_here=100, bans=bans).level, Level.NEUTRAL)
+			self.assertEqual(self.weighed(days_here=5, bans=bans).level, Level.WATCH)
+			self.assertEqual(self.weighed(days_here=None, here=False, bans=bans).level, Level.WATCH)
+
+	def test_never_to_concern_or_below(self) :
+		for options, level in (({"points" : 1}, Level.WATCH), ({"points" : 3, "first_step" : 3}, Level.CONCERN),
+		                       ({"points" : 9, "kick_step" : 9}, Level.REPEAT)) :
+			found = self.weighed(days_here=5, bans=500, **options)
+			self.assertEqual(found.level, level)
+			self.assertIn(("Bans known to Banwatch", "500 (this doesn't lower the level further)"), found.breakdown())
+
+	def test_not_at_all_for_someone_who_is_here_long_without_cases(self) :
+		self.assertEqual(self.weighed(days_here=179).level, Level.NEUTRAL)
+		self.assertEqual(self.weighed(days_here=180).level, Level.OUTSTANDING)
+		self.assertEqual(self.weighed(fact(days=90), days_here=180).level, Level.GOOD)
+		self.assertEqual(self.weighed(fact(days=89.9), days_here=180).level, Level.WATCH)
+		self.assertEqual(self.weighed(days_here=365, credits=25, bans=500).level, Level.PILLAR)
+
+	def test_the_number_is_always_shown_when_it_is_known(self) :
+		self.assertIn(("Bans known to Banwatch", "0"), self.weighed(bans=0).breakdown())
+		self.assertEqual(self.weighed(bans=0, days_here=100).level, Level.GOOD)
+		value = dict(self.weighed(bans=3, days_here=100).breakdown())["Bans known to Banwatch"]
+		self.assertEqual(value, "3 (this lowered the level by one step, from Good standing)")
+		self.assertIn("180+ days here", dict(self.weighed(bans=3).breakdown())["Bans known to Banwatch"])
+		unknown = self.weighed(bans=None, days_here=100)
+		self.assertEqual(unknown.level, Level.GOOD)
+		self.assertNotIn("Bans known to Banwatch", dict(unknown.breakdown()))
+
+
 class TestStandingOf(StandingCase) :
+
+	async def test_banwatch_is_only_asked_when_the_server_wants_it(self) :
+		self.person(MEMBER, joined=100)
+		with patch.object(BanWatch, "fetchBanCount", return_value=4) as ask :
+			for stored in (None, "DISABLED", "nonsense", "") :
+				self.config[GUILD][ConfigMapping.STANDING_BANWATCH] = stored
+				found = await Levels.standing_of(self.guild, MEMBER)
+				self.assertEqual((found.level, found.bans), (Level.GOOD, None))
+			ask.assert_not_called()
+			self.config[GUILD][ConfigMapping.STANDING_BANWATCH] = "ENABLED"
+			found = await Levels.standing_of(self.guild, MEMBER)
+			self.assertEqual((found.level, found.bans), (Level.NEUTRAL, 4))
+			ask.assert_awaited_once_with(MEMBER)
+			self.config[GUILD][Modules.get(Modules.MODERATION).key] = "DISABLED"
+			self.assertIsNone(await Levels.bans_of(GUILD, MEMBER))
+			ask.assert_awaited_once()
+
+	async def test_an_outage_only_leaves_the_number_out(self) :
+		self.config[GUILD][ConfigMapping.STANDING_BANWATCH] = "ENABLED"
+		with patch.object(BanWatch, "fetchBanCount", return_value=None) :
+			found = await Levels.standing_of(self.guild, MEMBER)
+		self.assertEqual((found.level, found.bans), (Level.OUTSTANDING, None))
+
 
 	async def test_from_the_database(self) :
 		self.assertEqual((await Levels.standing_of(self.guild, MEMBER)).level, Level.OUTSTANDING)
@@ -200,6 +263,19 @@ class TestSettings(SettingsCase) :
 		self.assertEqual(set(self.log.call_args.args[2]), {ConfigMapping.STANDING_GOOD_DAYS, ConfigMapping.STANDING_PILLAR_CREDITS,
 		                                                   ConfigMapping.STANDING_WATCH_DAYS})
 
+	async def test_the_banwatch_switch(self) :
+		on, off = Choice(name="on", value="ENABLED"), Choice(name="off", value="DISABLED")
+		self.assertIn("Banwatch: **off**", await self.run_command(StandingCommands.settings))
+		with patch.object(BanWatch, "connected", False) :
+			self.assertIn("not connected to Banwatch", await self.run_command(StandingCommands.banwatch, switch=on))
+		self.assertTrue(Levels.banwatch_on(GUILD))
+		self.assertFalse(Levels.banwatch_on(OTHER_GUILD))
+		self.assertEqual(self.log.call_args.args[2], {ConfigMapping.STANDING_BANWATCH : "ENABLED"})
+		with patch.object(BanWatch, "connected", True) :
+			self.assertNotIn("⚠️", await self.run_command(StandingCommands.banwatch, switch=on))
+		self.assertIn("no longer", await self.run_command(StandingCommands.banwatch, switch=off))
+		self.assertFalse(Levels.banwatch_on(GUILD))
+
 	def test_refusals_change_nothing(self) :
 		for changes, says in (({}, "nothing to change"), ({"nope" : 5}, "no such"), ({"good_days" : 0}, "1 to 3650"),
 		                      ({"good_days" : 5, "watch_points" : 1001}, "1 to 1000")) :
@@ -222,6 +298,16 @@ class TestPending(SettingsCase) :
 		for options in ({}, {"good_days" : 45}, {"reset" : True}) :
 			self.assertEqual(await self.run_command(StandingCommands.settings, **options), f"❌ {Setup.NOT_YET}")
 		self.assertEqual(Levels.thresholds(GUILD), DEFAULTS)
+		switch = Choice(name="on", value="ENABLED")
+		self.assertEqual(await self.run_command(StandingCommands.banwatch, switch=switch), f"❌ {Setup.NOT_YET}")
+		self.assertFalse(Levels.banwatch_on(GUILD))
+
+	async def test_banwatch_is_never_asked(self) :
+		self.config[GUILD][ConfigMapping.STANDING_BANWATCH] = "ENABLED"
+		with patch.object(BanWatch, "fetchBanCount") as ask :
+			self.assertIsNone(await Levels.bans_of(GUILD, MEMBER))
+			self.assertIsNone(await Levels.standing_of(self.guild, MEMBER))
+		ask.assert_not_called()
 
 	def test_no_setting_switches_it_on(self) :
 		self.config[GUILD] |= {"STANDING" : "ENABLED", "PENDING" : "", Modules.KEY_PREFIX + "STANDING" : "ENABLED"}

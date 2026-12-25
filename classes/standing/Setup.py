@@ -9,6 +9,7 @@ from classes.automation.common import Refused, log_changes_by
 from classes.gdpr import Pending
 from classes.kernel.ConfigData import ConfigData
 from classes.standing.Levels import FEATURE, THRESHOLDS
+from resources.configs.ConfigMapping import ConfigMapping
 
 NOT_YET = "Member standing isn't available yet."
 
@@ -37,6 +38,14 @@ def set_thresholds(by: discord.Member, changes: dict[str, int | None]) -> None :
 		_save(by, key, value)
 	if keys :
 		log_changes_by(by.guild, by, keys)
+
+
+def switch_banwatch(by: discord.Member, on: bool) -> None :
+	"""Whether standing also asks Banwatch how many bans it knows. Off until a server switches it on."""
+	check_available()
+	value = "ENABLED" if on else "DISABLED"
+	_save(by, ConfigMapping.STANDING_BANWATCH, value)
+	log_changes_by(by.guild, by, {ConfigMapping.STANDING_BANWATCH : value})
 
 
 def _save(by: discord.Member, key: str, value: int | str | None) -> None :

@@ -1,26 +1,29 @@
-"""Member standing: seven levels, worked out from the signals in Signals.py (section 15, runbook item 15-3).
+"""Member standing: seven levels, worked out from the signals in Signals.py (section 15, runbook items 15-3 and 15-5).
 
 Standing is information for staff. Nothing in the bot may act on it, it is never stored, and the member never sees it on
 the server: they get it with /gdpr data. Everything that shows it goes through here:
 
 	if available(guild.id) :
-		standing = await standing_of(guild, user_id)
+		standing = await standing_of(guild, user_id)     # with Banwatch's count, if the server wants it
 		standing.title, standing.breakdown()          # the level, and every signal with the rule that decided
 
 How a level is chosen:
 - The bad levels come first, from worst to best: Repeat offender, Concern, Watch. The first that matches counts.
 - Otherwise a member climbs from Neutral: Good standing, Outstanding, Pillar of the community. Each level also needs the
   ones before it, so odd thresholds never make a high level easier than a lower one.
+- Bans in other servers come last, and weigh less: they lower the level by one step at most, however many there are, and
+  never below Watch. Someone who has been here for 6 months without a case in 90 days isn't lowered at all.
 
 The thresholds are config keys. The dashboard can write anything there, so a value that makes no sense counts as not set.
 While the review of this feature isn't approved (classes/gdpr/Pending.py), nothing here is worked out.
 """
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import IntEnum
 
 import discord
 
+from classes.banwatch import BanWatch
 from classes.gdpr import Pending
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
@@ -31,6 +34,8 @@ from resources.configs.ConfigMapping import ConfigMapping
 
 FEATURE = "standing"
 SHOWN_DAYS = 90  # the cases that the breakdown counts
+# Whom bans elsewhere never lower. Fixed, so that no setting makes other servers' bans weigh more.
+SAFE_DAYS, SAFE_CLEAN_DAYS = 180, 90
 
 
 class Level(IntEnum) :
@@ -102,12 +107,18 @@ def thresholds(guild_id: int) -> dict[str, int] :
 	return found
 
 
+def banwatch_on(guild_id: int) -> bool :
+	return ConfigData().get_toggle(guild_id, ConfigMapping.STANDING_BANWATCH)
+
+
 @dataclass(frozen=True)
 class Standing :
 	"""A member's level at one moment, why, and every signal behind it."""
 	level: Level
 	why: str
 	signals: Signals.Signals
+	bans: int | None = None  # None: not asked, or no answer
+	bans_effect: str = ""
 
 	@property
 	def title(self) -> str :
@@ -129,6 +140,8 @@ class Standing :
 			lines.append(("Last case", f"{(signals.now - signals.cases[0].at).days} days ago"))
 		lines += [(f"Automod hits (last {Signals.HIT_DAYS} days)", str(signals.hits)),
 		          ("Solved-answer credits", str(signals.credits))]
+		if self.bans is not None :
+			lines.append(("Bans known to Banwatch", f"{self.bans}{f' ({self.bans_effect})' if self.bans_effect else ''}"))
 		return lines
 
 
@@ -183,7 +196,31 @@ def decide(signals: Signals.Signals, limits: dict[str, int]) -> Standing :
 	return Standing(level, why, signals)
 
 
+def weigh(standing: Standing, bans: int | None) -> Standing :
+	"""Adds the number of bans elsewhere. None (switched off, or no answer) changes nothing."""
+	if bans is None :
+		return standing
+	level, signals = standing.level, standing.signals
+	if bans <= 0 :
+		effect = ""
+	elif level >= Level.WATCH :
+		effect = "this doesn't lower the level further"
+	elif signals.days_here is not None and signals.days_here >= SAFE_DAYS and not signals.cases_in(SAFE_CLEAN_DAYS) :
+		effect = f"this doesn't lower the level: {SAFE_DAYS}+ days here and no cases in the last {SAFE_CLEAN_DAYS} days"
+	else :
+		effect = f"this lowered the level by one step, from {LABELS[level]}"
+		level = Level(level + 1)
+	return replace(standing, level=level, bans=bans, bans_effect=effect)
+
+
 # == For one member ==
+
+async def bans_of(guild_id: int, user_id: int) -> int | None :
+	"""How many bans Banwatch knows, if this server switched that on. None if not, or if Banwatch doesn't answer."""
+	if not available(guild_id) or not banwatch_on(guild_id) :
+		return None
+	return await BanWatch().fetchBanCount(user_id)
+
 
 async def find(guild: discord.Guild, user_id: int) -> tuple[discord.Member | None, bool | None] :
 	"""The member, and whether they are in the server; None if Discord doesn't say."""
@@ -198,11 +235,11 @@ async def find(guild: discord.Guild, user_id: int) -> tuple[discord.Member | Non
 		return None, None
 
 
-def work_out(guild_id: int, user_id: int, member: discord.Member | None, here: bool | None) -> Standing :
+def work_out(guild_id: int, user_id: int, member: discord.Member | None, here: bool | None, bans: int | None) -> Standing :
 	"""Reads the signals and works out the standing. Ask available() first, or use standing_of()."""
 	limits = thresholds(guild_id)
-	days = max(SHOWN_DAYS, *(limits[name] for name in limits if name.endswith(("_clean", "_days"))))
-	return decide(Signals.collect(guild_id, user_id, member, here, days), limits)
+	days = max(SHOWN_DAYS, SAFE_CLEAN_DAYS, *(limits[name] for name in limits if name.endswith(("_clean", "_days"))))
+	return weigh(decide(Signals.collect(guild_id, user_id, member, here, days), limits), bans)
 
 
 async def standing_of(guild: discord.Guild, user_id: int) -> Standing | None :
@@ -210,4 +247,4 @@ async def standing_of(guild: discord.Guild, user_id: int) -> Standing | None :
 	if not available(guild.id) :
 		return None
 	member, here = await find(guild, user_id)
-	return work_out(guild.id, user_id, member, here)
+	return work_out(guild.id, user_id, member, here, await bans_of(guild.id, user_id))

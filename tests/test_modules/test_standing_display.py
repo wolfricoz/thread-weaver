@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 import discord
 from sqlalchemy.exc import OperationalError
 
+from classes.banwatch import BOT_ID
 from classes.gdpr import Pending
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
@@ -119,6 +120,17 @@ class TestCommands(CommandCase) :
 				self.assertIn("couldn't be read right now", text)
 				self.assertIn(str(MEMBER) if "History" in text else "", text)
 		self.assertNotIn(str(MEMBER), "".join(logs.output))
+
+	async def test_the_pointer_to_banwatch(self) :
+		for in_server, bans, pointer in ((True, 2, True), (True, 0, False), (True, None, False), (False, 2, False)) :
+			with self.subTest(in_server=in_server, bans=bans), patch.object(Levels, "bans_of", return_value=bans) :
+				if in_server :
+					self.person(BOT_ID)
+				else :
+					self.guild.people.pop(BOT_ID, None)
+				text = await self.show(self.mod, InfoCommands.userinfo, self.member)
+				self.assertEqual("/lookup" in text, pointer)
+				self.assertEqual("Bans known to Banwatch" in text, bans is not None)
 
 	async def test_the_longest_screen_fits(self) :
 		self.member.roles = [SimpleNamespace(id=n, mention=f"<@&{10 ** 18 + n}>", is_default=lambda : False) for n in range(60)]
@@ -236,10 +248,10 @@ class TestNothingActsOnIt(unittest.TestCase) :
 			for path in glob.glob(os.path.join(ROOT, folder, "**", "*.py"), recursive=True) :
 				with open(path, encoding="utf-8") as file :
 					text = file.read()
-				if "classes.standing" in text or "StandingBlock" in text :
+				if any(name in text for name in ("classes.standing", "StandingBlock", "BanWatch")) :
 					users.add(os.path.relpath(path, ROOT).replace(os.sep, "/"))
 		self.assertEqual({user for user in users if not user.startswith("classes/standing/")},
-		                 {"api/standing.py", "modules/Standing.py", "modules/Info.py", "modules/Moderation.py",
+		                 {"classes/banwatch.py", "api/standing.py", "modules/Standing.py", "modules/Info.py", "modules/Moderation.py",
 		                  "views/moderation/StandingBlock.py", "views/tickets/TicketControls.py"})
 
 

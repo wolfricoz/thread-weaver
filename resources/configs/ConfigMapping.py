@@ -92,6 +92,7 @@ class ConfigMapping(StrEnum) :
 	STANDING_CONCERN_DAYS = "STANDING_CONCERN_DAYS"
 	STANDING_REPEAT_ESCALATIONS = "STANDING_REPEAT_ESCALATIONS"
 	STANDING_REPEAT_DAYS = "STANDING_REPEAT_DAYS"
+	STANDING_BANWATCH = "STANDING_BANWATCH"
 
 	# === Server time zone (section 13; read and written through classes/kernel/ServerTime.py) ===
 	TIMEZONE = "TIMEZONE"
@@ -215,6 +216,7 @@ case_settings = [
 	ConfigMapping.STANDING_CONCERN_DAYS,
 	ConfigMapping.STANDING_REPEAT_ESCALATIONS,
 	ConfigMapping.STANDING_REPEAT_DAYS,
+	ConfigMapping.STANDING_BANWATCH,
 ]
 
 # Set with /automod, not /config.
@@ -388,6 +390,7 @@ docs = {
 	ConfigMapping.STANDING_CONCERN_DAYS: "How many days a timeout or kick keeps a member on *Concern*: 90 by default. Set it with `/standing settings`. This isn't available yet.",
 	ConfigMapping.STANDING_REPEAT_ESCALATIONS: "After how many automatic punishments from `/escalation` a member is a *Repeat offender*: 3 by default. Set it with `/standing settings`. This isn't available yet.",
 	ConfigMapping.STANDING_REPEAT_DAYS: "How many days those automatic punishments count: 90 by default. Set it with `/standing settings`. This isn't available yet.",
+	ConfigMapping.STANDING_BANWATCH: "Toggle: member standing also asks Banwatch how many bans it knows for the member. Off by default. Set it with `/standing banwatch`. This isn't available yet.",
 	# === Automod rules ===
 	ConfigMapping.AUTOMOD_RETENTION_DAYS: "How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.",
 	# === Engagement ===

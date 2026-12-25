@@ -44,6 +44,8 @@ class StandingCase(unittest.IsolatedAsyncioTestCase) :
 		patch.dict(ConfigData().data, {str(guild_id) : config for guild_id, config in self.config.items()}).start()
 		if self.approved :
 			patch("classes.gdpr.Pending.is_pending", return_value=False).start()
+		# Even a test that switches Banwatch on never reaches it.
+		patch.dict("os.environ", {"BANWATCH_URL" : "", "BANWATCH_TOKEN" : ""}).start()
 		self.guild = self.make_guild(GUILD)
 		self.member = self.person(MEMBER, joined=200)
 
