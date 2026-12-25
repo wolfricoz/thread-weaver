@@ -36,6 +36,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   Moderation module.
 - **Points and escalation.** Every warning, timeout and kick gives a member points for 30 days. With `/escalation` you
   choose what they're worth, and at how many points someone is timed out or kicked automatically.
+- **Member standing.** This isn't available yet. Staff who can see cases will see at a glance how a member is doing: one of
+  seven levels, with everything it's based on. It never does anything by itself and isn't stored. `/standing settings`
+  changes what each level takes. Part of the Moderation module.
 - **Automod.** `/automod rule add` makes rules that check every new and edited message: words, invites, links, phishing
   links, mass mentions, floods, repeats, capitals, emoji, file types, invisible text, and channels for only media or only
   text. Each rule can log, delete, warn, time out or kick, and can skip roles and channels. `/history` and
