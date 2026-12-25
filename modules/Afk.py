@@ -21,7 +21,7 @@ class AfkCommands(ModuleCog) :
 	@app_commands.guild_only()
 	async def afk(self, interaction: discord.Interaction, message: app_commands.Range[str, 1, Afk.MAX_MESSAGE] = "") :
 		"""
-		Marks you as away in this server. Whoever mentions you gets a reply with your message, at most once every few minutes per channel. Your next message in the server ends it, and shows you up to 20 messages that mentioned you. Use it again while you're away to change your message.
+		Marks you as away in this server. Whoever mentions you gets a reply with your message, at most once every few minutes per channel. Your next message in the server ends it, and shows you up to 20 messages that mentioned you. Use it again while you're away to change your message. If you don't write anything, it ends 30 days after you set it.
 
 		Servers can also show `[AFK]` in front of your nickname: staff switch that on with `/config toggles`, key `AFK_NICKNAME`. If the server has automod rules about words, invites or links, your message has to follow them.
 

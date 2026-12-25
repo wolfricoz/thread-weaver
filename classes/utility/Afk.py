@@ -1,7 +1,8 @@
 """AFK: members say they're away with /afk (section 13, runbook item 13-6).
 
 Someone who mentions them gets an automatic reply, at most once per channel every few minutes. The member's next
-message in the server ends it, and shows where they were mentioned.
+message in the server ends it, and shows where they were mentioned. Without one it ends 30 days after it was set: the
+retention runner calls expire(), which also takes [AFK] off their nickname. Nothing is posted then.
 
 on_message() runs for every message on every server, so who is away is kept in memory: a message only reaches the
 database if it ends an AFK status or mentions a member who is away. Every change goes to afk_status first and then to
@@ -11,9 +12,10 @@ The reply is a member's own text posted by the bot: it's one line, pings nobody,
 out of the logs too, which is why the queued functions below never get the text itself.
 """
 import json
+import logging
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import discord
 from discord.utils import format_dt
@@ -35,6 +37,8 @@ MAX_NAMED = 5
 WELCOME_SECONDS = 120
 PREFIX = "[AFK] "
 MAX_NICKNAME = 32
+# The longest an AFK status lasts, counted from when it was set. A new message for it doesn't start that over.
+RETENTION_DAYS = 30
 
 
 @dataclass(eq=False)
@@ -86,6 +90,25 @@ def forget(guild_id: int, user_id: int | None = None) -> None :
 		del _away[guild_id][user_id]
 	if user_id is None or not _away[guild_id] :
 		del _away[guild_id]
+
+
+def expire(bot: discord.Client, days: int) -> int :
+	"""Ends every status that was set over `days` ago. Returns how many. A changed nickname is put back first, by a queued
+	task that then deletes the status: after a restart or an outage the next day's run does it."""
+	before, ended = datetime.now(timezone.utc) - timedelta(days=days), 0
+	for guild_id, members in list(_away.items()) :
+		guild = bot.get_guild(guild_id)
+		for user_id, away in list(members.items()) :
+			if away.since >= before :
+				continue
+			if away.nickname_changed and guild is not None :
+				if guild.unavailable :
+					continue  # tomorrow
+				Queue().add(_expire(guild, user_id, away), priority=0)
+			else :
+				forget(guild_id, user_id)
+			ended += 1
+	return ended
 
 
 def on_message(message: discord.Message) -> None :
@@ -186,6 +209,20 @@ def _wants_prefix(member: discord.Member) -> bool :
 async def _add_prefix(member: discord.Member) -> None :
 	if get(member.guild.id, member.id) and not member.display_name.startswith(PREFIX) :
 		await member.edit(nick=PREFIX + member.display_name, reason="AFK")
+
+
+async def _expire(guild: discord.Guild, user_id: int, away: Away) -> None :
+	if get(guild.id, user_id) is not away :
+		return  # back, or their message changed
+	try :
+		await _remove_prefix(guild, user_id)
+	except discord.DiscordServerError :
+		logging.info(f"An AFK status in {guild.id} couldn't be ended; trying again tomorrow")
+		return
+	except discord.HTTPException as e :  # they left, or the bot may not rename them any more
+		logging.info(f"An AFK nickname in {guild.id} couldn't be put back: {e.status}")
+	if get(guild.id, user_id) is away :
+		forget(guild.id, user_id)
 
 
 async def _remove_prefix(guild: discord.Guild, user_id: int) -> None :

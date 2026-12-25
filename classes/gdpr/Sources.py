@@ -224,7 +224,7 @@ def _erase_away(user_id: int) -> int :
 register("AFK status", lambda user_id : [
 	Record(f"Away since {day(row.since)}: {row.message or 'no message'}. {len(json.loads(row.missed))} missed mention(s)",
 	       row.server_id) for row in _away(user_id)], _erase_away, tables=("afk_status",),
-         on_removal="You're no longer AFK then.")
+         on_removal="You're no longer AFK then. Without a removal it ends when you're back, or 30 days after you set it.")
 
 
 # == Boosts (16) ==
