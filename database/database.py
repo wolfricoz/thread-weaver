@@ -822,7 +822,7 @@ class RestoredChannels(Base) :
 
 
 class ServerNetworks(Base) :
-	"""Servers of one owner that are linked, with the home server they follow (classes/networks/Networks.py)."""
+	"""Servers of one owner that are linked, with their home server (classes/networks/Networks.py)."""
 	__tablename__ = "server_networks"
 	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
 	name: Mapped[str] = mapped_column(String(100))

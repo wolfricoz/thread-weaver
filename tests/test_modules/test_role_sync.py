@@ -315,7 +315,7 @@ class TestLeaving(SyncCase) :
 		await self.leave(sam)
 		await self.drain()
 		self.assertEqual((self.held(there), self.held(club)), ([FRIEND], []))
-		self.home.fetch_member.assert_awaited_once_with(SAM)
+		self.home.fetch_member.assert_awaited_with(SAM)
 
 	async def test_a_role_that_the_home_server_did_not_give_stays(self) :
 		sam, there = self.person(self.home, SAM, self.silver), self.person(self.shop, SAM, self.vip)
@@ -340,6 +340,23 @@ class TestLeaving(SyncCase) :
 				self.assertEqual(self.held(there), [VIP])
 				self.shop.members.remove(there)
 		self.assertIn("didn't tell me", self.logged(self.home))
+
+	async def test_another_role_still_gives_it_to_someone_the_bot_does_not_know(self) :
+		self.pair(SILVER, SHOP, VIP)
+		sam, there = self.person(self.home, SAM, self.gold), self.person(self.shop, SAM, self.vip)
+		back = SimpleNamespace(roles=[self.home.default_role, self.silver])
+		self.home.fetch_member.side_effect = lambda _ : back
+		await self.leave(sam)
+		await self.drain()
+		self.assertEqual(self.held(there), [VIP])
+		there.remove_roles.assert_not_called()
+
+	async def test_discord_stops_answering_halfway(self) :
+		sam, there = self.person(self.home, SAM, self.gold), self.person(self.shop, SAM, self.vip)
+		self.home.fetch_member.side_effect = [http_error(404), http_error(500)]
+		await self.leave(sam)
+		await self.drain()
+		self.assertEqual(self.held(there), [VIP])
 
 	async def test_not_during_an_outage(self) :
 		sam, there = self.person(self.home, SAM, self.gold), self.person(self.shop, SAM, self.vip)

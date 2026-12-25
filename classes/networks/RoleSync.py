@@ -294,10 +294,10 @@ def _queue(bot, network: ServerNetworks, targets: set[int], user_id: int, lost: 
 
 # == Giving and taking ==
 
-async def _member(guild: discord.Guild, user_id: int) -> discord.Member | None :
-	"""The member, or None if they aren't in the server."""
+async def _member(guild: discord.Guild, user_id: int, ask: bool = False) -> discord.Member | None :
+	"""The member, or None if they aren't in the server. Discord is asked if the bot doesn't know all members, or with `ask`."""
 	found = guild.get_member(user_id)
-	if found is None and not guild.chunked :
+	if found is None and (ask or not guild.chunked) :
 		try :
 			found = await guild.fetch_member(user_id)
 		except discord.NotFound :
@@ -326,7 +326,8 @@ async def sync_member(bot, network_id: int, server_id: int, user_id: int, lost: 
 	member = await _member(guild, user_id)
 	if member is None or member.bot :
 		return
-	source = await _member(home, user_id)
+	# Before anything is taken: someone the bot doesn't know can still be there, with another role that gives the same one.
+	source = await _member(home, user_id, ask=bool(lost))
 	held = _ids(source.roles) if source else frozenset()
 	due = {pair.target_role_id for pair in pairs if pair.home_role_id in held}
 	# A home role that is gone was deleted, not taken from this member.
