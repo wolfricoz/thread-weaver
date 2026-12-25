@@ -4,9 +4,11 @@ The switch-over runs on the test database. pg_dump is replaced, so no PostgreSQL
 """
 import contextlib
 import io
+import os
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,6 +17,7 @@ from sqlalchemy.exc import OperationalError
 
 from classes.kernel import Modules
 from classes.kernel.Modules import Module
+from classes.support import RetentionPolicy
 from database.database import Config, Servers, SessionLocal, create_bot_database
 from scripts import backup, switchover
 
@@ -122,17 +125,47 @@ class TestBackup(unittest.TestCase) :
 		with patch.object(subprocess, "run", pg_dump) :
 			return backup.backup(self.folder)
 
+	@staticmethod
+	def name(days: int) -> str :
+		made = datetime.now(timezone.utc) - timedelta(days=days)
+		return f"forummanager-{made:%Y%m%d-%H%M%S}.dump"
+
 	def files(self) -> list[str] :
 		return sorted(path.name for path in self.folder.iterdir())
 
 	def test_keeps_the_newest_three(self) :
 		self.folder.mkdir()
-		for day in range(1, 5) :
-			(self.folder / f"forummanager-2020010{day}-000000.dump").write_text("old")
+		names = [self.name(days) for days in (4, 3, 2, 1)]
+		for name in names :
+			(self.folder / name).write_text("old")
 		(self.folder / "mine.dump").write_text("someone else's file")
 		made = self.make()
 		self.assertEqual(made.read_bytes(), b"data")
-		self.assertEqual(self.files(), ["forummanager-20200103-000000.dump", "forummanager-20200104-000000.dump", made.name, "mine.dump"])
+		self.assertEqual(self.files(), [*names[2:], made.name, "mine.dump"])
+
+	def test_none_stays_longer_than_thirty_days(self) :
+		self.folder.mkdir()
+		old, unfinished, fresh = self.name(31), self.name(40).replace(".dump", ".part"), self.name(29)
+		others = ["forummanager-notes.dump", "mine-20200101-000000.dump"]
+		for name in (old, unfinished, fresh, *others) :
+			(self.folder / name).write_text("old")
+		self.assertEqual(backup.remove_older_than(30, self.folder), 2)
+		self.assertEqual(self.files(), sorted([fresh, *others]))
+		(self.folder / old).write_text("old")
+		made = self.make()
+		self.assertEqual(self.files(), sorted([fresh, made.name, *others]))
+
+	def test_no_folder_yet(self) :
+		self.assertEqual(backup.remove_older_than(30, self.folder), 0)
+
+	def test_the_bot_looks_every_day_in_the_folder_of_update_sh(self) :
+		self.folder.mkdir()
+		(self.folder / self.name(31)).write_text("old")
+		purge = next(purge for purge in RetentionPolicy.registered() if purge.name == "database backups")
+		with patch.dict(os.environ, {"BACKUP_DIR" : str(self.folder)}) :
+			self.assertEqual((purge.days, purge.run(purge.days)), (30, 1))
+		with patch.dict(os.environ, {"BACKUP_DIR" : ""}) :
+			self.assertEqual(backup.backup_folder(), Path(backup.__file__).resolve().parent.parent / "backups")
 
 	def test_the_password_is_not_in_the_command(self) :
 		self.make()

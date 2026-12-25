@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from database.transactions.PermissionChangeTransactions import PermissionChangeTransactions
 from database.transactions.ServerTransactions import ServerTransactions
 from database.transactions.SnapshotTransactions import SnapshotTransactions
+from scripts import backup
 
 # How long a soft-deleted server is kept before its row is removed for good (privacy policy: 30 days).
 RETENTION_DAYS = 30
@@ -95,6 +96,8 @@ register("log files", LOG_RETENTION_DAYS, purge_log_files)
 register("channel snapshots", SNAPSHOT_RETENTION_DAYS, lambda days : SnapshotTransactions().purge_older_than(days))
 register("permission changes", SNAPSHOT_RETENTION_DAYS,
          lambda days : PermissionChangeTransactions().purge_older_than(days))
+# The copies that update.sh makes. An update removes old ones too, but there may not be one for a long time.
+register("database backups", backup.KEEP_DAYS, backup.remove_older_than)
 
 
 def enforce_data_retention_policy() -> dict[str, int | None] :
