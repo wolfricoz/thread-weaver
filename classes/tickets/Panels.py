@@ -149,6 +149,12 @@ def _roles(parent: Parent, permission: str, leave_out: discord.Role | None) -> s
 	return ", ".join(found[:SHOWN_ROLES]) + more
 
 
+def check_channel(by: discord.Member, channel_id: int, action: str = "change panels") -> None :
+	"""A staff group limited to channels can only work on the panels and ticket types in them."""
+	if not StaffScopes.has_scope(by, StaffScopes.MANAGE_TICKETS, by.guild.get_channel(channel_id)) :
+		raise Refused(f"You can't {action} in <#{channel_id}>.")
+
+
 def _check_place(by: discord.Member, parent: Parent | None, role: discord.Role | None, name: str, public: bool) -> None :
 	if why := problem(parent, role, name) :
 		raise Refused(why)
@@ -168,8 +174,10 @@ def _content(guild: discord.Guild, text: str | None, embed_name: str | None) -> 
 
 
 def create_panel(by: discord.Member, channel: discord.TextChannel, text: str | None, embed_name: str | None) -> TicketPanels :
+	check_channel(by, channel.id, "make panels")
 	if len(TicketTransactions().panels(by.guild.id)) >= MAX_PANELS :
 		raise Refused(f"A server can have {MAX_PANELS} ticket panels. Delete one first.")
+	text = text or (None if embed_name else DEFAULT_TEXT)
 	panel = TicketTransactions().add_panel(by.guild.id, channel_id=channel.id, **_content(by.guild, text, embed_name))
 	_log(by, f"made ticket panel #{panel.id}.")
 	return panel

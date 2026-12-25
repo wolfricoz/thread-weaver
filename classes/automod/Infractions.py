@@ -71,6 +71,12 @@ Cases.add_history_section("Automod", lines)
 
 # == Keeping ==
 
+def set_retention(guild_id: int, days: int) -> None :
+	if not MIN_DAYS <= days <= MAX_DAYS :
+		raise ValueError(f"{days} days is outside the limits")
+	ConfigData().add_key(guild_id, ConfigMapping.AUTOMOD_RETENTION_DAYS, str(days), overwrite=True)
+
+
 def retention_days(guild_id: int) -> int :
 	days = ConfigData().get_key(guild_id, ConfigMapping.AUTOMOD_RETENTION_DAYS, DEFAULT_DAYS)
 	return min(max(days, MIN_DAYS), MAX_DAYS) if isinstance(days, int) else DEFAULT_DAYS

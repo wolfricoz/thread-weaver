@@ -17,6 +17,14 @@ class TagTransactions(DatabaseTransactions) :
 		with self.createsession() as session :
 			return session.scalar(select(Tags).where(Tags.server_id == server_id, Tags.name == name))
 
+	def get(self, server_id: int, tag_id: int) -> Tags | None :
+		with self.createsession() as session :
+			return session.scalar(select(Tags).where(Tags.server_id == server_id, Tags.id == tag_id))
+
+	def for_server(self, server_id: int) -> list[Tags] :
+		with self.createsession() as session :
+			return list(session.scalars(select(Tags).where(Tags.server_id == server_id).order_by(Tags.name)))
+
 	def names(self, server_id: int) -> list[str] :
 		return self._names(Tags.server_id == server_id)
 

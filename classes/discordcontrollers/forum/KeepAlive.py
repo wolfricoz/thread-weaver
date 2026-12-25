@@ -13,6 +13,7 @@ import logging
 
 import discord
 
+from classes.automation.common import Refused
 from classes.discordcontrollers.forum.PostThreads import fetch_thread
 from classes.discordcontrollers.forum.Solved import PermissionNotice
 from classes.kernel.AccessControl import AccessControl
@@ -56,6 +57,31 @@ def stays_closed(thread_id: int) -> bool :
 	"""Solved, or closed through the bot."""
 	post = ForumThreadTransactions().get(thread_id)
 	return post is not None and (post.solved_at is not None or post.closed_at is not None)
+
+
+async def add(guild: discord.Guild, target: discord.Thread | discord.abc.GuildChannel, added_by: int) -> None :
+	"""Keeps a thread, or every thread in a channel, open from now on. Raises Refused with the reason."""
+	is_channel = not isinstance(target, discord.Thread)
+	kept = Kept(guild.id)
+	if target.id in (kept.channels if is_channel else kept.threads) :
+		raise Refused(f"{target.mention} is already kept alive.")
+	if not is_channel and stays_closed(target.id) :
+		raise Refused("This post is solved or closed. Reopen it first.")
+	extra = sum(t.id not in kept.threads for t in target.threads) if is_channel else 1
+	if not is_channel and target.parent_id in kept.channels :
+		raise Refused(f"Every thread in <#{target.parent_id}> is already kept alive.")
+	if over_limit(guild, extra) :
+		raise Refused(f"Free servers can keep {FREE_LIMIT} threads open. {used(guild, kept)} are in use and this would "
+		              f"add {extra}. Premium has no limit.")
+	KeepAliveTransactions().add(target.id, guild.id, is_channel, added_by)
+	if not is_channel and target.archived :
+		await open_again(target, Kept(guild.id))
+
+
+def remove(guild_id: int, target_id: int) -> bool :
+	"""False if it isn't on this server's list."""
+	mine = {entry.target_id for entry in KeepAliveTransactions().for_server(guild_id)}
+	return target_id in mine and KeepAliveTransactions().remove(target_id)
 
 
 async def on_archived(bot: discord.Client, guild_id: int, thread_id: int, parent_id: int | None) -> None :

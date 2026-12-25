@@ -80,10 +80,10 @@ class BoostPanel(discord.ui.View) :
 		chosen = guild.get_channel(select.values[0].id) if select.values else None
 		if select.values and chosen is None :
 			problem = "I can't see that channel."
-		elif chosen is not None and not has_scope(interaction.user, MANAGE_BOOSTS, chosen) :
-			problem = f"You're not allowed to do this in {chosen.mention}."
 		else :
 			try :
+				if chosen is not None :
+					ThankYou.check_channel(interaction.user, chosen)
 				ThankYou.set_channel(guild, chosen)
 				log_change(interaction, "boost thank-you channel", chosen.mention if chosen else None)
 			except Refused as refused :

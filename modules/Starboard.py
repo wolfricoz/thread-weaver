@@ -2,21 +2,16 @@
 import discord
 from discord import app_commands
 from discord.ext.commands import Bot, GroupCog
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
-from classes.automation.common import log_change
-from classes.engagement import Starboard
+from classes.automation.common import Refused
+from classes.engagement import Setup, Starboard
 from classes.kernel import StaffScopes
-from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Modules import ENGAGEMENT, ModuleCog
-from classes.roles.RolePanels import PanelError, clean_emoji
 from classes.roles.RolePicks import say
-from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import tell
 from classes.support.Transformers import TextChannelOption
-from resources.configs.ConfigMapping import ConfigMapping
 
 SCOPE = StaffScopes.MANAGE_ENGAGEMENT
-KEYS = (ConfigMapping.STARBOARD_CHANNEL, ConfigMapping.STARBOARD_THRESHOLD, ConfigMapping.STARBOARD_EMOJI)
 
 
 @app_commands.guild_only()
@@ -47,24 +42,11 @@ class StarboardCommands(ModuleCog, GroupCog, name="starboard", description="A ch
 		- Me: View Channel, Send Messages, Embed Links and Read Message History in the starboard, and View Channel and Read
 		  Message History where members write
 		"""
-		if not StaffScopes.has_scope(interaction.user, SCOPE, channel) :
-			await say(interaction, f"You can't set up a starboard in {channel.mention}.")
+		try :
+			Setup.set_starboard(interaction.user, channel, stars, emoji)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
-		if missing := check_missing_channel_permissions(channel, Starboard.PERMISSIONS) :
-			await PermissionNotice.respond(interaction, missing=missing, channel=channel, purpose="fill the starboard")
-			return
-		changes = {ConfigMapping.STARBOARD_CHANNEL : str(channel.id)}
-		if stars :
-			changes[ConfigMapping.STARBOARD_THRESHOLD] = str(stars)
-		if emoji :
-			try :
-				changes[ConfigMapping.STARBOARD_EMOJI] = clean_emoji(interaction.guild, emoji)
-			except PanelError as refused :
-				await say(interaction, str(refused))
-				return
-		for key, value in changes.items() :
-			ConfigData().add_key(interaction.guild.id, key, value, overwrite=True)
-			log_change(interaction, key, channel.mention if key == ConfigMapping.STARBOARD_CHANNEL else value)
 		now = Starboard.settings(interaction.guild.id)
 		await say(interaction, f"Messages with {now.stars} {now.emoji} or more are copied to {channel.mention}.")
 
@@ -77,17 +59,11 @@ class StarboardCommands(ModuleCog, GroupCog, name="starboard", description="A ch
 		**Permissions:**
 		- Manage Server, or a staff group that can set up counting, suggestions and the starboard
 		"""
-		now = Starboard.settings(interaction.guild.id)
-		if now is None :
-			await say(interaction, "There is no starboard.")
+		try :
+			Setup.stop_starboard(interaction.user, interaction.channel)
+		except Refused as refused :
+			await say(interaction, str(refused))
 			return
-		board = interaction.guild.get_channel(now.channel_id) or interaction.channel
-		if not StaffScopes.has_scope(interaction.user, SCOPE, board) :
-			await say(interaction, f"You can't change the starboard in {board.mention}.")
-			return
-		for key in KEYS :
-			ConfigData().remove_key(interaction.guild.id, key)
-		log_change(interaction, ConfigMapping.STARBOARD_CHANNEL, None)
 		await say(interaction, "The starboard is off. The copies that are there stay.")
 
 

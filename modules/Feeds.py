@@ -3,7 +3,6 @@ import discord
 from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext.commands import Bot, GroupCog
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.automation.common import Refused, log_change, pages
 from classes.feeds import Feeds, Poller, Posting
@@ -12,7 +11,7 @@ from classes.kernel.Modules import FEEDS, ModuleCog
 from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import MANAGE_FEEDS, has_scope, require_scope
 from classes.roles.RolePicks import say
-from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import tell
 from classes.support.Transformers import TextChannelOption
 from database.database import Feeds as Row
 from database.transactions.FeedTransactions import FeedTransactions
@@ -44,18 +43,15 @@ class FeedCommands(ModuleCog, GroupCog, name="feed", description="Post new video
 	async def _find(self, interaction: discord.Interaction, chosen: str) -> Row :
 		"""The feed, if this member may change it in the channel it posts in."""
 		row = Feeds.find(interaction.guild.id, chosen)
-		channel = interaction.guild.get_channel(row.channel_id) or interaction.channel
-		if not has_scope(interaction.user, MANAGE_FEEDS, channel) :
-			raise Refused(f"You can't change feeds in {channel.mention}.")
+		Feeds.check_feed(interaction.user, row, interaction.channel)
 		return row
 
 	async def _can_post(self, interaction: discord.Interaction, channel: discord.TextChannel) -> bool :
 		"""Whether this member may pick the channel and the bot can post there. Answers if not."""
-		if not has_scope(interaction.user, MANAGE_FEEDS, channel) :
-			await say(interaction, f"You can't set up feeds in {channel.mention}.")
-			return False
-		if missing := check_missing_channel_permissions(channel, Posting.PERMISSIONS) :
-			await PermissionNotice.respond(interaction, missing=missing, channel=channel, purpose="post new items of a feed")
+		try :
+			Feeds.check_channel(interaction.user, channel)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return False
 		return True
 
@@ -124,7 +120,7 @@ class FeedCommands(ModuleCog, GroupCog, name="feed", description="Post new video
 		except Refused as refused :
 			await say(interaction, f"❌ {refused}")
 			return
-		self._log(interaction, new, "changed" if new.paused == row.paused else "paused" if new.paused else "goes on")
+		self._log(interaction, new, Feeds.what_changed(row, new))
 		place = interaction.guild.get_channel(new.channel_id)
 		pinged = interaction.guild.get_role(new.role_id) if new.role_id else None
 		await say(interaction, f"Changed:\n{Feeds.describe(interaction.guild, new, self._waits(new))}"

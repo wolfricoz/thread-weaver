@@ -2,23 +2,19 @@
 import discord
 from discord import app_commands
 from discord.ext.commands import Bot, GroupCog
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
-from classes.automation.common import log_change
-from classes.engagement import Suggestions
+from classes.automation.common import Refused
+from classes.engagement import Setup, Suggestions
 from classes.engagement.Suggestions import SuggestionError
 from classes.kernel import StaffScopes
-from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Modules import ENGAGEMENT, ModuleCog
 from classes.roles.RolePicks import say
-from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import tell
 from classes.support.Transformers import ForumOption, ThreadOption
 from data.enums.Suggestions import SuggestionStatus
-from resources.configs.ConfigMapping import ConfigMapping
 from views.buttons.ConfirmButtons import ConfirmButtons
 
 MANAGE, DECIDE = StaffScopes.MANAGE_ENGAGEMENT, StaffScopes.DECIDE_SUGGESTIONS
-MAX_FORUM_TAGS = 20  # Discord's limit
 Reason = app_commands.Range[str, 1, Suggestions.MAX_REASON]
 
 
@@ -44,17 +40,11 @@ class SuggestionCommands(ModuleCog, GroupCog, name="suggestion", description="Su
 		- Me: View Channel, Send Messages in Threads, Read Message History and Manage Threads in the forum, and Manage
 		  Channels to create the tags
 		"""
-		if not StaffScopes.has_scope(interaction.user, MANAGE, forum) :
-			await say(interaction, f"You can't set up suggestions in {forum.mention}.")
+		try :
+			Setup.set_suggestions(interaction.user, forum)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
-		if ConfigData().is_ignored(forum) :
-			await say(interaction, f"I ignore {forum.mention}. Take it off the list with `/config ignore` first.")
-			return
-		if missing := check_missing_channel_permissions(forum, Suggestions.PERMISSIONS) :
-			await PermissionNotice.respond(interaction, missing=missing, channel=forum, purpose="run a suggestions forum")
-			return
-		ConfigData().add_key(interaction.guild.id, ConfigMapping.SUGGESTION_FORUM, str(forum.id), overwrite=True)
-		log_change(interaction, ConfigMapping.SUGGESTION_FORUM, forum.mention)
 		await say(interaction, f"New posts in {forum.mention} are suggestions now. Decide on them with "
 		                       f"`/suggestion approve`, `/suggestion deny` and `/suggestion implement`.")
 		if Suggestions.missing_tags(forum) :
@@ -71,18 +61,10 @@ class SuggestionCommands(ModuleCog, GroupCog, name="suggestion", description="Su
 		if not buttons.result :
 			return
 		forum = interaction.guild.get_channel(forum.id) or forum  # the tags can have changed since
-		missing = Suggestions.missing_tags(forum)
-		if len(forum.available_tags) + len(missing) > MAX_FORUM_TAGS :
-			await say(interaction, f"A forum can have {MAX_FORUM_TAGS} tags, so they don't fit. Remove some first.")
-			return
 		try :
-			for status in missing :
-				await forum.create_tag(name=status.label, emoji=discord.PartialEmoji(name=status.emoji), moderated=True,
-				                       reason=f"Suggestions, set up by {interaction.user}")
-		except discord.Forbidden :
-			await say(interaction, f"I need Manage Channels in {forum.mention} to create the tags.")
-		except discord.HTTPException as e :
-			await say(interaction, f"Discord refused a tag: {e.text or e.status}")
+			await Setup.create_suggestion_tags(interaction.user, forum)
+		except Refused as refused :
+			await say(interaction, str(refused))
 		else :
 			await say(interaction, "The tags are there. Only staff can put them on posts.")
 
@@ -95,15 +77,11 @@ class SuggestionCommands(ModuleCog, GroupCog, name="suggestion", description="Su
 		**Permissions:**
 		- Manage Server, or a staff group that can set up counting, suggestions and the starboard
 		"""
-		forum = Suggestions.forum_id(interaction.guild.id)
-		if forum is None :
-			await say(interaction, "There is no suggestions forum.")
+		try :
+			forum = Setup.stop_suggestions(interaction.user, interaction.channel)
+		except Refused as refused :
+			await say(interaction, str(refused))
 			return
-		if not StaffScopes.has_scope(interaction.user, MANAGE, interaction.guild.get_channel(forum) or interaction.channel) :
-			await say(interaction, f"You can't change <#{forum}>.")
-			return
-		ConfigData().remove_key(interaction.guild.id, ConfigMapping.SUGGESTION_FORUM)
-		log_change(interaction, ConfigMapping.SUGGESTION_FORUM, None)
 		await say(interaction, f"New posts in <#{forum}> are no longer suggestions.")
 
 	async def _decide(self, interaction: discord.Interaction, status: SuggestionStatus, reason: str,

@@ -22,6 +22,7 @@ from classes.automation.context import member_context, member_mentions
 from classes.boosts import Perks
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
+from classes.kernel.StaffScopes import MANAGE_BOOSTS, has_scope
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import boost_channel_gone
 from classes.support.PermissionNotice import PermissionNotice, humanize_permission
@@ -67,6 +68,12 @@ Embeds.register_use("boost messages", lambda guild_id, which : ["thank-you"] if 
 def _missing(channel: discord.abc.GuildChannel, with_embed: bool) -> list[str] :
 	return check_missing_channel_permissions(
 		channel, ["view_channel", "send_messages", *(["embed_links"] if with_embed else [])])
+
+
+def check_channel(by: discord.Member, channel: discord.abc.GuildChannel) -> None :
+	"""Refuses a channel where the member's staff group doesn't work."""
+	if not has_scope(by, MANAGE_BOOSTS, channel) :
+		raise Refused(f"You're not allowed to do this in {channel.mention}.")
 
 
 def set_channel(guild: discord.Guild, channel: discord.abc.GuildChannel | None) -> None :

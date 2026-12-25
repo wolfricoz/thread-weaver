@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 from discord_py_utilities.messages import send_message
 
+from classes.automation.common import Refused
 from classes.discordcontrollers.forum import Solved
 from classes.discordcontrollers.forum.PostThreads import fetch_thread, track_existing
 from classes.kernel import Modules, Scheduler
@@ -25,11 +26,31 @@ from database.transactions.ForumThreadTransactions import ForumThreadTransaction
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
-DEFAULT_HOURS = 24
+DEFAULT_HOURS, MAX_HOURS = 24, 720
 DIGEST_KIND = "sla_digest"
 DIGEST_HOUR = 8  # UTC
 DIGEST_LINES = 20
 HISTORY = 100
+
+
+def switch_on(guild_id: int, forum: discord.ForumChannel, hours: int | None = None,
+              channel: discord.TextChannel | None = None) -> tuple[int, int] :
+	"""Turns the alerts on for a forum, or changes them. The channel is one for the whole server. Returns the hours and
+	the channel's ID; raises Refused without a channel."""
+	if channel is not None :
+		ConfigData().add_key(guild_id, ConfigMapping.FORUM_SLA_CHANNEL, channel.id, overwrite=True)
+	target = ConfigData().get_key(guild_id, ConfigMapping.FORUM_SLA_CHANNEL, None)
+	if not target :
+		raise Refused("Pick a `channel` for the alerts first.")
+	current = ForumTransactions().get(forum.id)
+	hours = hours or current.sla_hours or DEFAULT_HOURS
+	since = current.sla_since or discord.utils.utcnow()
+	ForumTransactions().set_settings(forum.id, sla_hours=hours, sla_since=since)
+	return hours, target
+
+
+def switch_off(forum: discord.ForumChannel) -> None :
+	ForumTransactions().set_settings(forum.id, sla_hours=None, sla_since=None)
 
 
 def register(bot: discord.Client) -> None :

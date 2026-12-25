@@ -75,17 +75,8 @@ class ModmailCommands(ModuleCog, Cog) :
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		async with refusals(interaction) :
 			found = _panel(interaction, panel) if panel else None
-			old = Modmail.contact_type(interaction.guild.id)
-			if old is not None and found is not None and staff_role is None and channel is None and anonymous is None :
-				kind = old
-			else :
-				kind = Modmail.set_up(interaction.user, staff_role, channel, anonymous)
-			text = "Modmail is on: members can send me a DM to reach your staff. "
-			if found is not None and found.id != kind.panel_id :
-				kind = Panels.edit_type(interaction.user, kind, panel=found)
-				if old is not None :
-					await Panels.refresh(interaction.guild, old.panel_id)
-			text += await Panels.refresh(interaction.guild, kind.panel_id)
+			kind, refreshed = await Modmail.set_up_with_panel(interaction.user, staff_role, channel, anonymous, found)
+			text = f"Modmail is on: members can send me a DM to reach your staff. {refreshed}"
 			names = "only \"Staff of\" this server" if Modmail.is_anonymous(interaction.guild.id) else "the name and top role of staff"
 			parent, role = interaction.guild.get_channel(kind.parent_id), interaction.guild.get_role(kind.staff_role_id)
 			why = Panels.problem_of(interaction.guild, kind)
@@ -103,11 +94,7 @@ class ModmailCommands(ModuleCog, Cog) :
 		"""
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		async with refusals(interaction) :
-			kind = Modmail.contact_type(interaction.guild.id)
-			if kind is None :
-				raise Refused("Modmail is already off.")
-			Panels.remove_type(interaction.user, kind)
-			await say(interaction, f"Modmail is off. {await Panels.refresh(interaction.guild, kind.panel_id)}")
+			await say(interaction, f"Modmail is off. {await Modmail.switch_off(interaction.user)}")
 
 	@modmail.command(name="block", description="Stop someone from messaging your staff through the bot")
 	@app_commands.describe(user="Who to block", reason="Why; for staff, but the member can see it with /gdpr data")

@@ -24,13 +24,15 @@ import discord
 from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.analytics.Counters import Metric
-from classes.kernel import Modules, Scheduler, ServerTime
+from classes.automation.common import Refused
+from classes.kernel import Modules, Scheduler, ServerTime, StaffScopes
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.kernel.Scheduler import Action
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import digest_channel_gone
 from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import MissingPermissions
 from database.transactions.CounterTransactions import CounterTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
@@ -67,6 +69,14 @@ SECTIONS = (
 def channel_id(guild_id: int) -> int | None :
 	value = str(ConfigData().get_guild(guild_id).get(ConfigMapping.DIGEST_CHANNEL) or "")
 	return int(value) if value.isdecimal() else None
+
+
+def check_channel(by: discord.Member, channel: discord.TextChannel) -> None :
+	"""Refuses a channel where the member's staff group doesn't work, or where the bot can't post."""
+	if not StaffScopes.has_scope(by, StaffScopes.MANAGE_ANALYTICS, channel) :
+		raise Refused(f"You can't set up the digest in {channel.mention}.")
+	if missing := check_missing_channel_permissions(channel, PERMISSIONS) :
+		raise MissingPermissions(channel, missing, "post the weekly digest")
 
 
 def set_channel(guild_id: int, channel: discord.TextChannel | None) -> None :

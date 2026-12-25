@@ -4,6 +4,7 @@ from discord import app_commands
 from discord.ext.commands import Bot, Cog, GroupCog
 from discord_py_utilities.messages import send_response
 
+from classes.automation.common import Refused
 from classes.discordcontrollers.forum import KeepAlive
 from classes.kernel.Modules import FORUMS, ModuleCog
 from classes.support.Transformers import KeepAliveOption
@@ -44,27 +45,12 @@ class KeepAliveCommands(ModuleCog, GroupCog, name="keepalive", description="Keep
 		if target is None :
 			return
 		await interaction.response.defer(ephemeral=True, thinking=True)
+		try :
+			await KeepAlive.add(interaction.guild, target, interaction.user.id)
+		except Refused as refused :
+			await interaction.followup.send(str(refused), ephemeral=True)
+			return
 		is_channel = not isinstance(target, discord.Thread)
-		kept = KeepAlive.Kept(interaction.guild.id)
-		if target.id in (kept.channels if is_channel else kept.threads) :
-			await interaction.followup.send(f"{target.mention} is already kept alive.", ephemeral=True)
-			return
-		if not is_channel and KeepAlive.stays_closed(target.id) :
-			await interaction.followup.send("This post is solved or closed. Reopen it first.", ephemeral=True)
-			return
-		extra = sum(t.id not in kept.threads for t in target.threads) if is_channel else 1
-		if not is_channel and target.parent_id in kept.channels :
-			await interaction.followup.send(f"Every thread in <#{target.parent_id}> is already kept alive.", ephemeral=True)
-			return
-		if KeepAlive.over_limit(interaction.guild, extra) :
-			await interaction.followup.send(
-				f"Free servers can keep {KeepAlive.FREE_LIMIT} threads open. "
-				f"{KeepAlive.used(interaction.guild, kept)} are in use and this would add {extra}. "
-				f"Premium has no limit.", ephemeral=True)
-			return
-		KeepAliveTransactions().add(target.id, interaction.guild.id, is_channel, interaction.user.id)
-		if not is_channel and target.archived :
-			await KeepAlive.open_again(target, KeepAlive.Kept(interaction.guild.id))
 		await interaction.followup.send(f"Threads in {target.mention} now stay open." if is_channel
 		                                else f"{target.mention} now stays open.", ephemeral=True)
 
@@ -86,8 +72,7 @@ class KeepAliveCommands(ModuleCog, GroupCog, name="keepalive", description="Keep
 			if target is None :
 				return
 			chosen = target.id
-		mine = {entry.target_id for entry in KeepAliveTransactions().for_server(interaction.guild.id)}
-		removed = chosen in mine and KeepAliveTransactions().remove(chosen)
+		removed = KeepAlive.remove(interaction.guild.id, chosen)
 		await send_response(interaction, f"<#{chosen}> is no longer kept alive." if removed else
 		"That isn't on this server's keep-alive list.", ephemeral=True)
 

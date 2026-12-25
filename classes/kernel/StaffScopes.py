@@ -219,6 +219,12 @@ def has_scope(member: discord.Member, scope: str, channel=None) -> bool :
 	return any(group.role_id in roles and group.allows(scope, places) for group in mapped)
 
 
+def has_scope_somewhere(member: discord.Member, scope: str) -> bool :
+	"""Whether the member may do this in at least one channel: they could use the command there. For the dashboard,
+	which has no channel to be in. Ask has_scope() about the channel a change is for."""
+	return has_scope(member, scope) or any(has_scope(member, scope, channel) for channel in member.guild.channels)
+
+
 def require_scope(scope: str) :
 	"""The check for an app command: the member needs the scope in the channel the command is used in."""
 	get(scope)  # a typo fails when the cog loads
