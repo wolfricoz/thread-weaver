@@ -89,6 +89,10 @@ class TestPages(unittest.TestCase) :
 
 class TestPremium(unittest.TestCase) :
 
+	@classmethod
+	def setUpClass(cls) :
+		create_bot_database()  # these import cogs, and another module may have dropped the tables since the import above
+
 	def test_every_premium_command_is_listed(self) :
 		page, names = read("premium.md"), premium_commands()
 		self.assertIn("/forum sla", names)
