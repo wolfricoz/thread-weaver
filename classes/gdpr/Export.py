@@ -47,7 +47,7 @@ def build_file(user_id: int, sections: list[Section]) -> str :
 def build_summary(user_id: int, sections: list[Section]) -> str :
 	"""The message that goes with the file."""
 	lines = ["**Your data**", f"This is what {BOT_NAME} stores about you. The file has the details."]
-	for section in sections :
+	for section in (section for section in sections if section.source.stored) :
 		if section.failed :
 			lines.append(f"- {section.source.title}: could not be read just now")
 		elif section.records :
@@ -59,4 +59,9 @@ def build_summary(user_id: int, sections: list[Section]) -> str :
 		lines.append(f"\nYour data is due to be deleted on or shortly after {pending}.")
 	elif len(lines) > 2 :
 		lines.append("\nTo have it deleted, use `/gdpr removal`.")
+	live = [section for section in sections if not section.source.stored and (section.records or section.failed)]
+	if live :
+		lines.append("\nNot stored, but worked out about you when a server's staff look:")
+		lines += [f"- {section.source.title}: " + ("could not be read just now" if section.failed else
+		                                           f"{len(section.records)} (see the file)") for section in live]
 	return "\n".join(lines)

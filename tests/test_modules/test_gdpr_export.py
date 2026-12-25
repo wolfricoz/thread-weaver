@@ -21,7 +21,9 @@ from classes.gdpr import Registry, Removal  # noqa: E402
 from classes.gdpr.Export import build_file, build_summary  # noqa: E402
 from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
+from classes.kernel import Modules  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
+from classes.standing import Levels  # noqa: E402
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
 	BoosterRoles, Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
@@ -282,6 +284,83 @@ class TestCommand(GdprCase) :
 	def test_no_command_takes_a_member(self) :
 		for command in Gdpr.__cog_app_commands__ :
 			self.assertEqual(command.parameters, [], command.name)
+
+
+class TestStanding(GdprCase) :
+	"""Member standing (item 15-6): worked out for the copy, and stored nowhere."""
+
+	def setUp(self) :
+		super().setUp()
+		# ME is in HERE, left LEFT after a warning, and has nothing to do with the third server.
+		add(ModCases(server_id=LEFT, number=900, type="warn", source="staff", member_id=ME, moderator_id=OTHER))
+		joined = SimpleNamespace(joined_at=NOW - timedelta(days=400, hours=1))
+		gone = AsyncMock(side_effect=discord.NotFound(SimpleNamespace(status=404, reason=""), "gone"))
+		self.guilds = [SimpleNamespace(id=guild_id, get_member=lambda _, member=member : member, fetch_member=gone)
+		               for guild_id, member in ((HERE, joined), (LEFT, None), (1799, None))]
+		on = {Modules.get(Modules.MODERATION).key : "ENABLED"}
+		self.config = {str(guild.id) : dict(on) for guild in self.guilds}
+		patcher = patch.dict(ConfigData().data, self.config)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	async def copy(self, user_id=ME) -> tuple[str, str] :
+		"""The message and the file."""
+		user = SimpleNamespace(id=user_id, send=AsyncMock())
+		interaction = SimpleNamespace(user=user, response=SimpleNamespace(defer=AsyncMock()),
+		                              followup=SimpleNamespace(send=AsyncMock()))
+		await Gdpr.data.callback(Gdpr(bot=SimpleNamespace(guilds=self.guilds)), interaction)
+		return user.send.call_args.args[0], user.send.call_args.kwargs["file"].fp.read().decode()
+
+	async def test_the_breakdown_of_each_server(self) :
+		with patch("classes.gdpr.Pending.is_pending", return_value=False), \
+				patch.object(Levels, "bans_of", side_effect=lambda guild_id, _ : 3 if guild_id == HERE else None) as bans :
+			summary, text = await self.copy()
+			standings = [Levels.work_out(HERE, ME, self.guilds[0].get_member(ME), True, 3), Levels.work_out(LEFT, ME, None, False, None)]
+		self.assertEqual([call.args for call in bans.call_args_list], [(HERE, ME), (LEFT, ME)])
+		section = text.split("== Member standing ==\n")[1].split("\n\n")[0]
+		here, left, removal = section.splitlines()
+		for line, standing, guild_id in ((here, standings[0], HERE), (left, standings[1], LEFT)) :
+			self.assertIn(standing.title, line)
+			self.assertIn(f"({guild_id})]", line)
+			for name, value in standing.breakdown() :
+				self.assertIn(f"{name}: {value}", line)
+		self.assertIn("Time in this server: 400 days", here)
+		self.assertIn("Bans known to Banwatch: 3", here)
+		self.assertIn("not in this server", left)
+		self.assertIn("isn't stored", removal)
+		self.assertIn("Member standing: 2 (see the file)", summary)
+		self.assertNotIn("1799", text)
+
+	async def test_not_where_the_module_is_off(self) :
+		ConfigData().data[str(LEFT)] = {}
+		with patch("classes.gdpr.Pending.is_pending", return_value=False) :
+			summary, _ = await self.copy()
+		self.assertIn("Member standing: 1", summary)
+
+	async def test_someone_with_nothing_stored(self) :
+		self.guilds = self.guilds[:1]
+		with patch("classes.gdpr.Pending.is_pending", return_value=False) :
+			summary, _ = await self.copy(777)
+		self.assertIn("stores nothing about you", summary)
+		self.assertIn("Member standing: 1", summary)
+		self.assertNotIn("/gdpr removal", summary)
+
+	async def test_what_cannot_be_worked_out_is_not_left_out(self) :
+		with patch("classes.gdpr.Pending.is_pending", return_value=False), patch.object(Levels, "work_out", side_effect=RuntimeError), \
+				self.assertLogs(level="ERROR") :
+			summary, text = await self.copy()
+		self.assertIn("Member standing: could not be read", summary)
+		self.assertIn("could not be read just now", text.split("== Member standing ==")[1])
+
+	async def test_not_mentioned_before_the_review_is_approved(self) :
+		with patch.object(Levels, "work_out") as work, patch.object(Levels, "bans_of") as bans :
+			summary, text = await self.copy()
+		work.assert_not_called()
+		bans.assert_not_called()
+		self.assertNotIn("standing", (summary + text).lower())
+
+	def test_a_removal_has_nothing_to_do_there(self) :
+		self.assertNotIn("Member standing", [source.title for source in Registry.sources()])
 
 
 if __name__ == "__main__" :

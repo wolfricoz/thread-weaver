@@ -251,7 +251,7 @@ class TestNothingActsOnIt(unittest.TestCase) :
 				if any(name in text for name in ("classes.standing", "StandingBlock", "BanWatch")) :
 					users.add(os.path.relpath(path, ROOT).replace(os.sep, "/"))
 		self.assertEqual({user for user in users if not user.startswith("classes/standing/")},
-		                 {"classes/banwatch.py", "api/standing.py", "modules/Standing.py", "modules/Info.py", "modules/Moderation.py",
+		                 {"classes/banwatch.py", "api/standing.py", "modules/Standing.py", "modules/Info.py", "modules/Moderation.py", "modules/Gdpr.py",
 		                  "views/moderation/StandingBlock.py", "views/tickets/TicketControls.py"})
 
 
