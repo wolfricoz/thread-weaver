@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from classes.automation.common import Refused
 from data.env.loader import env
 
+# For messages. env() gets the names written out: the check of .env.example looks for them.
 KEY, OLD_KEYS = "TRANSCRIPT_KEY", "TRANSCRIPT_OLD_KEYS"
 # Which column a value is for.
 HTML, MARK, DECISION, DELETION = "html", "mark", "decision", "deletion"
@@ -53,7 +54,7 @@ def _parse(text: str) -> bytes | None :
 
 
 def _key() -> bytes | None :
-	return _parse((env(KEY) or "").strip())
+	return _parse((env("TRANSCRIPT_KEY") or "").strip())
 
 
 def _name(key: bytes) -> bytes :
@@ -62,7 +63,7 @@ def _name(key: bytes) -> bytes :
 
 def _all_keys() -> dict[bytes, bytes] :
 	"""Name -> key, of every key that can be read with."""
-	found = [_key(), *(_parse(part.strip()) for part in (env(OLD_KEYS) or "").split(","))]
+	found = [_key(), *(_parse(part.strip()) for part in (env("TRANSCRIPT_OLD_KEYS") or "").split(","))]
 	return {_name(key) : key for key in found if key}
 
 
@@ -70,7 +71,7 @@ def problem() -> str | None :
 	"""What is wrong with TRANSCRIPT_KEY, for the log, or None."""
 	if _key() :
 		return None
-	return f"{KEY} in .env isn't a key: it has to be 64 characters, 0-9 and a-f" if (env(KEY) or "").strip() \
+	return f"{KEY} in .env isn't a key: it has to be 64 characters, 0-9 and a-f" if (env("TRANSCRIPT_KEY") or "").strip() \
 		else f"{KEY} isn't set in .env"
 
 
@@ -87,7 +88,7 @@ def report(stored: dict[str, int]) -> None :
 	"""Says in the log, when the bot starts, whether transcripts work. `stored`: how many there are per key name."""
 	if why := problem() :
 		logging.warning(f"Ticket transcripts are off, nothing is stored: {why}. See .env.example.")
-	if wrong := sum(1 for part in (env(OLD_KEYS) or "").split(",") if part.strip() and not _parse(part.strip())) :
+	if wrong := sum(1 for part in (env("TRANSCRIPT_OLD_KEYS") or "").split(",") if part.strip() and not _parse(part.strip())) :
 		logging.warning(f"{wrong} of the keys in {OLD_KEYS} can't be used: each has to be 64 characters, 0-9 and a-f.")
 	if lost := sum(number for key_id, number in stored.items() if not can_read(key_id)) :
 		logging.warning(f"{lost} stored transcripts can't be read: the key they were made with is in neither {KEY} nor {OLD_KEYS}.")
