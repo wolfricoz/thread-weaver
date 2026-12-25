@@ -429,7 +429,7 @@ class TestAfterARestart(TranscriptCase) :
 
 
 class TestModmail(Approved, ModmailCase) :
-	"""The thread has what Modmail.py really posts in it, so a change there that would leak a note fails here."""
+	"""The thread has what Modmail.py really posts, so a change there that leaks a note fails here."""
 
 	def setUp(self) :
 		super().setUp()

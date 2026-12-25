@@ -324,7 +324,7 @@ async def _download(session: aiohttp.ClientSession, address: str) -> bytes | Non
 # == Sending ==
 
 class _Parcel :
-	"""A message with a transcript, waiting in the queue. The queue logs what fails, and this has nothing to show."""
+	"""A message with a transcript, for the queue. That logs what fails, and this shows nothing."""
 
 	def __init__(self, target: discord.abc.Messageable, text: str, file: tuple[str, bytes] | None) :
 		self.target, self.text, self.file = target, text, file
