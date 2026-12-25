@@ -15,6 +15,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 **New for everyone**
 
+- **Guided setup.** `/setup` gets the bot running in a few steps: pick *Forum community*, *Safety*, *Everything* or the
+  modules you want, and it asks only what each one needs. You see what your choice does before anything is switched on,
+  and at the end which permissions the bot still needs. You can also do it on the [dashboard](dashboard.md).
 - **Buttons on every new post.** The bot posts a message with buttons to mark the post solved, close it, rename it or
   hand it over to someone else. The same is possible with `/post`, and staff can lock and unlock posts there.
 - **Solved posts.** `/solved` marks a post solved and credits who helped. The post closes an hour later; `/reopen` undoes
