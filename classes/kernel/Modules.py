@@ -8,6 +8,7 @@ Core (setup, help, health check, the module switch) is always on and has no key.
   ModuleCog.interaction_check before every app command in the cog; while the module is off the command answers
   "this module is off on this server" (ModuleDisabled, handled in modules/logs.py) instead of running.
 - Listeners and tasks call `is_enabled(guild_id, NAME)` before acting for a server.
+- On the beta bot every module is off for servers that aren't in the beta (AccessControl.outside_beta).
 - `set_enabled()` is the one write path: /modules and /setup (classes/setup/Setup.py) use it.
 """
 from dataclasses import dataclass
@@ -16,8 +17,10 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from classes.kernel.AccessControl import AccessControl, is_beta_bot
 from classes.kernel.ConfigData import ConfigData
 from database.transactions.ConfigTransactions import ConfigTransactions
+from project.data import BOT_NAME
 
 KEY_PREFIX = "MODULE_"
 
@@ -114,6 +117,22 @@ class ModuleDisabled(app_commands.CheckFailure) :
 		                 f"Someone with Manage Server can switch it on with `/modules switch`.")
 
 
+class NotInBeta(ModuleDisabled) :
+	"""A command was used on the beta bot in a server that isn't in the beta."""
+
+	def __init__(self, module: Module) :
+		super().__init__(module)
+		self.args = (NOT_IN_BETA,)
+
+
+NOT_IN_BETA = f"This is the beta of {BOT_NAME}, and this server isn't part of it, so every module is off here."
+
+
+def outside_beta(guild_id: int | None) -> bool :
+	"""True only on the beta bot, for a server that isn't in the beta."""
+	return guild_id is not None and is_beta_bot() and AccessControl().outside_beta(guild_id)
+
+
 def get(name: str) -> Module :
 	return REGISTRY[name.upper()]
 
@@ -123,6 +142,8 @@ def is_enabled(guild_id: int | None, name: str) -> bool :
 	module = get(name)
 	if module.core or guild_id is None :
 		return True
+	if outside_beta(guild_id) :
+		return False
 	return ConfigData().get_toggle(guild_id, module.key, "ENABLED", "DISABLED")
 
 
@@ -145,5 +166,5 @@ class ModuleCog(commands.Cog) :
 	async def interaction_check(self, interaction: discord.Interaction) -> bool :
 		guild_id = interaction.guild.id if interaction.guild else None
 		if not is_enabled(guild_id, self.module) :
-			raise ModuleDisabled(get(self.module))
+			raise (NotInBeta if outside_beta(guild_id) else ModuleDisabled)(get(self.module))
 		return True

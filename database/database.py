@@ -972,6 +972,14 @@ class TicketTranscripts(Base) :
 	__table_args__ = (UniqueConstraint("server_id", "ticket_number", name="ticket_transcripts_server_id_number_unique"),)
 
 
+class BetaServers(Base) :
+	"""The servers in the beta. Only the beta bot reads it (classes/kernel/AccessControl.py)."""
+	__tablename__ = "beta_servers"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

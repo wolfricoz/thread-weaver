@@ -64,3 +64,36 @@ nav_order: 10
 
 ---
 
+### `dev beta add`
+
+**Usage:** `/dev beta add <server>`
+
+> [DEV] Adds a server to the beta, so its modules work on the beta bot. The server has to add the beta bot first. On any other bot this command only says that it isn't the beta bot.
+
+**Permissions:**
+- `Developer`
+
+---
+
+### `dev beta remove`
+
+**Usage:** `/dev beta remove <server>`
+
+> [DEV] Takes a server out of the beta: its modules stop working on the beta bot at once. Its settings stay.
+
+**Permissions:**
+- `Developer`
+
+---
+
+### `dev beta list`
+
+**Usage:** `/dev beta list`
+
+> [DEV] Shows which servers are in the beta.
+
+**Permissions:**
+- `Developer`
+
+---
+

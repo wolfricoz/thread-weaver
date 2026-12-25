@@ -44,6 +44,9 @@ class ModuleSwitch(GroupCog, name="modules", description="Switch the bot's modul
 		**Permissions:**
 		- `Manage Server`
 		"""
+		if Modules.outside_beta(interaction.guild.id) :
+			await send_response(interaction, f"❌ {Modules.NOT_IN_BETA}", ephemeral=True)
+			return
 		enabled = state.value == "on"
 		if module.value == Modules.SAFETY and not enabled and (why := why_not_off(interaction.user)) :
 			await send_response(interaction, f"❌ {why}", ephemeral=True)
