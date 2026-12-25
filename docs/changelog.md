@@ -126,6 +126,15 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   channels there are, with their category, permissions, settings and forum tags. `/snapshot restore`, or the button under an
   anti-nuke alert, makes deleted channels again; existing channels are never changed. Messages can't come back. Backups are
   deleted after 7 days. For Administrators, and staff groups the server owner allows.
+- **Staff mode.** Staff work without dangerous permissions, and ask for them with `/staffmode request` when they need them:
+  for 15 minutes or 1 hour, or 4 hours if the owner allows it, with a reason. An approver allows it with a button, and
+  nobody approves their own request. The bot gives a role and takes it off on time, also after a restart. Whoever deletes
+  more than 2 channels, roles and webhooks in 10 minutes loses the role at once, and the channels come back, without their
+  messages. `/staffmode protect` picks channels that staff mode can't change or delete. Afterwards your log channel gets a
+  summary of what was done. The server owner sets it up with `/staffmode setup`. Part of the Safety module; the bot needs
+  **Manage Roles**, **Manage Channels** and **View Audit Log**.
+- **Temporary permissions.** `/permissions temporary` gives a member a role, or allows or denies one permission in a channel,
+  for 1 hour to 30 days, and takes it back by itself. `/permissions temporary list` shows what is given now.
 - **Permission check.** `/config permissioncheck` shows what the bot misses for the modules you switched on, and how to
   fix it: permissions, channels, roles it can't give, and settings that point to something that was deleted. It also lists
   the roles with dangerous permissions and how many members have each; `/antinuke switch` shows those too. Problems in
@@ -138,6 +147,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 - **Permissions in bulk.** `/permissions set` changes permissions on many channels at once, picked by category, type or
   name.
+- **Strict staff mode.** With `/staffmode strict`, staff in staff mode can't change or delete channels in Discord. Instead,
+  `/staffmode delete` hides a channel and deletes it after 24 hours; until then the owner or an approver can undo it.
 - **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
 - **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
 - **More feeds.** Up to 50 feeds, checked every 5 minutes. Without premium the 5 oldest go on, and the rest wait.
