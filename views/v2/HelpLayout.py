@@ -35,6 +35,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"The Analytics module has `/digest channel`: last week's numbers, every Monday.\n"
 		"The Feeds module has `/feed`: post what's new on websites, Bluesky and Twitch.\n"
 		"The Tickets module has `/ticket` for tickets in threads, and `/modmail` so members can DM your staff.\n"
+		"The Networks module has `/network`: share roles and announcements between the servers you own (premium).\n"
 		"Something not working? `/config permissioncheck` shows what I need and how to fix it.\n"
 		"Members can see or delete their own data with `/gdpr`.\n\n"
 		"### Forum posts\n"
