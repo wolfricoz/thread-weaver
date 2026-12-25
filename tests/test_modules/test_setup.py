@@ -22,6 +22,7 @@ from classes.automation.common import Refused  # noqa: E402
 from classes.automod import Rules  # noqa: E402
 from classes.analytics import Digest  # noqa: E402
 from classes.kernel import Modules, ServerTime, StaffScopes  # noqa: E402
+from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Queue import Queue  # noqa: E402
 from classes.logging.LogRouter import LogRouter  # noqa: E402
 from classes.safety import AntiNuke, Panic, RaidDetection, Settings  # noqa: E402
@@ -30,6 +31,8 @@ from classes.setup.steps import CHOICE, STEPS, SWITCH  # noqa: E402
 from database.transactions.AutoModRuleTransactions import AutoModRuleTransactions  # noqa: E402
 from database.transactions.CountingTransactions import CountingTransactions  # noqa: E402
 from database.transactions.ForumTransactions import ForumTransactions  # noqa: E402
+from database.transactions.NetworkTransactions import NetworkTransactions  # noqa: E402
+from database.transactions.RoleSyncTransactions import RoleSyncTransactions  # noqa: E402
 from database.transactions.StaffScopeTransactions import StaffScopeTransactions  # noqa: E402
 from database.transactions.TicketTransactions import TicketTransactions  # noqa: E402
 from modules.Setup import SetupCommands  # noqa: E402
@@ -278,6 +281,17 @@ class TestLayout(SetupTestCase) :
 			self.assertIn(part, lines)
 		self.switch_modules(True, GUILD)
 		self.assertEqual(Setup.starts(self.guild, Setup.PRESETS["everything"].modules), [], "they are going on already")
+
+	def test_what_a_network_and_staff_mode_go_on_with(self) :
+		network = NetworkTransactions().create("Shops", OWNER, GUILD, OWNER)
+		NetworkTransactions().add_member(network.id, OTHER, OWNER)
+		self.assertEqual(Setup.starts(self.guild, [Modules.NETWORKS]), [], "without role pairs nothing happens to members")
+		RoleSyncTransactions().add(network.id, ROLE, OTHER, OTHER_ROLE, OWNER)
+		self.assertIn("1 synced role from this server", Setup.starts(self.guild, [Modules.NETWORKS])[0])
+		self.switch_modules(False, OTHER)
+		self.assertIn("giving members 1 synced role", Setup.starts(self.other, [Modules.NETWORKS])[0])
+		ConfigData().add_key(GUILD, ConfigMapping.STAFFMODE_ENABLED, "ENABLED", overwrite=True)
+		self.assertIn("staff mode, which you had on before", Setup.starts(self.guild, [Modules.SAFETY])[0])
 
 	def test_only_the_owner_is_asked_about_what_only_they_may(self) :
 		async def go(member) :

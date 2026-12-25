@@ -34,6 +34,7 @@ from classes.kernel import Modules, StaffScopes
 from classes.kernel.ConfigData import ConfigData
 from classes.logging import Setup as Logs
 from classes.logging.LogRouter import LogRouter
+from classes.networks import Announcements, Networks
 from classes.permissions.Roles import safe_name
 from classes.safety import AntiNuke, RaidDetection, Settings, Setup as Safety
 from classes.support import Durations
@@ -46,6 +47,7 @@ from database.transactions.EscalationTransactions import EscalationTransactions
 from database.transactions.FeedTransactions import FeedTransactions
 from database.transactions.ForumTransactions import ForumTransactions
 from database.transactions.LockScheduleTransactions import LockScheduleTransactions
+from database.transactions.RoleSyncTransactions import RoleSyncTransactions
 from database.transactions.TicketTransactions import TicketTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
@@ -274,12 +276,14 @@ def _raid_channels(by: discord.Member, places: list) -> None :
 
 
 def _safety_starts(guild: discord.Guild) -> Said :
-	parts = [name for name, key in (("anti-nuke", ConfigMapping.ANTINUKE_ENABLED), ("raid detection", ConfigMapping.RAID_ENABLED))
+	parts = [name for name, key in (("anti-nuke", ConfigMapping.ANTINUKE_ENABLED), ("raid detection", ConfigMapping.RAID_ENABLED),
+	                                 ("staff mode", ConfigMapping.STAFFMODE_ENABLED))
 	         if Settings.switched_on(guild.id, key)]
-	return f"{' and '.join(parts)}, which you had on before" if parts else None
+	return f"{', '.join(parts)}, which you had on before" if parts else None
 
 
-step(Modules.SAFETY, "In an emergency, `/panic on` locks every channel at once. `/safety status` shows what is on.", (
+step(Modules.SAFETY, "In an emergency, `/panic on` locks every channel at once. `/safety status` shows what is on. With "
+                       "`/staffmode setup`, staff ask for strong permissions when they need them.", (
 	Question("alerts", "Safety alerts", "Alerts are posted here, and always sent to the server owner's DMs. Pick a channel only "
 	                                    "staff can see.", CHANNEL, lambda by, picked : Safety.set_alert_channel(by, picked[0]),
 	         _stored(ConfigMapping.SAFETY_ALERT_CHANNEL), owner=True),
@@ -358,6 +362,27 @@ def _set_digest(by: discord.Member, picked: list[discord.TextChannel]) -> Said :
 step(Modules.ANALYTICS, "See the numbers now with `/digest preview`.", (
 	Question("digest", "Weekly digest", "Every Monday at 09:00, last week's numbers. Totals only, no names.", CHANNEL,
 	         _set_digest, _stored(ConfigMapping.DIGEST_CHANNEL), scope=StaffScopes.MANAGE_ANALYTICS),))
+
+
+# == Server networks ==
+
+def _networks_start(guild: discord.Guild) -> Said :
+	network = Networks.network_of(guild)
+	if network is None :
+		return None
+	here = network.home_server_id == guild.id
+	pairs = RoleSyncTransactions().for_network(network.id) if here else RoleSyncTransactions().for_target(network.id, guild.id)
+	return (f"{_some(len(pairs), 'synced role', 'synced roles')} from this server to others in your network" if here else
+	        f"giving members {_some(len(pairs), 'synced role', 'synced roles')} of your network") if pairs else None
+
+
+step(Modules.NETWORKS, "Link the servers you own with `/network create` (premium). A server that was linked already needs nothing "
+                       "more.", (
+	Question("channel", "Announcements from your network", "What is posted for every server in your network with `/network "
+	                                                       "announce` goes here. Without a channel, this server gets none.",
+	         CHANNEL, lambda by, picked : Announcements.set_channel(by, picked[0]),
+	         _stored(ConfigMapping.NETWORK_ANNOUNCE_CHANNEL), scope=StaffScopes.ANNOUNCE),),
+     starts=_networks_start)
 
 
 # == Tickets ==

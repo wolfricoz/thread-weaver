@@ -25,7 +25,8 @@ What you set up with commands, you can also set up on the **web dashboard**, whe
 The rules are the same as for the commands:
 
 - Most settings need **Manage Server**, or the staff permission that the command needs. See `/staff group`.
-- Only the **server owner** can change staff groups, safety alerts, anti-nuke and its trusted list.
+- Only the **server owner** can change staff groups, safety alerts, anti-nuke and its trusted list,
+  staff mode, and the network a server is in.
 - Roles for members to pick, or for boosters, must be ones that you could hand out yourself.
 
 If the bot refuses something, you see the same reason as in Discord. Changes are posted in the log of setting changes, with
@@ -61,7 +62,7 @@ a message in the channel you pick.
 | **Forums**     | Your forums, solved posts, quiet posts, tag rules, post forms, blocked words, patterns and clean-up  |
 | **Moderation** | Staff groups, points and automatic punishments                                                       |
 | **Automod**    | Rules, and the roles and channels they skip                                                          |
-| **Safety**     | Alerts, anti-nuke and its trusted list, raid detection                                               |
+| **Safety**     | Alerts, anti-nuke and its trusted list, raid detection, staff mode                                   |
 | **Logging**    | The channel for each kind of log, and what is left out                                               |
 | **Roles**      | Role panels                                                                                          |
 | **Automation** | Autoresponders and tags                                                                              |
@@ -71,6 +72,7 @@ a message in the channel you pick.
 | **Feeds**      | Websites, Bluesky and Twitch                                                                         |
 | **Utility**    | Sticky messages and scheduled locks                                                                  |
 | **Analytics**  | The channel for the weekly digest                                                                    |
+| **Networks**   | Linking your servers, role pairs, the verified role and the announcement channel                     |
 
 ## What stays in Discord
 
