@@ -10,7 +10,7 @@ import discord
 from classes.analytics import Digest
 from classes.automod import Rules
 from classes.automod.rules import Action
-from classes.boosts import CustomRoles, Perks, ThankYou
+from classes.boosts import CustomRoles, Perks, ReadyRoles, ThankYou
 from classes.engagement import Counting, Starboard, Suggestions
 from classes.feeds import Feeds, Posting
 from classes.kernel import Modules, StaffScopes
@@ -226,7 +226,7 @@ def engagement(guild: discord.Guild) -> Iterator[Check] :
 
 @checks_for(Modules.BOOSTS)
 def boosts(guild: discord.Guild) -> Iterator[Check] :
-	for role in Perks.roles(guild) :
+	for role in Perks.roles(guild) + ReadyRoles.roles(guild) :
 		yield server(guild, "manage_roles", "give boosters their roles")
 		yield given(guild, "Booster roles", role.id, automatic_role_problem, "/boost setup")
 	if channel_id := ThankYou.channel_id(guild.id) :

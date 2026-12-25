@@ -12,7 +12,7 @@ import api
 from classes.analytics import Digest
 from classes.automation import Embeds
 from classes.automod import Engine
-from classes.boosts import CustomRoles, ThankYou
+from classes.boosts import CustomRoles, ReadyRoles, ThankYou
 from classes.feeds import Feeds
 from classes.feeds.SafeFetch import FetchError
 from classes.feeds.Source import Found
@@ -115,10 +115,12 @@ class TestFeedRoutes(SetupApiTests, SetupApiTestCase) :
 class TestBoostRoutes(SetupApiTests, SetupApiTestCase) :
 	ROUTERS = ("boosts_router",)
 	CALLS = [("GET", BOOSTS, None), ("PUT", f"{BOOSTS}/roles", {"role_ids" : [str(ROLE)]}),
-	         ("PUT", f"{BOOSTS}/thank-you", {"channel_id" : str(TEXT)}), ("PUT", f"{BOOSTS}/own-roles", {"role_id" : str(ROLE)})]
+	         ("PUT", f"{BOOSTS}/thank-you", {"channel_id" : str(TEXT)}), ("PUT", f"{BOOSTS}/own-roles", {"role_id" : str(ROLE)}),
+	         ("PUT", f"{BOOSTS}/ready-roles", {"role_ids" : []})]
 	FOREIGN = [
 		("PUT", f"{BOOSTS}/roles", {"role_ids" : [ROLE, OTHER_ROLE]}), ("PUT", f"{BOOSTS}/thank-you", {"channel_id" : OTHER_TEXT}),
-		("PUT", f"{BOOSTS}/thank-you", {"message" : {"embed_id" : 1}}), ("PUT", f"{BOOSTS}/own-roles", {"role_id" : OTHER_ROLE})]
+		("PUT", f"{BOOSTS}/thank-you", {"message" : {"embed_id" : 1}}), ("PUT", f"{BOOSTS}/own-roles", {"role_id" : OTHER_ROLE}),
+		("PUT", f"{BOOSTS}/ready-roles", {"role_ids" : [OTHER_ROLE]})]
 
 	def setUp(self) :
 		super().setUp()
@@ -145,6 +147,19 @@ class TestBoostRoutes(SetupApiTests, SetupApiTestCase) :
 		self.refused("PUT", f"{BOOSTS}/roles", {"role_ids" : [ROLE]}, says="too powerful")
 		self.assertEqual(self.ok("GET", BOOSTS)["roles"], [])
 
+	def test_roles_to_pick_from(self) :
+		path = f"{BOOSTS}/ready-roles"
+		self.assertEqual(self.ok("GET", BOOSTS)["ready_roles"], [])
+		self.assertEqual(self.ok("PUT", path, {"role_ids" : [str(ROLE)]})["ready_roles"], [{"role_id" : str(ROLE), "problem" : None}])
+		self.refused("PUT", f"{BOOSTS}/roles", {"role_ids" : [ROLE]}, says="one of the roles that boosters can pick")
+		self.refused("PUT", path, {"role_ids" : [ROLE, HIGH_ROLE]}, user=STAFF, says="not below your highest role")
+		self.refused("PUT", path, {"role_ids" : [ROLE] * 26})
+		self.guild.get_role(ROLE)._permissions = discord.Permissions(manage_guild=True).value
+		self.assertIn("too powerful", self.ok("GET", BOOSTS)["ready_roles"][0]["problem"])
+		self.assertEqual(self.ok("PUT", path, {"role_ids" : []})["ready_roles"], [])
+		self.refused("PUT", path, {"role_ids" : [ROLE]}, says="too powerful")
+		self.assertEqual(ReadyRoles.roles(self.guild), [])
+
 	def test_the_thank_you_message(self) :
 		embed = Embeds.create(GUILD, "thanks", {"title" : "Thanks"}, created_by=None)
 		path = f"{BOOSTS}/thank-you"
@@ -161,6 +176,19 @@ class TestBoostRoutes(SetupApiTests, SetupApiTestCase) :
 		self.guild.get_channel(TEXT).permissions_for = lambda who : discord.Permissions.none()
 		self.refused("PUT", path, {"channel_id" : TEXT, "message" : {"text" : "Mine"}}, says="I need")
 		self.assertIsNone(ThankYou.text(GUILD), "a refusal changes nothing")
+
+	def test_own_roles_on_and_off(self) :
+		path = f"{BOOSTS}/own-roles"
+		self.assertEqual(self.ok("GET", BOOSTS)["own_roles"], {"enabled" : False, "role_id" : None, "existing" : 0, "problems" : []})
+		found = self.ok("PUT", path, {"enabled" : True})["own_roles"]
+		self.assertEqual((found["enabled"], len(found["problems"])), (True, 1), "there is no role to go under yet")
+		self.refused("PUT", path, {"enabled" : False, "role_id" : HIGH_ROLE}, user=STAFF, says="not below your highest role")
+		self.assertTrue(CustomRoles.is_on(GUILD), "a refusal changes nothing")
+		found = self.ok("PUT", path, {"role_id" : str(ROLE)})["own_roles"]
+		self.assertEqual((found["enabled"], found["role_id"]), (True, str(ROLE)), "what is left out stays")
+		found = self.ok("PUT", path, {"enabled" : False})["own_roles"]
+		self.assertEqual((found["enabled"], found["role_id"]), (False, str(ROLE)))
+		self.refused("PUT", path, {"enabled" : None})
 
 	def test_the_role_that_own_roles_go_under(self) :
 		path = f"{BOOSTS}/own-roles"

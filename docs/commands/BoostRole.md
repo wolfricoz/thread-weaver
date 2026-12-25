@@ -9,8 +9,25 @@ nav_order: 5
 <h6>version: 0.5: Alpha</h6>
 <h6>Documentation automatically generated from docstrings.</h6>
 
-Make your own role while you boost the server.
+Pick a role, or make your own, while you boost the server.
 
+
+### `choose`
+
+**Usage:** `/boostrole choose`
+
+> For members who boost the server. Shows a menu with the roles that the server's staff chose, and you pick one of them. Picking another one swaps it, and *No role* takes it off.
+
+- You can have a role from the list or a role of your own (`/boostrole set`), not both.
+- When your boost ends, you lose the role after 3 days, unless you boost again.
+
+Server staff choose the list with `/boost setup`.
+
+**Permissions:**
+- You boost the server
+- Me: Manage Roles
+
+---
 
 ### `set`
 
@@ -22,8 +39,9 @@ Make your own role while you boost the server.
 - An icon needs a server with boost level 2. The bot doesn't keep the image.
 - The role has no permissions. Discord shows the colour of your highest role that has one, so another role can go before it.
 - When your boost ends, the role is deleted after 3 days, unless you boost again.
+- You can have a role of your own or one from the server's list (`/boostrole choose`), not both. If you had one from the list, it's taken off.
 
-Server staff see in their log who made or changed a role, and switch this on with `/boost setup`.
+Not every server has this: staff switch it on with `/boost setup`. They see in their log who made or changed a role.
 
 **Permissions:**
 - You boost the server
@@ -35,7 +53,7 @@ Server staff see in their log who made or changed a role, and switch this on wit
 
 **Usage:** `/boostrole remove`
 
-> Deletes the role you made with `/boostrole set`. While you boost the server, you can make a new one.
+> Takes off the role you picked with `/boostrole choose`, or deletes the role you made with `/boostrole set`. While you boost the server, you can pick or make a new one, if the server offers that.
 
 **Permissions:**
 - Me: Manage Roles

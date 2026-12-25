@@ -192,7 +192,13 @@ The text that thanks a new booster. Change it with `/boost setup`.
 The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.
 
 ### BOOST_ROLE_ANCHOR
-Members who boost can make a role of their own with `/boostrole set`, and it goes just below this role. Without this role, they can't. Pick it with `/boost setup`.
+The role that boosters' own roles go just below. It's only used while `BOOST_OWN_ROLES` is on. Pick it with `/boost setup`.
+
+### BOOST_READY_ROLES
+Roles that members who boost can pick one of with `/boostrole choose`. They lose it 3 days after their boost ends. Set it with `/boost setup`.
+
+### BOOST_OWN_ROLES
+Whether members who boost can make a role of their own with `/boostrole set`. Off by default. Switch it with `/boost setup`.
 <h2>Analytics</h2>
 
 ### DIGEST_CHANNEL

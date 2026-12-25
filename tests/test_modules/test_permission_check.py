@@ -248,9 +248,16 @@ class TestModules(CheckCase) :
 		self.on(Modules.BOOSTS)
 		self.assertEqual(set(self.issues()), {"Booster roles", "Boost messages"})
 
+	def test_ready_made_roles_for_boosters(self) :
+		self.setting(ConfigMapping.BOOST_READY_ROLES, str(HIGH))
+		self.on(Modules.BOOSTS)
+		self.assertIn("Booster roles", self.issues())
+
 	def test_boosters_own_roles(self) :
 		self.on(Modules.BOOSTS)
 		self.setting(ConfigMapping.BOOST_ROLE_ANCHOR, "999")  # a role that was deleted
+		self.assertEqual(self.issues(), {}, "nobody uses it")
+		self.setting(ConfigMapping.BOOST_OWN_ROLES, "ENABLED")
 		self.assertIn("/boost setup", self.issues()["Booster roles"])
 
 	def test_the_weekly_digest(self) :

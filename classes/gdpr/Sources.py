@@ -245,7 +245,7 @@ register("Server boosts", _boosts, lambda user_id : GdprTransactions().apply(
 register("Your booster role", lambda user_id : [
 	Record(f"Role {row.role_id} is yours: made {day(row.created_at)}, last changed {day(row.updated_at)}", row.server_id)
 	for row in CustomRoles.rows_of(user_id)], CustomRoles.forget_member, tables=("booster_roles",),
-         on_removal="The role itself is deleted too. While you boost the server, you can make a new one.")
+         on_removal="The role itself is deleted too. While you boost, you can make a new one if the server still allows that.")
 # == Tickets (07) ==
 # Proposed for the GDPR review: closed tickets are deleted on request, an open one stays until it closes.
 
