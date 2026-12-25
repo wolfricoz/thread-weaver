@@ -127,8 +127,7 @@ async def auto_setup(guildid: int, wanted: AutoSetup, by: discord.Member = asks(
 	guild, modules = by.guild, chosen_modules(wanted)
 	answers = read_answers(by, wanted, modules)
 	if (starts := Setup.starts(guild, modules)) and not wanted.confirmed :
-		raise HTTPException(status_code=409, detail="These were set up before and go on as soon as the module is on. Send "
-		                                            "confirmed: true once the member has seen this. "
+		raise HTTPException(status_code=409, detail="These were set up before and go on as soon as the module is on. "
 		                                            + readable(guild, " ".join(f"{line}." for line in starts)))
 	if wanted.timezone is not None :
 		Setup.set_zone(by, wanted.timezone)  # first: it refuses a zone that doesn't exist, and then nothing else has changed
