@@ -1,10 +1,11 @@
-"""Tests for the daily counters (classes/analytics/Counters.py, tasks/AnalyticsTask.py, overhaul item 09-1).
+"""Tests for the daily counters (classes/analytics/Counters.py, tasks/AnalyticsTask.py, overhaul items 09-1 and 09-2).
 
 Counts from many events end up as one row per server, day, metric and dimension; nothing is lost or counted twice when
-a write fails; and rows go after 2 years.
+a write fails; and rows go after 2 years. Each event that is counted moves its number by one, and bots don't count.
 """
 import unittest
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import discord
@@ -13,11 +14,18 @@ from sqlalchemy.exc import OperationalError
 
 from classes.analytics import Counters
 from classes.analytics.Counters import Metric, bump
+from classes.automod import Engine
+from classes.kernel import Modules
+from classes.moderation import Cases, Escalation
 from classes.support import RetentionPolicy
+from data.enums.Cases import CaseSource, CaseType
 from database.database import DailyCounters, create_bot_database, drop_bot_database
 from database.transactions.CounterTransactions import CounterTransactions
 from database.transactions.ServerTransactions import ServerTransactions
+from listeners import MemberJoins
+from listeners.MessageCounters import MessageCounters, count_hit
 from tasks.AnalyticsTask import AnalyticsTask
+from tests.test_modules import automod_helpers as automod
 
 HERE, THERE, UNKNOWN = 1901, 1902, 1903
 DAY = date(2026, 12, 21)
@@ -178,6 +186,116 @@ class TestRetention(CounterCase) :
 		Counters.flush()
 		ServerTransactions().delete_permanent(HERE)
 		self.assertEqual(self.stored(), {})
+
+
+class TestEvents(automod.AutomodTestCase) :
+	"""09-2: what moves which number."""
+
+	def setUp(self) :
+		super().setUp()
+		Counters.reset()
+		self.addCleanup(Counters.reset)
+		self.listener = MessageCounters(None)
+		self.assertEqual(Engine._handlers, [count_hit])
+
+	def counted(self, *metrics: Metric, server: int = automod.GUILD) -> dict :
+		"""The numbers of these metrics, or of all."""
+		found = {(metric, dimension) : count for (where, _, metric, dimension), count in Counters._buffer.items()
+		         if where == server and (not metrics or metric in metrics)}
+		Counters.reset()
+		return found
+
+	async def post(self, message=None, **options) :
+		message = message or self.message(**options)
+		message.is_system.return_value = message.type not in Engine.ORDINARY
+		await self.listener.on_message(message)
+		await self.drain()
+
+	async def test_a_message(self) :
+		with patch.object(Counters, "datetime") as clock :
+			clock.now.return_value = datetime(2026, 12, 23, 14, 59, tzinfo=timezone.utc)  # a Wednesday
+			await self.post()
+		self.assertEqual(self.counted(), {("messages", str(automod.CHANNEL)) : 1, ("message_hours", "62") : 1})
+
+	async def test_every_server_is_counted(self) :
+		self.config.clear()
+		await self.post()
+		self.assertEqual(len(self.counted()), 2)
+
+	async def test_bots_webhooks_dms_and_discords_own_messages_dont_count(self) :
+		await self.post(author=self.person(50, bot=True))
+		hook, direct = self.message(), self.message()
+		hook.webhook_id, direct.guild = 5, None
+		await self.post(hook)
+		await self.post(direct)
+		await self.post(kind=discord.MessageType.new_member)
+		self.assertEqual(self.counted(), {})
+
+	async def test_what_automod_removed_is_a_hit_and_not_a_message(self) :
+		self.add("words", words=["spam"])
+		await self.post(text="spam")
+		self.assertEqual(self.counted(), {("automod_hits", "") : 1})
+
+	async def test_what_automod_only_logs_is_both(self) :
+		self.add("words", action="log", words=["spam"])
+		self.add("caps", action="log")
+		await self.post(text="spam")
+		self.assertEqual(self.counted(Metric.AUTOMOD_HITS, Metric.MESSAGES),
+		                 {("automod_hits", "") : 1, ("messages", str(automod.CHANNEL)) : 1})
+
+	async def test_a_post_and_a_reply_in_it(self) :
+		forum = self.make_channel(80, discord.ForumChannel)
+		thread = self.make_channel(81, discord.Thread, parent=forum, parent_id=80)
+		await self.post(channel=thread, message_id=81)
+		self.assertEqual(self.counted(Metric.FORUM_POSTS, Metric.MESSAGES), {("forum_posts", "") : 1, ("messages", "80") : 1})
+		await self.post(channel=thread)
+		self.assertEqual(self.counted(Metric.FORUM_POSTS, Metric.MESSAGES), {("messages", "80") : 1})
+
+	async def test_a_thread_in_a_text_channel_is_not_a_post(self) :
+		thread = self.make_channel(81, discord.Thread, parent=self.channel, parent_id=automod.CHANNEL)
+		await self.post(channel=thread, message_id=81)
+		self.assertEqual(self.counted(Metric.FORUM_POSTS, Metric.MESSAGES), {("messages", str(automod.CHANNEL)) : 1})
+
+	async def test_joining(self) :
+		self.assertIn(MemberJoins.count_join, MemberJoins.ON_JOIN)
+		cog = MemberJoins.MemberJoins(None)
+		await cog.on_member_join(self.member)
+		await cog.on_member_join(self.person(50, bot=True))
+		self.assertEqual(self.counted(), {("joins", "") : 1})
+
+	async def leave(self, user) -> dict :
+		await MemberJoins.MemberJoins(None).on_raw_member_remove(SimpleNamespace(guild_id=automod.GUILD, user=user))
+		return self.counted()
+
+	async def test_leaving(self) :
+		now, week = datetime.now(timezone.utc), timedelta(days=7)
+		self.member.joined_at = now - week - timedelta(minutes=1)
+		self.assertEqual(await self.leave(self.member), {("leaves", "") : 1})
+		self.member.joined_at = now - week + timedelta(minutes=1)
+		self.assertEqual(await self.leave(self.member), {("leaves", "") : 1, ("early_leaves", "") : 1})
+		self.member.joined_at = None
+		self.assertEqual(await self.leave(self.member), {("leaves", "") : 1})
+		self.assertEqual(await self.leave(self.person(50, bot=True)), {})
+		# Not in the bot's memory, so Discord only says who it was.
+		self.assertEqual(await self.leave(SimpleNamespace(id=9, bot=False)), {("leaves", "") : 1})
+
+	async def test_a_case(self) :
+		await Cases.open_case(self.guild, CaseType.WARN, self.member, "x", source=CaseSource.AUTOMOD)
+		self.assertEqual(self.counted(), {("cases", "") : 1})
+
+	async def test_a_case_that_was_refused_or_not_saved(self) :
+		with self.assertRaises(Cases.CaseRefused) :
+			await Cases.open_case(self.guild, CaseType.WARN, self.guild.me, "x", source=CaseSource.AUTOMOD)
+		with patch.object(Cases.CaseTransactions, "add", side_effect=OperationalError("x", {}, Exception("gone"))), \
+				self.assertLogs(level="ERROR"), self.assertRaises(Cases.CaseRefused) :
+			await Cases.open_case(self.guild, CaseType.WARN, self.member, "x", source=CaseSource.AUTOMOD)
+		self.assertEqual(self.counted(), {})
+
+	async def test_an_escalation_is_a_case_of_its_own(self) :
+		step = SimpleNamespace(action="timeout", points=1, duration=3600)
+		with patch.object(Escalation, "step_reached", return_value=step) :
+			await Cases.open_case(self.guild, CaseType.WARN, self.member, "x", source=CaseSource.AUTOMOD)
+		self.assertEqual((self.counted(), len(self.cases())), ({("cases", "") : 2}, 2))
 
 
 if __name__ == "__main__" :

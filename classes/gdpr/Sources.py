@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, func, insert, or_, select, update
 
 from classes.automod import Infractions
+from classes.boosts import CustomRoles
 from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
@@ -237,6 +238,10 @@ register("Server boosts", _boosts, lambda user_id : GdprTransactions().apply(
                     "perks. That goes 90 days after you stop.")
 
 
+register("Your booster role", lambda user_id : [
+	Record(f"Role {row.role_id} is yours: made {day(row.created_at)}, last changed {day(row.updated_at)}", row.server_id)
+	for row in CustomRoles.rows_of(user_id)], CustomRoles.forget_member, tables=("booster_roles",),
+         on_removal="The role itself is deleted too. While you boost the server, you can make a new one.")
 # == Tickets (07) ==
 # Proposed for the GDPR review: closed tickets are deleted on request, an open one stays until it closes.
 

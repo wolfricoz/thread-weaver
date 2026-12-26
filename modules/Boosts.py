@@ -1,5 +1,5 @@
-"""/boost: what boosters get. The perks are in classes/boosts/Perks.py, the thank-you message in ThankYou.py and
-who boosts in Tracking.py."""
+"""/boost: what boosters get. The perks are in classes/boosts/Perks.py, the thank-you message in ThankYou.py,
+boosters' own roles in CustomRoles.py and who boosts in Tracking.py."""
 from functools import partial
 
 import discord
@@ -24,7 +24,7 @@ class BoostCommands(ModuleCog, GroupCog, name="boost", description="Choose what 
 		self.bot = bot
 		Scheduler.register(Perks.KIND, partial(Perks.take_back, bot))
 
-	@app_commands.command(name="setup", description="Choose the extra roles and the thank-you message for boosters")
+	@app_commands.command(name="setup", description="Choose the extra roles, own roles and thank-you message for boosters")
 	@require_scope(MANAGE_BOOSTS)
 	async def setup_(self, interaction: discord.Interaction) :
 		"""
@@ -40,6 +40,12 @@ class BoostCommands(ModuleCog, GroupCog, name="boost", description="Choose what 
 		`{user_name}`, `{user_id}`, `{server}`, `{member_count}`, `{boosts}` (how many boosts the server has) and `{level}`
 		(its boost level). It pings only the booster. Discord doesn't tell the bot about a member's second boost, so only
 		the first is thanked, and a boost that stopped for less than 3 days isn't thanked again.
+
+		**A role of their own.** Pick a role, and boosters can make their own role with `/boostrole set`. It goes just below the
+		role you picked, has no permissions, and is deleted 3 days after their boost ends. The bot's highest role must be
+		above the one you pick. Pick a role below your staff roles: Discord doesn't let staff time out or kick a member whose
+		highest role is above theirs. Without a picked role, nobody can make or change one; roles that exist stay until the
+		boost ends. Every change is in the moderation log, and you can delete a role by hand.
 
 		**Automod.** To let boosters post what an automod rule stops for others, such as GIFs, pick your server's Server
 		Booster role as an exemption in that rule.

@@ -23,7 +23,7 @@ from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
-	Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
+	BoosterRoles, Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
 	RolePanels, SavedEmbeds, ScheduledActions, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags, \
 	TicketTypes, Tickets  # noqa: E402
@@ -94,6 +94,7 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    AfkStatus(server_id=HERE, user_id=member, message="lunch", missed="[[1, 2]]"),
 	    Boosts(server_id=HERE, member_id=member, started_at=NOW - timedelta(days=9), ended_at=NOW, left_at=NOW),
 	    Boosts(server_id=HERE, member_id=member, started_at=NOW),
+	    BoosterRoles(server_id=HERE, member_id=member, role_id=17500 + offset),
 	    PermissionTemplates(server_id=HERE, name=f"t{offset}", overwrites="[]", created_by=member),
 	    RolePanels(server_id=HERE, channel_id=1, title="Pick", style="buttons", mode="normal", created_by=member),
 	    SavedEmbeds(server_id=HERE, name=f"e{offset}", embed="{}", created_by=member),

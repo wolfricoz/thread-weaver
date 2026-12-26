@@ -35,6 +35,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import LogEntry
+from database.transactions.BoosterRoleTransactions import BoosterRoleTransactions
 from database.transactions.StaffScopeTransactions import StaffScopeTransactions
 
 MODERATOR, SENIOR, ADMIN = "moderator", "senior", "admin"
@@ -86,6 +87,7 @@ MANAGE_ENGAGEMENT = "engagement.manage"
 DECIDE_SUGGESTIONS = "suggestions.decide"
 PURGE_MESSAGES = "messages.purge"
 MANAGE_BOOSTS = "boosts.manage"
+MANAGE_ANALYTICS = "analytics.manage"
 MANAGE_STICKY = "channels.sticky"
 LOCK_CHANNELS = "channels.lock"
 MANAGE_FEEDS = "feeds.manage"
@@ -127,6 +129,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(MANAGE_FEEDS, "set up feeds", SENIORS_UP, ("manage_guild",)),
 	Scope(PURGE_MESSAGES, "delete many messages at once", MODERATORS_UP, ("manage_messages",)),
+	Scope(MANAGE_ANALYTICS, "set up the weekly digest", ADMINS, ("manage_guild",), serverwide=True),
 	Scope(MANAGE_STICKY, "set up sticky messages", MODERATORS_UP, ("manage_messages",)),
 	Scope(LOCK_CHANNELS, "lock and unlock channels", MODERATORS_UP, ("manage_channels",)),
 )}
@@ -228,6 +231,8 @@ def set_role(by: discord.Member, group: str, role: discord.Role) -> str :
 	_owner_only(by)
 	if role.is_default() or role.managed :
 		raise StaffGroupError("Pick a role you hand out yourself, not @everyone or one managed by Discord or a bot.")
+	if BoosterRoleTransactions().is_booster_role(role.id) :
+		raise StaffGroupError("That role belongs to a member who boosts the server: they choose its name.")
 	mapped = groups(by.guild.id)
 	same = [g for g in mapped if g.name == group]
 	if any(g.role_id == role.id for g in same) :

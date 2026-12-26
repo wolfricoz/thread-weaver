@@ -2,7 +2,7 @@
 layout: default
 title: Lock
 parent: Commands
-nav_order: 17
+nav_order: 19
 ---
 
 <h1>Lock</h1>

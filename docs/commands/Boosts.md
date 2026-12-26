@@ -2,7 +2,7 @@
 layout: default
 title: Boosts
 parent: Commands
-nav_order: 4
+nav_order: 6
 ---
 
 <h1>Boosts</h1>
@@ -28,6 +28,12 @@ Write your own text, use a saved embed (`/embed create`), or both. You can use t
 `{user_name}`, `{user_id}`, `{server}`, `{member_count}`, `{boosts}` (how many boosts the server has) and `{level}`
 (its boost level). It pings only the booster. Discord doesn't tell the bot about a member's second boost, so only
 the first is thanked, and a boost that stopped for less than 3 days isn't thanked again.
+
+**A role of their own.** Pick a role, and boosters can make their own role with `/boostrole set`. It goes just below the
+role you picked, has no permissions, and is deleted 3 days after their boost ends. The bot's highest role must be
+above the one you pick. Pick a role below your staff roles: Discord doesn't let staff time out or kick a member whose
+highest role is above theirs. Without a picked role, nobody can make or change one; roles that exist stay until the
+boost ends. Every change is in the moderation log, and you can delete a role by hand.
 
 **Automod.** To let boosters post what an automod rule stops for others, such as GIFs, pick your server's Server
 Booster role as an exemption in that rule.
