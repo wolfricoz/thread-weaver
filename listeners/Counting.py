@@ -2,6 +2,7 @@
 import discord
 from discord.ext.commands import Bot, Cog
 
+from classes.automod import Engine
 from classes.engagement import Counting
 from classes.kernel import Scheduler
 from database.transactions.CountingTransactions import CountingTransactions
@@ -17,6 +18,8 @@ class CountingListener(Cog) :
 	async def on_message(self, message: discord.Message) :
 		if message.guild is None or message.author.bot or message.webhook_id or message.is_system() :
 			return
+		if message.channel.id in Counting.channels() and (await Engine.check(message)).removed :
+			return  # a number that automod removes doesn't count
 		Counting.on_message(message)
 
 	def _deleted(self, guild_id: int | None, channel_id: int, message_ids: set[int]) -> None :

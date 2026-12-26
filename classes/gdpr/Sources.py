@@ -9,11 +9,18 @@ from datetime import datetime, timezone
 
 from sqlalchemy import delete, func, insert, or_, select, update
 
+from classes.automod import Infractions
 from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, register
 from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
+from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
+from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
+	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
+	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
+	SuggestionVotes, Suggestions, Tags
+from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
 	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
 	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
@@ -181,6 +188,20 @@ def _cases(user_id: int) -> list[Record] :
 register("Moderation cases", _cases, None, tables=("mod_cases", "mod_case_edits"),
          on_removal="They stay, so that the server keeps its record of warnings and punishments. "
                     "Ask the server's staff about them.")
+
+
+# == Automod infractions (03) ==
+# As with cases, whether a removal erases these is for the GDPR review. Each server's own period deletes them anyway.
+
+def _automod(user_id: int) -> list[Record] :
+	return [Record(f"{day(row.created_at)}: {Infractions.rule_label(row.rule_type)} in channel {row.channel_id}, "
+	               f"{DONE_LABELS.get(row.action, row.action)}", row.server_id)
+	        for row in AutoModInfractionTransactions().for_member(user_id)]
+
+
+register("Automod rules you broke", _automod, None, tables=("automod_infractions",),
+         on_removal="They stay, so that the server can see patterns, until the server's own period is over: a year by "
+                    "default and at most two, or as long as the case they led to. What you wrote is never stored.")
 
 
 # == AFK (13) ==

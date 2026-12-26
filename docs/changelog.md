@@ -36,6 +36,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   Moderation module.
 - **Points and escalation.** Every warning, timeout and kick gives a member points for 30 days. With `/escalation` you
   choose what they're worth, and at how many points someone is timed out or kicked automatically.
+- **Automod.** `/automod rule add` makes rules that check every new and edited message: words, invites, links, phishing
+  links, mass mentions, floods, repeats, capitals, emoji, file types, invisible text, and channels for only media or only
+  text. Each rule can log, delete, warn, time out or kick, and can skip roles and channels. `/history` and
+  `/automod infractions` show who broke which rule; what they wrote is never stored. This is the new **Automod** module;
+  switch it on with `/modules switch`. The checks you set per forum with `/forum` now need this module as well.
+- **Spam-bot check.** An automod rule for hacked accounts: whoever posts the same image several times gets a timeout,
+  every copy is deleted, and staff get an alert with buttons to undo it or kick.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Channel permissions.** `/permissions` copies permissions between channels, syncs channels to their category and
@@ -71,6 +78,7 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
   part of the new **Utility** module; switch it on with `/modules switch`.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
+  The message has to follow the server's automod rules about words, invites and links.
   Staff can show `[AFK]` in nicknames with `/config toggles`. Also part of the Utility module.
 - **Boosts.** `/boost setup` gives boosters extra roles, which they keep until 3 days after their boost ends, and thanks
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with

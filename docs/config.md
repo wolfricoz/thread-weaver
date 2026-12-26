@@ -135,6 +135,9 @@ How many points a timeout is worth: 0 to 100, 2 by default. Set it with `/escala
 
 ### POINTS_KICK
 How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.
+
+### AUTOMOD_RETENTION_DAYS
+How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.
 <h2>Boosts</h2>
 
 ### BOOST_PERK_ROLES

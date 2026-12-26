@@ -20,6 +20,8 @@ from classes.automation import Autoresponders, Embeds, common  # noqa: E402
 from classes.automation.Actions import Reply  # noqa: E402
 from classes.automation.Autoresponders import FREE_LIMIT, respond  # noqa: E402
 from classes.automation.common import Refused  # noqa: E402
+from classes.automod import Engine  # noqa: E402
+from classes.discordcontrollers.forum.AutoMod import AutoMod  # noqa: E402
 from classes.kernel import Modules, StaffScopes  # noqa: E402
 from classes.kernel.AccessControl import AccessControl  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
@@ -27,7 +29,7 @@ from classes.kernel.Queue import Queue  # noqa: E402
 from database.transactions.AutoresponderTransactions import AutoresponderTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from listeners import ThreadAutoMod as forum_listener  # noqa: E402
-from listeners.Autoresponders import AutoresponderListener  # noqa: E402
+from listeners.AutoModListener import AutoModListener  # noqa: E402
 from modules.Autoresponders import AutoresponderCommands  # noqa: E402
 from resources.configs.ConfigMapping import ConfigMapping  # noqa: E402
 from views.automation.AnswerModal import AnswerModal, TryAgain  # noqa: E402
@@ -157,7 +159,6 @@ class TestAnswering(AutoresponderTestCase) :
 		message = self.message()
 		message.guild = None
 		self.assertFalse(respond(message))
-		self.assertFalse(Autoresponders.waits_for_automod(message))
 
 	def test_module_off_or_channel_ignored(self) :
 		self.add()
@@ -212,12 +213,14 @@ class TestAutomodFirst(AutoresponderTestCase) :
 	def setUp(self) :
 		super().setUp()
 		self.config[Modules.get(Modules.FORUMS).key] = "ENABLED"
+		self.config[Modules.get(Modules.AUTOMOD).key] = "ENABLED"
+		Engine.reset()
 		forum = MagicMock(spec=discord.ForumChannel, id=FORUM, guild=self.guild)
 		self.thread = MagicMock(spec=discord.Thread, id=POST, parent_id=FORUM, guild=self.guild)
 		self.thread.parent = forum
 		self.thread.permissions_for = lambda who : discord.Permissions.all()
 		self.thread.send = AsyncMock()
-		automod = Autoresponders.AutoMod()
+		automod = AutoMod()
 		patch.dict(automod._cache, {GUILD : [FORUM]}).start()
 		self.verdict = patch.object(automod, "run", AsyncMock(return_value=True)).start()
 		self.add()
@@ -226,10 +229,11 @@ class TestAutomodFirst(AutoresponderTestCase) :
 		"""Every listener gets the message, as in the running bot."""
 		message = self.message(channel=channel)
 		message.id = message_id
+		Engine.reset()
 		channel.send.reset_mock()
 		Autoresponders.forget(GUILD)
 		bot = SimpleNamespace(user=SimpleNamespace(id=99))
-		run(AutoresponderListener(bot).on_message(message))
+		run(AutoModListener(bot).on_message(message))
 		with patch.object(forum_listener.PostCompanion, "start", AsyncMock()), \
 				patch.object(forum_listener.TagRules, "on_new_post", AsyncMock()), \
 				patch.object(forum_listener.Templates, "begin"), \
@@ -253,7 +257,7 @@ class TestAutomodFirst(AutoresponderTestCase) :
 	def test_messages_automod_doesnt_look_at(self) :
 		self.verdict.return_value = None
 		self.assertEqual(self.post(self.channel), 1)
-		Autoresponders.AutoMod()._cache[GUILD] = []
+		AutoMod()._cache[GUILD] = []
 		self.assertEqual(self.post(self.thread), 1, "a forum that isn't registered")
 		self.config[Modules.get(Modules.FORUMS).key] = "DISABLED"
 		self.assertEqual(self.post(self.thread), 1)

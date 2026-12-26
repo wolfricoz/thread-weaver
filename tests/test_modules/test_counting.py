@@ -146,6 +146,12 @@ class CountingCase(EngagementCase) :
 
 class TestRules(CountingCase) :
 
+	async def test_a_number_that_automod_removes_does_not_count(self) :
+		await self.say("1")
+		with patch("listeners.Counting.Engine.check", AsyncMock(return_value=SimpleNamespace(removed=True))) :
+			await self.say("9", author=FRIEND)
+		self.assertEqual(self.row().current, 1)
+
 	async def test_the_right_number(self) :
 		message = await self.say(" 1 ")
 		message.add_reaction.assert_awaited_once_with("✅")

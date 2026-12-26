@@ -45,6 +45,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_ROLES = "MODULE_ROLES"
 	MODULE_SAFETY = "MODULE_SAFETY"
 	MODULE_UTILITY = "MODULE_UTILITY"
+	MODULE_AUTOMOD = "MODULE_AUTOMOD"
 	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
 	MODULE_BOOSTS = "MODULE_BOOSTS"
 
@@ -81,6 +82,8 @@ class ConfigMapping(StrEnum) :
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
 
+	# === Automod rules (section 03; written by /automod) ===
+	AUTOMOD_RETENTION_DAYS = "AUTOMOD_RETENTION_DAYS"
 	# === Engagement (section 08) ===
 	SUGGESTION_FORUM = "SUGGESTION_FORUM"
 	STARBOARD_CHANNEL = "STARBOARD_CHANNEL"
@@ -150,6 +153,11 @@ case_settings = [
 	ConfigMapping.POINTS_WARN,
 	ConfigMapping.POINTS_TIMEOUT,
 	ConfigMapping.POINTS_KICK
+]
+
+# Set with /automod, not /config.
+automod_settings = [
+	ConfigMapping.AUTOMOD_RETENTION_DAYS,
 ]
 
 # One value for the whole server, each with its own /config command.
@@ -232,6 +240,8 @@ docs = {
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
 
+	# === Automod rules ===
+	ConfigMapping.AUTOMOD_RETENTION_DAYS: "How many days automod remembers who broke which rule: 30 to 730, 365 by default. It never stores what members wrote. What led to a case is kept as long as the case. Set it with `/automod retention`.",
 	# === Engagement ===
 	ConfigMapping.SUGGESTION_FORUM: "The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.",
 	ConfigMapping.STARBOARD_CHANNEL: "The channel that messages with enough stars are copied to. Set it with `/starboard setup`.",

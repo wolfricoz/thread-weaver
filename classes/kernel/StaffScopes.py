@@ -78,6 +78,8 @@ MANAGE_AUTORESPONDERS = "autoresponders.manage"
 MANAGE_TAGS = "tags.manage"
 ROLE_PANELS = "roles.panels"
 CHANGE_PERMISSIONS = "permissions.change"
+MANAGE_AUTOMOD = "automod.manage"
+AUTOMOD_EXEMPT = "automod.exempt"
 MANAGE_ENGAGEMENT = "engagement.manage"
 DECIDE_SUGGESTIONS = "suggestions.decide"
 PURGE_MESSAGES = "messages.purge"
@@ -104,6 +106,9 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope("cases.edit", "edit cases", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),
 	Scope("cases.delete", "delete cases", SENIORS_UP, ("manage_guild",), serverwide=True),
 	Scope("cases.settings", "change the settings for cases and escalation", ADMINS, ("manage_guild",), serverwide=True),
+	Scope(MANAGE_AUTOMOD, "manage automod rules", ADMINS, ("manage_guild",), serverwide=True),
+	Scope(AUTOMOD_EXEMPT, "post without automod rules", MODERATORS_UP,
+	      ("manage_messages", "manage_guild", "manage_channels"), serverwide=True),
 	Scope(MANAGE_ENGAGEMENT, "set up counting, suggestions and the starboard", SENIORS_UP, ("manage_guild",)),
 	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(PURGE_MESSAGES, "delete many messages at once", MODERATORS_UP, ("manage_messages",)),

@@ -29,6 +29,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"Moderation: `/warn`, `/timeout`, `/kick`, `/note`, `/history`, `/case`, `/escalation` and `/purge`, once its module is on.\n"
 		"The Engagement module has `/counting`, `/suggestion` and `/starboard`.\n"
 		"The Utility module has `/afk`, `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo`.\n"
+		"The Automod module checks every message, also in your forums: make rules with `/automod rule add`.\n"
 		"The Boosts module has `/boost setup`: extra roles and a thank-you message for boosters.\n"
 		"Members can see or delete their own data with `/gdpr`.\n\n"
 		"### Forum posts\n"
