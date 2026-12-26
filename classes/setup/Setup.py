@@ -87,6 +87,8 @@ def switch_on(by: discord.Member, modules) -> list[str] :
 def _may(by: discord.Member) -> None :
 	if not by.guild_permissions.manage_guild :
 		raise Refused("You need Manage Server to set me up.")
+	if Modules.outside_beta(by.guild.id) :
+		raise Refused(Modules.NOT_IN_BETA)
 
 
 # == Asking ==

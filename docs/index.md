@@ -4,9 +4,10 @@ title: Homepage
 nav_order: 1
 ---
 # Forum Manager
-### Thread-weaver
 
-Forum Manager is designed to handle the operational overhead of running a community. It automates the maintenance of forum channels—pruning irrelevant content, enforcing quality standards, and providing tools to keep discussions structured.
+Forum Manager helps you run a community server. It keeps forums tidy, protects the server, and does the everyday things: moderation, logs, tickets, roles and more. You switch on only what you need.
+
+**[All modules](modules.md)** shows everything the bot can do, with a link to each command. Below are some of its features.
 
 ---
 
@@ -72,11 +73,11 @@ Streamlined tools to help staff manage and manipulate forum structures on the fl
 
 ## Getting Started
 
-1. **Invite the Bot:** [Insert Link]
-2. **Permissions:** Ensure the bot has "Manage Server" permissions to access the full suite of tools.
-3. **Usage:** Features are accessed via Slash Commands. Use `/cleanup` or `/forums` to view available options.
+1. **Choose what you need:** `/modules list` shows the modules, and `/modules switch` switches them on. You need Manage Server.
+2. **Check the permissions:** `/config permissioncheck` shows what the bot still needs, and how to fix it.
+3. **Set it up:** with commands (`/help` explains them all) or on the [dashboard](dashboard.md).
 
-> **Note:** Advanced features such as Pattern Matching, Abandoned Cleanup, and Duplicate Detection require Premium Access.
+Some features have a limit on free servers, or need [Premium](premium.md). What the bot does with your data is in the [privacy policy](privacypolicy.md), and what's new in the [changelog](changelog.md).
 
 ---
 

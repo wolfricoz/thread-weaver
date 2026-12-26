@@ -6,10 +6,15 @@ from discord.app_commands import Choice
 from discord.ext.commands import GroupCog, Bot
 from discord_py_utilities.messages import send_response
 
-from classes.kernel.AccessControl import AccessControl
+from classes.kernel.AccessControl import AccessControl, is_beta_bot
+from classes.templating import fit
 from data.env.loader import env, load_environment
+from database.transactions.BetaTransactions import BetaTransactions
 from database.transactions.StaffTransactions import StaffTransactions
 from project.data import BOT_NAME
+
+
+NO_BETA_BOT = "This isn't the beta bot (`BETA_BOT` in its .env), so the beta changes nothing here."
 
 
 class Dev(GroupCog) :
@@ -81,6 +86,59 @@ class Dev(GroupCog) :
 		guild = self.bot.get_guild(guildid)
 		await guild.leave()
 		await send_response(interaction,f"Left {guild}")
+
+	beta = app_commands.Group(name="beta", description="[DEV] The servers in the beta")
+
+	@beta.command(name="add", description="[DEV] Lets a server use the beta bot")
+	@app_commands.describe(server="The server's ID")
+	@AccessControl().check_access("dev")
+	async def beta_add(self, interaction: discord.Interaction, server: str) :
+		"""
+		[DEV] Adds a server to the beta, so its modules work on the beta bot. The server has to add the beta bot first. On any other bot this command only says that it isn't the beta bot.
+
+		**Permissions:**
+		- `Developer`
+		"""
+		if not is_beta_bot() :
+			return await send_response(interaction, NO_BETA_BOT, ephemeral=True)
+		guild = self.bot.get_guild(int(server)) if server.strip().isdecimal() else None
+		if guild is None :
+			return await send_response(interaction, "❌ I'm not in a server with that ID.", ephemeral=True)
+		if not BetaTransactions().add(guild.id) :
+			return await send_response(interaction, "❌ I don't know this server yet: I update my list of servers every hour. Try again later.", ephemeral=True)
+		AccessControl().reload_beta()
+		return await send_response(interaction, f"**{discord.utils.escape_markdown(guild.name)}** is in the beta. Its staff can switch modules on with `/modules switch`.", ephemeral=True)
+
+	@beta.command(name="remove", description="[DEV] Takes a server out of the beta")
+	@app_commands.describe(server="The server's ID")
+	@AccessControl().check_access("dev")
+	async def beta_remove(self, interaction: discord.Interaction, server: str) :
+		"""
+		[DEV] Takes a server out of the beta: its modules stop working on the beta bot at once. Its settings stay.
+
+		**Permissions:**
+		- `Developer`
+		"""
+		if not is_beta_bot() :
+			return await send_response(interaction, NO_BETA_BOT, ephemeral=True)
+		removed = server.strip().isdecimal() and BetaTransactions().remove(int(server))
+		AccessControl().reload_beta()
+		return await send_response(interaction, "The server is out of the beta." if removed else "❌ That server isn't in the beta.", ephemeral=True)
+
+	@beta.command(name="list", description="[DEV] Shows the servers in the beta")
+	@AccessControl().check_access("dev")
+	async def beta_list(self, interaction: discord.Interaction) :
+		"""
+		[DEV] Shows which servers are in the beta.
+
+		**Permissions:**
+		- `Developer`
+		"""
+		if not is_beta_bot() :
+			return await send_response(interaction, NO_BETA_BOT, ephemeral=True)
+		lines = [f"- {discord.utils.escape_markdown(guild.name) if (guild := self.bot.get_guild(server_id)) else 'A server I left'} (`{server_id}`)"
+		         for server_id in BetaTransactions().ids()]
+		return await send_response(interaction, fit("\n".join(["Servers in the beta:", *lines]) if lines else "No server is in the beta."), ephemeral=True)
 
 
 
