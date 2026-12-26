@@ -18,6 +18,7 @@ from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.feeds.Source import Item
 from classes.feeds.sources import SOURCES
+from classes.kernel.EmbedReplies import Preview
 from classes.kernel.Queue import Queue
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
@@ -60,7 +61,7 @@ def context(guild: discord.Guild, item: Item) -> dict :
 
 def build(guild: discord.Guild, row: Feeds, item: Item) -> dict :
 	"""The arguments for channel.send(). With {link} in the server's message, Discord makes its own preview of the page, so
-	the bot leaves out its card."""
+	the bot leaves out its card, and the text isn't put in an embed."""
 	role = guild.get_role(row.role_id) if row.role_id else None
 	text = render(row.message, context(guild, item)).strip()
 	content = fit(" ".join(part for part in (role and role.mention, text) if part))
@@ -68,7 +69,7 @@ def build(guild: discord.Guild, row: Feeds, item: Item) -> dict :
 	           "allowed_mentions" : discord.AllowedMentions(everyone=False, users=False, replied_user=False,
 	                                                        roles=[role] if role else False)}
 	if item.link and "{link}" in (row.message or "") :
-		return options
+		return {**options, "content" : Preview(content)}
 	title = plain(item.title)
 	embed = discord.Embed(description=f"**[{title}]({item.link})**" if item.link else f"**{title}**",
 	                      colour=discord.Colour.blurple(), timestamp=item.time)

@@ -30,6 +30,7 @@ import discord
 from discord.utils import DEFAULT_FILE_SIZE_LIMIT_BYTES
 from yarl import URL
 
+from classes.kernel.EmbedReplies import split
 from classes.kernel.Queue import Queue
 from classes.logging import entries as log_entries
 from classes.logging.LogRouter import LogCategory, LogRouter
@@ -231,12 +232,13 @@ def _modmail(message: discord.Message, entry: Entry, guild: discord.Guild, first
 	Only the bot's own posts can be something the member saw. An answer to a command or button isn't one."""
 	if message.author.id != guild.me.id :
 		return _with(entry, label="Internal note, not sent to the member", note=True), None
-	embed = message.embeds[0] if message.embeds and message.interaction_metadata is None else None
+	text, embeds = split(message)
+	embed = embeds[0] if embeds and message.interaction_metadata is None else None
 	if embed is None :
 		return _with(entry, label="Not sent to the member"), None
-	if first and message.content and embed.title == "Answers" :
+	if first and text and embed.title == "Answers" :
 		return entry, Entry(entry.at, "You", label="Your answers", blocks=entry.blocks[:1])
-	writer = embed.author.name or "" if not message.content else ""
+	writer = embed.author.name or "" if not text else ""
 	if writer.startswith(FROM_MEMBER) :
 		shown = Entry(entry.at, writer.removeprefix(FROM_MEMBER), embed.description or "", files=entry.files)
 		return _with(shown, label="Member"), shown
@@ -260,7 +262,7 @@ def _entry(message: discord.Message) -> Entry :
 	name = author.name if author.display_name == author.name else f"{author.display_name} ({author.name})"
 	if message.is_system() :
 		return Entry(message.created_at, name, message.system_content or "", label="Discord")
-	blocks = [_block(embed) for embed in message.embeds]
+	blocks = [_block(embed) for embed in split(message)[1]]
 	blocks += [Block(title="Forwarded message", text=_lines(snapshot)) for snapshot in message.message_snapshots]
 	if message.poll is not None :
 		blocks.append(Block(title=f"Poll: {message.poll.question}", text="\n".join(a.text or "" for a in message.poll.answers)))
@@ -272,7 +274,8 @@ def _entry(message: discord.Message) -> Entry :
 
 def _lines(message: discord.Message | discord.MessageSnapshot) -> str :
 	"""The text, and the names of stickers. The files of a forwarded message aren't in the thread: only their names."""
-	lines = [message.content, *(f"[Sticker: {sticker.name}]" for sticker in message.stickers)]
+	text = message.content if isinstance(message, discord.MessageSnapshot) else split(message)[0]
+	lines = [text, *(f"[Sticker: {sticker.name}]" for sticker in message.stickers)]
 	if isinstance(message, discord.MessageSnapshot) :
 		lines += [f"[File: {attachment.filename}]" for attachment in message.attachments]
 	return "\n".join(line for line in lines if line)
