@@ -86,6 +86,8 @@ MANAGE_ENGAGEMENT = "engagement.manage"
 DECIDE_SUGGESTIONS = "suggestions.decide"
 PURGE_MESSAGES = "messages.purge"
 MANAGE_BOOSTS = "boosts.manage"
+MANAGE_STICKY = "channels.sticky"
+LOCK_CHANNELS = "channels.lock"
 MANAGE_FEEDS = "feeds.manage"
 MANAGE_TICKETS = "tickets.manage"
 HANDLE_TICKETS = "tickets.handle"
@@ -125,6 +127,8 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(MANAGE_FEEDS, "set up feeds", SENIORS_UP, ("manage_guild",)),
 	Scope(PURGE_MESSAGES, "delete many messages at once", MODERATORS_UP, ("manage_messages",)),
+	Scope(MANAGE_STICKY, "set up sticky messages", MODERATORS_UP, ("manage_messages",)),
+	Scope(LOCK_CHANNELS, "lock and unlock channels", MODERATORS_UP, ("manage_channels",)),
 )}
 
 

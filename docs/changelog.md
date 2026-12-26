@@ -62,6 +62,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   log channel only; the bot doesn't store it.
 - **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
   bot **View Audit Log** to also see who did it.
+- **Moderation and server logs.** Kicks, bans, unbans and prunes, and changes to channels, permissions, roles, threads,
+  emoji, webhooks and the server's settings, with who made them. This needs **View Audit Log**. Channels that not everyone
+  who reads the log can see are only mentioned, without their name or what changed.
 - **Voice log.** Who joins, leaves and moves between voice channels.
 - **Your data.** `/gdpr data` sends you a copy of what the bot stores about you, and `/gdpr removal` has it deleted after
   30 days, unless you cancel.
@@ -86,6 +89,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   whole, and a copy goes when its message is deleted. Part of the Engagement module.
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
   part of the new **Utility** module; switch it on with `/modules switch`.
+- **Sticky messages.** `/sticky set` keeps a text or a saved embed at the bottom of a text channel. It moves at most once
+  every 15 seconds and pings nobody. Free servers can have 3; premium has no limit and can add link buttons. Part of the
+  Utility module.
+- **Locks.** `/lock` makes a channel, or every channel in a category, read-only until `/unlock` or for a time you pick.
+  Unlocking puts the permissions back exactly as they were. Part of the Utility module.
+- **Scheduled locks.** `/schedule lock add` locks a channel or category at set hours, on the days you pick, in the server's
+  time zone. Free servers can have 3; premium has no limit. Part of the Utility module.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
   The message has to follow the server's automod rules about words, invites and links.
   Staff can show `[AFK]` in nicknames with `/config toggles`. Also part of the Utility module.

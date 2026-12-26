@@ -177,6 +177,11 @@ class LogRouter :
 			logging.error(f"Could not check the {category} log of {getattr(guild, 'id', '?')}: {type(e).__name__}")
 			return False
 
+	@classmethod
+	def channel_for(cls, guild_id: int, category: LogCategory) -> int | None :
+		"""The ID of the channel this category is posted in, or None if it isn't logged."""
+		return cls._route(guild_id, category, False)
+
 	@staticmethod
 	def channel_id(guild_id: int, key: str) -> int | None :
 		"""The channel ID stored under a log key, or None."""

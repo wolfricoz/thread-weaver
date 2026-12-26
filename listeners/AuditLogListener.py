@@ -16,7 +16,8 @@ import discord
 from discord.ext.commands import Bot, Cog
 
 from classes.kernel import Modules
-from classes.logging import AuditTrail
+from classes.logging import AuditLogs, AuditTrail
+from classes.logging.AuditLogs import Place
 from classes.safety import AntiNuke
 
 
@@ -29,7 +30,12 @@ def note_for_member_logs(entry: discord.AuditLogEntry) -> None :
 ON_ENTRY: list[Callable[[discord.AuditLogEntry], None]] = [
 	AntiNuke.on_entry,
 	note_for_member_logs,
+	AuditLogs.on_entry,
 ]
+
+
+def _is_logged(guild: discord.Guild | None) -> bool :
+	return guild is not None and Modules.is_enabled(guild.id, Modules.LOGGING)
 
 
 class AuditLogListener(Cog) :
@@ -46,6 +52,29 @@ class AuditLogListener(Cog) :
 			except Exception as e :
 				logging.error(f"{handler.__name__} failed for an audit log entry in {entry.guild.id}: {type(e).__name__}",
 				              exc_info=True)
+
+	# The audit log names a channel or thread by its id only, so what the bot loses sight of is remembered for its entry.
+
+	@Cog.listener("on_guild_channel_delete")
+	async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) :
+		if _is_logged(channel.guild) :
+			AuditLogs.gone(channel.guild, Place.of(channel))
+
+	@Cog.listener("on_raw_thread_update")
+	async def on_raw_thread_update(self, payload: discord.RawThreadUpdateEvent) :
+		"""A thread that was closed is no longer in the bot's memory."""
+		guild = self.bot.get_guild(payload.guild_id)
+		if _is_logged(guild) :
+			AuditLogs.gone(guild, Place.thread(guild, payload.thread_id, payload.data["name"], payload.parent_id,
+			                                   payload.thread_type == discord.ChannelType.private_thread))
+
+	@Cog.listener("on_raw_thread_delete")
+	async def on_raw_thread_delete(self, payload: discord.RawThreadDeleteEvent) :
+		guild = self.bot.get_guild(payload.guild_id)
+		if _is_logged(guild) :
+			name = payload.thread.name if payload.thread else ""
+			AuditLogs.gone(guild, Place.thread(guild, payload.thread_id, name, payload.parent_id,
+			                                   payload.thread_type == discord.ChannelType.private_thread))
 
 
 async def setup(bot: Bot) :

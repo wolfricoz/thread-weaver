@@ -10,6 +10,7 @@ from discord import ForumChannel
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.Queue import Queue
 from classes.kernel import StaffScopes
+from classes.logging import AuditLogs
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import LogEntry
 from classes.support.regex import first_match, stored_pattern
@@ -176,6 +177,7 @@ class AutoMod(metaclass=Singleton) :
 		the bot lacks the permission to do so."""
 		try :
 			if message.id == thread.id :
+				AuditLogs.logged_already(thread.guild, thread.id)
 				await thread.delete()
 			else :
 				await message.delete()

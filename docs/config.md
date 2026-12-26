@@ -62,7 +62,7 @@ Channels whose threads Forum Manager fully ignores: no automod, reminders, threa
 <h2>Server</h2>
 
 ### TIMEZONE
-The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.
+The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time, such as `/schedule lock`. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.
 <h2>Logging</h2>
 
 ### LOG_CHANNEL
@@ -75,7 +75,7 @@ Where message logs go instead of the default log channel.
 Where member logs go instead of the default log channel.
 
 ### LOG_SERVER_CHANNEL
-Where logs about the server itself (channels, roles, settings) go instead of the default log channel.
+Where logs about the server itself (channels, permissions, roles, threads, emoji, webhooks, settings) go instead of the default log channel.
 
 ### LOG_VOICE_CHANNEL
 Where voice logs go instead of the default log channel.

@@ -284,7 +284,7 @@ docs = {
 	ConfigMapping.LOG_CHANNEL: "The default log channel: every kind of log without a channel of its own goes here. Set it with `/logging channel`.",
 	ConfigMapping.LOG_MESSAGES_CHANNEL: "Where message logs go instead of the default log channel.",
 	ConfigMapping.LOG_MEMBERS_CHANNEL: "Where member logs go instead of the default log channel.",
-	ConfigMapping.LOG_SERVER_CHANNEL: "Where logs about the server itself (channels, roles, settings) go instead of the default log channel.",
+	ConfigMapping.LOG_SERVER_CHANNEL: "Where logs about the server itself (channels, permissions, roles, threads, emoji, webhooks, settings) go instead of the default log channel.",
 	ConfigMapping.LOG_VOICE_CHANNEL: "Where voice logs go instead of the default log channel.",
 	ConfigMapping.LOG_IGNORED_CHANNELS: "Channels, forums and categories that are left out of the logs. Manage it with `/logging ignore`.",
 	ConfigMapping.LOG_IGNORED_ROLES: "Members with one of these roles are left out of the logs. Manage it with `/logging ignore`.",
@@ -306,7 +306,7 @@ docs = {
 	ConfigMapping.POINTS_KICK: "How many points a kick is worth: 0 to 100, 3 by default. Set it with `/escalation points`.",
 
 	# === Server time zone ===
-	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
+	ConfigMapping.TIMEZONE: "The server's time zone, such as `Europe/Amsterdam`, for everything that happens at a set time, such as `/schedule lock`. Summer time is handled for you. UTC if you never set it. Set it with `/config timezone`.",
 
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
