@@ -44,15 +44,16 @@ UTILITY = "UTILITY"
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
 	Module("CORE", "Core", "Setup, help, the health check and this switch. Always on.",
-	       covers=("Config", "General", "ModuleSwitch"), core=True),
+	       covers=("Config", "General", "ModuleSwitch", "Gdpr"), core=True),
 	Module(FORUMS, "Forums",
 	       "Forum automod, patterns, reminders, thread pings, keep-alive, clean-up and archive recovery.",
 	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts", "PostCommands",
 	               "KeepAliveCommands", "PostPromotion")),
+	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.",
+	       covers=("ServerLogs", "MessageLogs", "MemberLogs", "VoiceLogs")),
 	Module(MODERATION, "Moderation",
 	       "Staff groups, cases (warnings, timeouts, kicks and notes) and automatic escalation.",
 	       covers=("StaffCommands", "ModerationCommands")),
-	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.", covers=("ServerLogs",)),
 	Module(UTILITY, "Utility", "Details about members, roles and the server, and `/afk` for members who are away.",
 	       covers=("InfoCommands", "AfkCommands", "AfkListener")),
 )}

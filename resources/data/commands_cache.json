@@ -45,6 +45,8 @@
     "/forum template list": "Lists the form's questions with their numbers.\n\nPermissions:\n- Manage guild",
     "/forum add_all": "Adds all forums to the bot.",
     "/forum purge": "Purge all threads in a forum, notify_user returns the contents of the thread to the user that started it.\n\nPermissions:\n- Manage guild",
+    "/gdpr data": "Sends you a copy of everything the bot stores about you, on every server, in a direct message. If your direct\nmessages are closed, you get it here, where only you can see it.\n\n**Permissions:**\n- None, available to everyone. You can only see your own data.",
+    "/gdpr removal": "Deletes what the bot stores about you, on every server. You first see what will be deleted and what stays, and\nhave to confirm. It is deleted after 30 days; until then you can use this command again to cancel. Servers that\nhave data about you are told.\n\n**Permissions:**\n- None, available to everyone. You can only have your own data deleted.",
     "/archive_threads": "Archives all threads in the specified TextChannel.\n\n**Permissions:**\n- Requires `Manage Guild` permission.",
     "/help": "Shows how to set up the bot, and what each command does.",
     "/privacy": "Shows what data Forum Manager holds about you and how to have it removed.\n\n**Permissions:**\n- None, available to everyone.",

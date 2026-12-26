@@ -48,6 +48,147 @@ def setting_change(changes: dict, user_name: str | None) -> LogEntry :
 	return LogEntry("\n".join([*lines, "-# Turn this log off with `/config toggles`, key `LOG_CONFIG_CHANGES`."]))
 
 
+# == What entries are made of ==
+
+# Longer message texts are cut in the entry and posted in full as a file.
+MAX_QUOTE = 1000
+
+
+def who(user) -> str :
+	"""A member as mention and name: the mention alone shows nothing once they have left."""
+	if isinstance(user, discord.Object) or user is None :
+		return f"<@{user.id}>" if user is not None else "someone"
+	return f"{user.mention} ({discord.utils.escape_markdown(one_line(str(user)))})"
+
+
+def quote(text: str | None) -> str :
+	"""A member's text as a quote. Every line is marked, so it can't pose as part of the log."""
+	if not text :
+		return "> *(no text)*"
+	if len(text) > MAX_QUOTE :
+		text = f"{text[:MAX_QUOTE]}…"
+	return "\n".join(f"> {line}" for line in discord.utils.escape_markdown(text).splitlines())
+
+
+def _by(by, reason: str | None = None) -> str :
+	"""Who did it and why, as far as Discord's audit log says."""
+	text = f" by {who(by)}" if by is not None else ""
+	return f"{text}. Reason: {discord.utils.escape_markdown(one_line(reason))}" if reason else text
+
+
+# == Messages ==
+# Their text goes to the server's own log channel and nowhere else: not to the database, not into the bot's log or an
+# exception's message (that would reach Sentry).
+
+def _extras(message: discord.Message) -> list[str] :
+	"""What a message had besides text."""
+	names = [attachment.filename for attachment in message.attachments] + [sticker.name for sticker in message.stickers]
+	lines = [f"-# With: {discord.utils.escape_markdown(one_line(', '.join(names)))}"] if names else []
+	return lines + ["-# With an embed"] if message.embeds else lines
+
+
+def message_deleted(channel, message: discord.Message | None) -> LogEntry :
+	"""A deleted message; None when the bot no longer had it in memory. `channel` needs an id only."""
+	if message is None :
+		return LogEntry(f"🗑️ **Message deleted** in <#{channel.id}>. Its content is not available.", channel=channel)
+	lines = [f"🗑️ **Message deleted** in <#{channel.id}>, written by {who(message.author)} "
+	         f"{discord.utils.format_dt(message.created_at, 'R')}", quote(message.content), *_extras(message)]
+	file = ("message.txt", message.content.encode()) if len(message.content) > MAX_QUOTE else None
+	return LogEntry("\n".join(lines), channel=channel, member=message.author, file=file)
+
+
+def messages_deleted(channel, messages: list[discord.Message], total: int) -> LogEntry :
+	"""Messages deleted together, with the ones the bot still had (and may log) in a file."""
+	text = f"🗑️ **{total} messages deleted at once** in <#{channel.id}>."
+	if not messages :
+		return LogEntry(f"{text} Their content is not available.", channel=channel)
+	if len(messages) < total :
+		text += f" The file has {len(messages)} of them; the rest is not available."
+	blocks = []
+	for message in sorted(messages, key=lambda m : m.id) :
+		names = [attachment.filename for attachment in message.attachments]
+		# Indented, so a member's text can't pose as another message.
+		body = [f"    {line}" for line in (message.content or "(no text)").splitlines()]
+		if names :
+			body.append(f"    (files: {', '.join(names)})")
+		head = f"[{message.created_at:%Y-%m-%d %H:%M:%S} UTC] {one_line(str(message.author))} ({message.author.id})"
+		blocks.append("\n".join([head, *body]))
+	return LogEntry(text, channel=channel, file=("deleted-messages.txt", "\n\n".join(blocks).encode()))
+
+
+def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :
+	"""An edited message; `before` is None when the bot no longer had it in memory."""
+	lines = [f"✏️ **Message edited** in <#{channel.id}> by {who(after.author)}: {after.jump_url}", "**Before**",
+	         quote(before.content) if before else "> *(content not available)*", "**After**", quote(after.content)]
+	kept = {attachment.id for attachment in after.attachments}
+	removed = [attachment.filename for attachment in before.attachments if attachment.id not in kept] if before else []
+	if removed :
+		lines.append(f"-# Files removed: {discord.utils.escape_markdown(one_line(', '.join(removed)))}")
+	old = before.content if before else "(not available)"
+	file = None
+	if max(len(old), len(after.content)) > MAX_QUOTE :
+		file = ("message.txt", f"== Before ==\n{old}\n\n== After ==\n{after.content}\n".encode())
+	return LogEntry("\n".join(lines), channel=channel, member=after.author, file=file)
+
+
+# == Members ==
+
+def member_joined(member: discord.Member) -> LogEntry :
+	return LogEntry(f"📥 {who(member)} **joined**. Account made {discord.utils.format_dt(member.created_at, 'R')}.",
+	                member=member)
+
+
+def member_left(user, how: str = "left", by=None, reason: str | None = None) -> LogEntry :
+	"""`how` is what happened: "left", "was kicked" or "was banned"."""
+	joined = getattr(user, "joined_at", None)
+	since = f"\n-# Joined {discord.utils.format_dt(joined, 'R')}" if joined else ""
+	return LogEntry(f"📤 {who(user)} **{how}**{_by(by, reason)}{since}", member=user)
+
+
+def nickname_changed(member: discord.Member, before: str | None, by=None, reason: str | None = None) -> LogEntry :
+	old, new = (f"“{discord.utils.escape_markdown(one_line(name))}”" if name else "none" for name in (before, member.nick))
+	return LogEntry(f"🏷️ {who(member)}: **nickname** changed from {old} to {new}{_by(by, reason)}", member=member)
+
+
+def roles_changed(member: discord.Member, added: list, removed: list, by=None, reason: str | None = None) -> LogEntry :
+	changes = [f"{verb} {' '.join(f'<@&{role.id}>' for role in roles_)}"
+	           for verb, roles_ in (("got", added), ("lost", removed)) if roles_]
+	return LogEntry(f"🎭 {who(member)}: **roles** {' and '.join(changes)}{_by(by, reason)}", member=member)
+
+
+def timeout_changed(member: discord.Member, by=None, reason: str | None = None) -> LogEntry :
+	if member.is_timed_out() :
+		text = f"⏳ {who(member)} **was timed out** until {discord.utils.format_dt(member.timed_out_until, 'f')}"
+	else :
+		text = f"⌛ {who(member)}: **timeout** removed"
+	return LogEntry(f"{text}{_by(by, reason)}", member=member)
+
+
+# == Voice ==
+
+def voice_joined(member: discord.Member, channel) -> LogEntry :
+	return LogEntry(f"🔊 {who(member)} **joined** <#{channel.id}>", channel=channel, member=member)
+
+
+def voice_left(member: discord.Member, channel) -> LogEntry :
+	return LogEntry(f"🔈 {who(member)} **left** <#{channel.id}>", channel=channel, member=member)
+
+
+def voice_moved(member: discord.Member, before, after) -> LogEntry :
+	return LogEntry(f"🔀 {who(member)} **moved** from <#{before.id}> to <#{after.id}>", channel=after, member=member)
+
+
+# == Data requests (/gdpr removal) ==
+
+def data_removal(user, what: list[str], when: str) -> LogEntry :
+	"""A member asked for erasure, and this server has data about them. No member is given: an ignore list must
+	not keep this from the server."""
+	return LogEntry(f"🧹 {who(user)} asked for their data to be deleted. On or shortly after {when}, this server's "
+	                f"records of them go: {', '.join(what)}. They can still cancel.")
+
+
+def data_removal_cancelled(user) -> LogEntry :
+	return LogEntry(f"🧹 {who(user)} cancelled their request to have their data deleted.")
 # == Cases (classes/moderation/Cases.py). No member is given, so the ignore lists never hide a case. ==
 
 def plain(text, room: int | None = None) -> str :

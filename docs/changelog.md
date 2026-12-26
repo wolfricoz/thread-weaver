@@ -35,6 +35,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   choose what they're worth, and at how many points someone is timed out or kicked automatically.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
+- **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
+  log channel only; the bot doesn't store it.
+- **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
+  bot **View Audit Log** to also see who did it.
+- **Voice log.** Who joins, leaves and moves between voice channels.
+- **Your data.** `/gdpr data` sends you a copy of what the bot stores about you, and `/gdpr removal` has it deleted after
+  30 days, unless you cancel.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
