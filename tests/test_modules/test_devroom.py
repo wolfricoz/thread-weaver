@@ -31,7 +31,7 @@ class TestDevRoom(unittest.IsolatedAsyncioTestCase) :
 		cached = channel()
 		bot = make_bot(cached)
 		with mock.patch.dict(os.environ, {"DEVCHANNEL" : "123", "AUDIT" : "456"}) :
-			await notify_dev(bot, "Forum Manager is now in 5 servers!")
+			await notify_dev(bot, "Community Weaver is now in 5 servers!")
 		bot.get_channel.assert_called_once_with(123)
 
 	async def test_unset_audit_channel_never_falls_back_to_dev(self) :

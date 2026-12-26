@@ -3,9 +3,9 @@ layout: default
 title: Homepage
 nav_order: 1
 ---
-# Forum Manager
+# Community Weaver
 
-Forum Manager helps you run a community server. It keeps forums tidy, protects the server, and does the everyday things: moderation, logs, tickets, roles and more. You switch on only what you need.
+Community Weaver (formerly Forum Manager) helps you run a community server. It keeps forums tidy, protects the server, and does the everyday things: moderation, logs, tickets, roles and more. You switch on only what you need.
 
 **[All modules](modules.md)** shows everything the bot can do, with a link to each command, and the **[guides](guides.md)** show how to set each module up, with a video. Below are some of its features.
 

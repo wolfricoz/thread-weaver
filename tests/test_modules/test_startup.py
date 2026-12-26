@@ -70,7 +70,7 @@ class TestStartupNotice(unittest.IsolatedAsyncioTestCase) :
 		with open(MAIN, encoding="utf-8") as file :
 			tree = ast.parse(file.read())
 		tree.body = [node for node in tree.body if getattr(node, "name", "") == "send_startup_notification"]
-		names = {"bot" : bot, "notify_dev" : notify_dev, "BOT_NAME" : "Forum Manager", "VERSION" : "1"}
+		names = {"bot" : bot, "notify_dev" : notify_dev, "BOT_NAME" : "Community Weaver", "VERSION" : "1"}
 		exec(compile(tree, MAIN, "exec"), names)
 		with patch.dict(os.environ, environment), patch("classes.support.devroom.logging") :
 			if not environment :
@@ -92,7 +92,7 @@ class TestStartupNotice(unittest.IsolatedAsyncioTestCase) :
 				await self.send({"DEVCHANNEL" : "123"}, bot)
 				bot.get_channel.assert_called_once_with(123)
 				bot.get_channel.return_value.send.assert_awaited_once_with(
-					"Forum Manager version 1 is in 2 servers and has started up successfully!")
+					"Community Weaver version 1 is in 2 servers and has started up successfully!")
 
 
 if __name__ == "__main__" :

@@ -1,7 +1,7 @@
-"""What Forum Manager lets Sentry see (sentry-sdk 3.x). Used by main.py's sentry_sdk.init().
+"""What Community Weaver lets Sentry see (sentry-sdk 3.x). Used by main.py's sentry_sdk.init().
 
 Based on AgeVerifier's scrubber, configured like Banwatch's (both run the same three layers; Banwatch is on 3.x,
-which has the data_collection option for layer 1). Forum Manager reads forum posts and
+which has the data_collection option for layer 1). Community Weaver reads forum posts and
 messages for automod, and its log lines and exceptions quote thread titles, usernames and post content. None of
 that belongs in Sentry, which is for stack traces. Three layers keep it out:
 

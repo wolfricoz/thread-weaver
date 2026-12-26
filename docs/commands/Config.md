@@ -16,7 +16,7 @@ Commands for configuring the bot
 
 **Usage:** `/config channels <option> <channel>`
 
-> Channel configuration for Forum Manager. This command allows you to set the channels used by the bot for various features. For example, you can set the channel where the bot will log automod actions.
+> Channel configuration for Community Weaver. This command allows you to set the channels used by the bot for various features. For example, you can set the channel where the bot will log automod actions.
 
 **Permissions:**
 - `Manage Server`
@@ -50,7 +50,7 @@ You can turn things on or off to best suit your server's needs.
 
 **Usage:** `/config ignore <action> <channel>`
 
-> Makes Forum Manager fully ignore the threads in a forum or text channel: no automod, no reminders, no thread pings, no automatic cleanup and no archive recovery. Use `add` or `remove` with a channel, or `list` to see which channels are ignored.
+> Makes Community Weaver fully ignore the threads in a forum or text channel: no automod, no reminders, no thread pings, no automatic cleanup and no archive recovery. Use `add` or `remove` with a channel, or `list` to see which channels are ignored.
 
 **Permissions:**
 - `Manage Server`

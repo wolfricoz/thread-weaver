@@ -207,7 +207,7 @@ class TestList(ReadyCase) :
 
 	async def test_refused_roles(self) :
 		self.roles[STAFF_ROLE]._permissions = BAN
-		for role, why in ((STAFF_ROLE, "too powerful"), (HIGH, "not below Forum Manager's")) :
+		for role, why in ((STAFF_ROLE, "too powerful"), (HIGH, "not below Community Weaver's")) :
 			with self.assertRaisesRegex(Refused, why) :
 				self.choose(GOLD, role)
 		self.staff.top_role = self.roles[SHINY]

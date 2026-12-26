@@ -62,7 +62,7 @@ class General(Cog) :
 	                      description=f"What data {BOT_NAME} holds, and how to request its deletion")
 	async def privacy(self, interaction: discord.Interaction) :
 		"""
-		Shows what data Forum Manager holds about you and how to have it removed.
+		Shows what data Community Weaver holds about you and how to have it removed.
 
 		**Permissions:**
 		- None, available to everyone.

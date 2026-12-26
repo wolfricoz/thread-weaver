@@ -131,7 +131,7 @@ class TestLock(LockCase) :
 		self.assertIn("Members can still do this", text)
 		self.use(SEND)
 		text = await self.ask("lock")
-		self.assertIn(f"❌ I couldn't lock <#{GENERAL}>: Forum Manager is missing", text)
+		self.assertIn(f"❌ I couldn't lock <#{GENERAL}>: Community Weaver is missing", text)
 		self.assertNotIn("is locked", text)
 
 	async def test_nothing_is_locked_that_cannot_be_saved(self) :

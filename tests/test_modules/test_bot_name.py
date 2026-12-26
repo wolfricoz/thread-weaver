@@ -12,7 +12,8 @@ import unittest
 from project.data import BOT_NAME
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-NAMES = ("banwatch", "ban watch", "ageverifier", "forum manager", "thread weaver")
+NAMES = ("banwatch", "ban watch", "ageverifier", "forum manager", "community weaver",
+         "thread weaver")
 SKIPPED = {"project/data.py", "modules/Support.py"}
 # Member standing asks Banwatch for a ban count, so these mean the other bot. Only that name, and only here.
 MEANS_BANWATCH = {"api/standing.py", "classes/banwatch.py", "classes/gdpr/Pending.py",
