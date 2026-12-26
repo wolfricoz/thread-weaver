@@ -5,6 +5,7 @@ down, when the module is switched off, and after a crash halfway the start. Nobo
 """
 import asyncio
 import json
+import re
 import unittest
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -469,8 +470,9 @@ class TestSummary(SessionCase) :
 		for line in ("Channels made: **2**", "Channels changed: **1**", "Channels deleted: **1**", "Members kicked: **1**", REASON,
 		             "they ended it", "No approval", "<#500>, <#501>") :
 			self.assertIn(line, text)
+		without_times = re.sub(r"<t:\d+(:\w)?>", "", text)  # a time can have the same digits as an ID
 		for other in ("502", "503", f"<@{OTHER}>") :
-			self.assertNotIn(other, text)
+			self.assertNotIn(other, without_times)
 
 	async def test_nothing_done(self) :
 		await self.set_up()
