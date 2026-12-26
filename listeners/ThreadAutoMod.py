@@ -14,6 +14,7 @@ from views.forum import PostCompanion
 from classes.discordcontrollers.forum import TagRules, Templates
 from classes.discordcontrollers.forum import Similar  # noqa: F401  (adds its section to the companion message)
 from classes.kernel import Modules, Scheduler
+from classes.automation import Autoresponders
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,8 @@ class ThreadAutoMod(Cog) :
    )
 
    if not is_thread_starter :
-    await AutoMod().run(message)
+    if await AutoMod().run(message) is not False and Autoresponders.waits_for_automod(message) :
+     Autoresponders.respond(message)
     return
 
    thread = message.channel
@@ -97,6 +99,7 @@ class ThreadAutoMod(Cog) :
    Queue().add(TagRules.on_new_post(thread, message))
    if result :
     Queue().add(self.send_reminder(thread.parent, thread))
+   Autoresponders.respond(message)  # as waits_for_automod() promises
 
 
   @Cog.listener('on_message_edit')

@@ -2,7 +2,7 @@
 layout: default
 title: Permissions
 parent: Commands
-nav_order: 14
+nav_order: 16
 ---
 
 <h1>Permissions</h1>

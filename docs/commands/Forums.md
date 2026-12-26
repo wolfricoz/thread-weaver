@@ -2,7 +2,7 @@
 layout: default
 title: Forums
 parent: Commands
-nav_order: 6
+nav_order: 8
 ---
 
 <h1>Forums</h1>

@@ -73,6 +73,9 @@ class Scope :
 
 
 FORUM_STAFF = "forum.staff"
+MANAGE_EMBEDS = "embeds.manage"
+MANAGE_AUTORESPONDERS = "autoresponders.manage"
+MANAGE_TAGS = "tags.manage"
 ROLE_PANELS = "roles.panels"
 CHANGE_PERMISSIONS = "permissions.change"
 
@@ -80,6 +83,9 @@ CHANGE_PERMISSIONS = "permissions.change"
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(FORUM_STAFF, "act as staff in forums", MODERATORS_UP,
 	      ("manage_messages", "manage_guild", "manage_channels"), serverwide=True),
+	Scope(MANAGE_EMBEDS, "make and post embeds", SENIORS_UP, ("manage_guild",)),
+	Scope(MANAGE_AUTORESPONDERS, "manage autoresponders", SENIORS_UP, ("manage_guild",)),
+	Scope(MANAGE_TAGS, "make and change tags", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(ROLE_PANELS, "build role panels", ADMINS, ("manage_roles",), serverwide=True),
 	Scope(CHANGE_PERMISSIONS, "change channel permissions", NOBODY, ("administrator",), administrators=True),
 	# Cases are about a member, not a channel, so channel overrides don't matter without groups.

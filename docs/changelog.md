@@ -48,6 +48,13 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   30 days, unless you cancel.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
+- **Embeds.** `/embed create` makes an embed with a form and a live preview. Save it by name, post it with `/embed post`,
+  or use it in other features. [Placeholders](placeholders.md) such as `{user}` and `{server}` are filled in.
+- **Autoresponders.** `/autoresponder add` lets the bot answer messages that contain, equal or start with a text, or match
+  a regex, with a text or a saved embed. Limit them to channels and roles. Free servers can have 25; premium has no
+  limit. This is part of the new **Automation** module; switch it on with `/modules switch`.
+- **Tags.** `/tag` posts an answer that staff saved, as a text or an embed. Staff manage them with `/tags`. This is part of
+  the Automation module too.
 - **Role panels.** `/rolepanel` makes a message with buttons or a dropdown where members pick their own roles, up to 25 per
   panel. A panel can allow one role, a number of roles, only adding or only removing, and can ask for a role first. Roles
   with staff permissions can't be on a panel. This is the new **Roles** module; switch it on with `/modules switch`.

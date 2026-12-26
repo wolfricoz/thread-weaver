@@ -35,6 +35,13 @@ Tools that keep a support or feedback forum tidy, each optional per forum:
 * **Reply times (Premium):** Tell staff about posts without a staff reply, with a daily list.
 * **Promotion (Premium):** Show a good post in another channel or forum.
 
+### Automation
+Answers and announcements that staff set up once:
+* **Embeds:** Make embeds with a form and a live preview, save them by name and post or reuse them.
+* **Autoresponders:** Answer messages that match a text or regex, in the channels and for the roles you choose.
+* **Tags:** Saved answers that anyone can post with `/tag`.
+
+See [Placeholders](placeholders.md) for what you can fill in automatically.
 ### Role panels
 Let members pick their own roles with buttons or a dropdown:
 * **Modes:** One role, a limited number, only adding or only removing, and a role members need first.

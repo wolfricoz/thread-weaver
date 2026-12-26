@@ -23,6 +23,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"```\n"
 		"The server owner can pick who is staff with `/staff group`.\n"
 		"For server logs, switch on the Logging module with `/modules switch`, then use `/logging channel`.\n"
+		"Save embeds with `/embed`; the Automation module adds `/autoresponder` and `/tag`.\n"
 		"To let members pick roles, switch on the Roles module, then use `/rolepanel create`.\n"
 		"The Safety module has `/permissions`: copy, set and undo channel permissions in bulk.\n"
 		"Moderation: `/warn`, `/timeout`, `/kick`, `/note`, `/history`, `/case` and `/escalation`, once its module is on.\n"

@@ -1,4 +1,5 @@
 # python
+import json
 import os
 from datetime import datetime
 from typing import List
@@ -378,6 +379,70 @@ class RolePanelOptions(Base) :
 	position: Mapped[int] = mapped_column(BigInteger)
 
 	__table_args__ = (UniqueConstraint("panel_id", "role_id", name="role_panel_options_panel_id_role_id_unique"),)
+
+
+class SavedEmbeds(Base) :
+	"""An embed staff saved by name, to post or to use in other features (section 06)."""
+	__tablename__ = "saved_embeds"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	name: Mapped[str] = mapped_column(String(50))
+	# JSON in Discord's shape, checked by classes/automation/Embeds.py.
+	embed: Mapped[str] = mapped_column(Text)
+	# The staff member; None from the dashboard, or after their data was removed.
+	created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (UniqueConstraint("server_id", "name", name="saved_embeds_server_id_name_unique"),)
+
+	@property
+	def data(self) -> dict :
+		return json.loads(self.embed)
+
+
+class Autoresponders(Base) :
+	"""A message the bot answers by itself: what to look for, where, and the answer (section 06)."""
+	__tablename__ = "autoresponders"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	name: Mapped[str] = mapped_column(String(50))
+	match_type: Mapped[str] = mapped_column(String(20))
+	pattern: Mapped[str] = mapped_column(String(1000))
+	# Comma-separated ids it's limited to. Empty: everywhere, everyone.
+	channels: Mapped[str] = mapped_column(Text, default="")
+	roles: Mapped[str] = mapped_column(Text, default="")
+	reply: Mapped[str | None] = mapped_column(Text, nullable=True)
+	embed_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("saved_embeds.id", ondelete="SET NULL"),
+	                                             nullable=True)
+	# Seconds between two answers.
+	cooldown: Mapped[int] = mapped_column(BigInteger, default=30)
+	enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+	__table_args__ = (UniqueConstraint("server_id", "name", name="autoresponders_server_id_name_unique"),)
+
+	@property
+	def channel_ids(self) -> list[int] :
+		return [int(i) for i in self.channels.split(",") if i]
+
+	@property
+	def role_ids(self) -> list[int] :
+		return [int(i) for i in self.roles.split(",") if i]
+
+
+class Tags(Base) :
+	"""A text or embed members post with /tag (section 06)."""
+	__tablename__ = "tags"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	name: Mapped[str] = mapped_column(String(50))
+	text: Mapped[str | None] = mapped_column(Text, nullable=True)
+	embed_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("saved_embeds.id", ondelete="SET NULL"),
+	                                             nullable=True)
+	# The staff member; None after their data was removed.
+	created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+	__table_args__ = (UniqueConstraint("server_id", "name", name="tags_server_id_name_unique"),)
 
 
 class Staff(Base) :

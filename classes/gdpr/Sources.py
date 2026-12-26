@@ -14,7 +14,8 @@ from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
-	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, ScheduledActions, Servers, Staff
+	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
+	Servers, Staff, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -260,6 +261,8 @@ def _made(title: str, one: str, model, nobody: int | None = None, name: str = "n
 
 _made("Permission templates", "permission template", PermissionTemplates, NOBODY)
 _made("Role panels", "role panel", RolePanels, NOBODY, name="title")
+_made("Saved embeds", "embed", SavedEmbeds)
+_made("Tags", "tag", Tags)
 
 
 # == The bot itself ==
