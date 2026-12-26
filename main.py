@@ -28,6 +28,7 @@ from project.data import BOT_NAME, VERSION
 from views.engagement.SuggestionVote import SuggestionVote
 from views.forum.PostCompanion import CompanionButton
 from views.moderation.QuarantineAlert import RestoreButton
+from views.moderation.RestoreChannels import RestoreChannelsButton
 from views.moderation.SpamBotAlert import SpamBotButton
 from views.roles.RolePanelView import RolePanelButton, RolePanelSelect
 from views.tickets.ModmailControls import ModmailButton, ServerPicker
@@ -172,6 +173,7 @@ async def setup_hook() :
 	bot.add_dynamic_items(RolePanelButton, RolePanelSelect)
 	bot.add_dynamic_items(TicketButton, TicketControl, ModmailButton, ServerPicker)
 	bot.add_dynamic_items(RestoreButton)
+	bot.add_dynamic_items(RestoreChannelsButton)
 	bot.add_dynamic_items(SpamBotButton)
 	bot.add_dynamic_items(SuggestionVote)
 	directories = ["modules", "listeners", "tasks"]

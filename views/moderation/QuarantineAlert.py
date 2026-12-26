@@ -1,6 +1,7 @@
-"""The button under an anti-nuke alert that gives someone their roles back (section 03, runbook item 03-8).
+"""The buttons under an anti-nuke alert: give someone their roles back (runbook item 03-8), and restore the channels that
+were deleted (11-5, views/moderation/RestoreChannels.py).
 
-A discord.py dynamic item, registered once in main.py: the custom id names the row in antinuke_quarantine, so the button
+Discord.py dynamic items, registered once in main.py: the custom id names the row in antinuke_quarantine, so the button
 keeps working after a restart. It also works in the owner's DMs, where Discord doesn't say which server it's about.
 """
 import logging
@@ -14,6 +15,7 @@ from classes.moderation.PunishmentDMs import DISCORD_ERRORS
 from classes.safety import AntiNuke
 from classes.safety.AntiNuke import AntiNukeError
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
+from views.moderation.RestoreChannels import RestoreChannelsButton
 
 TEMPLATE = r"fm:quarantine:(?P<row>[0-9]{1,18})"
 
@@ -37,6 +39,13 @@ class RestoreButton(discord.ui.DynamicItem[discord.ui.Button], template=TEMPLATE
 def quarantine_view(row_id: int) -> discord.ui.View :
 	view = discord.ui.View(timeout=None)
 	view.add_item(RestoreButton(row_id))
+	return view
+
+
+def alert_view(guild_id: int, row_id: int | None, snapshot_id: int | None) -> discord.ui.View :
+	view = quarantine_view(row_id) if row_id is not None else discord.ui.View(timeout=None)
+	if snapshot_id is not None :
+		view.add_item(RestoreChannelsButton(guild_id, snapshot_id))
 	return view
 
 

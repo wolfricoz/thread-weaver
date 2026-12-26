@@ -811,6 +811,16 @@ class BoosterRoles(Base) :
 	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class RestoredChannels(Base) :
+	"""What a deleted channel was restored as, so it never comes back twice (safety/ChannelRestore.py)."""
+	__tablename__ = "restored_channels"
+	old_channel_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# Empty while it's being made.
+	new_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

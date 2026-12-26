@@ -77,6 +77,19 @@ class LockdownTransactions(DatabaseTransactions) :
 			self.commit(session)
 		return added
 
+	def add(self, server_id: int, channels: dict[int, tuple[str, Collection[str]]], state: str) -> None :
+		"""Saves channels that are locked already: channel id -> the overrides to restore, and the reasons. What was saved
+		for a channel and reason before stays."""
+		with self.createsession() as session :
+			there = {(row.channel_id, row.reason) for row in session.scalars(
+				select(LockdownSnapshots).where(LockdownSnapshots.server_id == server_id))}
+			for channel_id, (overwrites, reasons) in channels.items() :
+				for reason in sorted(reasons) :
+					if (channel_id, reason) not in there :
+						session.add(LockdownSnapshots(server_id=server_id, channel_id=channel_id, reason=reason, state=state,
+						                              overwrites=overwrites))
+			self.commit(session)
+
 	def set_state(self, server_id: int, reason: str, channel_ids: Collection[int], state: str) -> None :
 		with self.createsession() as session :
 			session.execute(update(LockdownSnapshots).where(

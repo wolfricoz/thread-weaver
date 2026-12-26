@@ -44,7 +44,8 @@ roles, kicking, banning or pruning members, making webhooks, handing out staff p
 limit it takes all their roles and alerts you. It's off until you switch it on. It never bans.
 
 It ignores you, me, and everyone on the trusted list. Put bots that kick or ban, such as Banwatch, on that list first.
-I can only take roles that are below my own, so drag my role above your staff roles.
+I can only take roles that are below my own, so drag my role above your staff roles. When you switch it on, you see
+which roles have dangerous permissions and how many members have each.
 
 Permissions:
 - Server owner
@@ -222,6 +223,35 @@ timed out stay timed out.
 
 Permissions:
 - Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
+
+---
+
+### `list`
+
+**Usage:** `/snapshot list`
+
+> While the Safety module is on, I save once a day which channels there are, with their category, permissions, settings
+and forum tags. I also do that when anti-nuke steps in, together with the channels that were just deleted. Messages
+are not in it. A copy is deleted after 7 days.
+
+Permissions:
+- Administrator, or a staff group that the server owner gave this
+
+---
+
+### `restore`
+
+**Usage:** `/snapshot restore <snapshot>`
+
+> Makes the channels again that were deleted since the copy was made, with their category, permissions, settings and
+forum tags. You see which ones before anything happens. Channels that still exist are never changed.
+
+Messages and posts can't come back. To Discord they are new channels, so settings that used the old ones have to be
+set again. `/config permissioncheck` shows which.
+
+Permissions:
+- Administrator, or a staff group that the server owner gave this
+- The bot needs Manage Channels and Manage Roles
 
 ---
 

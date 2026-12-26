@@ -16,6 +16,7 @@ from classes.automod import Engine
 from classes.kernel import Modules, Scheduler, ServerTime, StaffScopes
 from classes.kernel.AccessControl import AccessControl
 from classes.permissions import Writer
+from classes.permissions.Overrides import Override
 from classes.safety import Lockdown, Panic
 from classes.safety.Lockdown import LOCK, LockdownError, SCHEDULE
 from classes.support import ClockTimes
@@ -24,8 +25,9 @@ from database.database import LockdownSnapshots, LockSchedules as Row, Scheduled
 from database.transactions.LockScheduleTransactions import LockScheduleTransactions
 from modules.Lock import ScheduleCommands
 from tests.test_modules.test_lock import LockCase
+from tests.test_modules.test_panic import BEFORE, MODS
 from tests.test_modules.test_permission_access import (ADMIN, CATEGORY, FORUM, GENERAL, GUILD, MOD, MOD_ROLE, OTHER,
-                                                       SYNCED, VOICE)
+                                                       SEND, SYNCED, VOICE)
 
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 
@@ -245,6 +247,24 @@ class TestAfterARestart(ScheduleCase) :
 		LockSchedules.remove(self.guild, row)
 		await self.restart_at("2027-03-24 22:30")
 		self.assert_as_before()
+
+	async def test_a_channel_made_in_a_locked_category(self) :
+		"""It starts as a copy of the locked category. A restart saves it, but as it is when it's open."""
+		for restart in (False, True) :
+			with self.subTest(restart=restart) :
+				row = self.add(CATEGORY)
+				await self.go("2027-03-24 22:00")
+				new = discord.utils.time_snowflake(datetime.now(timezone.utc)) + restart
+				self.server.add(discord.TextChannel, new, "new", 0, parent=CATEGORY)
+				self.server.set(new, self.server.get(CATEGORY) | {MODS : Override(allow=SEND)})
+				if restart :
+					await self.restart_at("2027-03-24 22:30")
+					self.assertTrue(self.is_locked(new))
+				await self.go("2027-03-25 07:00")
+				self.assertEqual(self.server.get(new), BEFORE[CATEGORY] | {MODS : Override(allow=SEND)})
+				self.assertEqual(self.rows(LockdownSnapshots), 0)
+				LockSchedules.remove(self.guild, row)
+				self.now = local("2027-03-24 12:00")
 
 	async def test_an_outage_is_tried_again(self) :
 		self.add()

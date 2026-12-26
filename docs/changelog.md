@@ -93,7 +93,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   every 15 seconds and pings nobody. Free servers can have 3; premium has no limit and can add link buttons. Part of the
   Utility module.
 - **Locks.** `/lock` makes a channel, or every channel in a category, read-only until `/unlock` or for a time you pick.
-  Unlocking puts the permissions back exactly as they were. Part of the Utility module.
+  Unlocking puts the permissions back exactly as they were, and opens channels that were made in a locked category
+  meanwhile. Part of the Utility module.
 - **Scheduled locks.** `/schedule lock add` locks a channel or category at set hours, on the days you pick, in the server's
   time zone. Free servers can have 3; premium has no limit. Part of the Utility module.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
@@ -121,6 +122,14 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Modmail.** With `/modmail setup`, members reach your staff by sending the bot a DM. Staff read it in a private thread
   and answer with `/reply` or the Reply button; anything else they write there is an internal note that the member never
   gets. Replies can be anonymous, and `/modmail block` stops someone from using it. Also part of the Tickets module.
+- **Channel backups.** While the Safety module is on, the bot saves once a day, and whenever anti-nuke steps in, which
+  channels there are, with their category, permissions, settings and forum tags. `/snapshot restore`, or the button under an
+  anti-nuke alert, makes deleted channels again; existing channels are never changed. Messages can't come back. Backups are
+  deleted after 7 days. For Administrators, and staff groups the server owner allows.
+- **Permission check.** `/config permissioncheck` shows what the bot misses for the modules you switched on, and how to
+  fix it: permissions, channels, roles it can't give, and settings that point to something that was deleted. It also lists
+  the roles with dangerous permissions and how many members have each; `/antinuke switch` shows those too. Problems in
+  channels that you can't see yourself are only counted.
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.

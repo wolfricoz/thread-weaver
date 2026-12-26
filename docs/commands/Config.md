@@ -57,6 +57,22 @@ You can turn things on or off to best suit your server's needs.
 
 ---
 
+### `permissioncheck`
+
+**Usage:** `/config permissioncheck`
+
+> Checks everything the modules that are on need: my permissions on the server and in the channels you picked, the roles
+I hand out, and settings that point to something that was deleted. You see what is wrong and how to fix it. Only you
+see the answer; problems in channels that you can't see yourself are only counted.
+
+It also lists the roles with dangerous permissions, such as Administrator or Manage Roles, and how many members have
+each.
+
+**Permissions:**
+- `Manage Server`
+
+---
+
 ### `timezone`
 
 **Usage:** `/config timezone <zone>`

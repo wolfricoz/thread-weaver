@@ -18,7 +18,7 @@ from discord.ext.commands import Bot, Cog
 from classes.kernel import Modules
 from classes.logging import AuditLogs, AuditTrail
 from classes.logging.AuditLogs import Place
-from classes.safety import AntiNuke
+from classes.safety import AntiNuke, ServerSnapshots
 
 
 def note_for_member_logs(entry: discord.AuditLogEntry) -> None :
@@ -59,6 +59,16 @@ class AuditLogListener(Cog) :
 	async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) :
 		if _is_logged(channel.guild) :
 			AuditLogs.gone(channel.guild, Place.of(channel))
+
+	# Not in the audit log, but for the same attack: what a snapshot can still save of channels that are gone.
+
+	@Cog.listener("on_guild_channel_delete")
+	async def note_for_snapshots(self, channel: discord.abc.GuildChannel) :
+		ServerSnapshots.note_deleted(channel)
+
+	@Cog.listener("on_guild_channel_update")
+	async def note_lost_category(self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel) :
+		ServerSnapshots.note_moved(before, after)
 
 	@Cog.listener("on_raw_thread_update")
 	async def on_raw_thread_update(self, payload: discord.RawThreadUpdateEvent) :
