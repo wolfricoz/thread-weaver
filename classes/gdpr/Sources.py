@@ -18,7 +18,7 @@ from classes.boosts import CustomRoles
 from classes.engagement import Starboard
 from classes.gdpr.Registry import Record, WarnFirst, register
 from classes.kernel.ConfigData import ConfigData
-from classes.tickets import TranscriptErasure
+from classes.tickets import TranscriptDeletion, TranscriptErasure, TranscriptMarks
 from classes.utility import Afk
 from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
@@ -27,7 +27,7 @@ from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Bo
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
 	RolePanels, RoleSyncPairs, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Servers, \
 	Staff, StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StarboardEntries, \
-	SuggestionVotes, Suggestions, Tags, TicketTranscripts, TicketTypes, Tickets
+	SuggestionVotes, Suggestions, Tags, TicketTranscripts, TicketTypes, Tickets, TranscriptDeletions, TranscriptServers
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
@@ -291,23 +291,52 @@ register("Tickets", _tickets, _erase_tickets, tables=("tickets",),
 
 def _transcripts(user_id: int) -> list[Record] :
 	rows = GdprTransactions().rows(select(TicketTranscripts).where(
-		or_(TicketTranscripts.opener_id == user_id, TicketTranscripts.decided_by == user_id)).order_by(TicketTranscripts.id))
+		or_(TicketTranscripts.opener_id == user_id, TicketTranscripts.decided_by == user_id,
+		    TicketTranscripts.marked_by == user_id)).order_by(TicketTranscripts.id))
 	records = []
 	for row in rows :
 		if row.opener_id == user_id :
 			reason = row.decision if row.decision in TranscriptErasure.REASONS else None
 			kept = f". The server needs it, because {TranscriptErasure.why(row, reason)}" if reason else ""
+			if marked := TranscriptMarks.reason_of(row) :
+				kept += (f". Staff marked it on {day(row.marked_at)}, to keep it until {day(TranscriptMarks.marked_until(row))} at most "
+				         f"(only while the server has premium). Their reason: {marked}")
 			records.append(Record(f"Transcript of ticket {row.ticket_number}, {row.type_name}: made {day(row.created_at)}, stored "
 			                      f"until {day(row.expires_at)}{kept}", row.server_id, kept=reason is not None))
 		if row.decided_by == user_id :
 			records.append(Record(f"Transcript of ticket {row.ticket_number}: you decided whether to keep it", row.server_id))
+		if row.marked_by == user_id :
+			records.append(Record(f"Transcript of ticket {row.ticket_number}: you marked it to be kept longer, {day(row.marked_at)}",
+			                      row.server_id))
 	return records
 
 
 register("Ticket transcripts", _transcripts, TranscriptErasure.erase, tables=("ticket_transcripts",),
          on_removal="Each server is told first, and can keep one that it needs as evidence or for a dispute. The others are "
-                    "deleted. You get a message about what was kept and why.",
+                    "deleted. You get a message about what was kept and why. A mark by staff to keep one longer isn't enough "
+                    "then. Your name is taken off transcripts that you marked or decided about.",
          warn_first=WarnFirst(TranscriptErasure.asked, TranscriptErasure.cancelled, TranscriptErasure.summary, TranscriptErasure.tell))
+
+
+# Who deleted a transcript is a moderation record, so it stays after a removal. Nothing in it says whose ticket it was.
+
+def _deleted_transcripts(user_id: int) -> list[Record] :
+	return [Record(f"{day(row.deleted_at)}: you deleted {'the images in the transcript' if row.images_only else 'the transcript'} of "
+	               f"ticket {row.ticket_number}. Reason: {TranscriptDeletion.reason_of(row) or '-'}", row.server_id, kept=True)
+	        for row in GdprTransactions().rows(select(TranscriptDeletions).where(
+			TranscriptDeletions.deleted_by == user_id).order_by(TranscriptDeletions.id))]
+
+
+register("Ticket transcripts you deleted", _deleted_transcripts, None, tables=("transcript_deletions",),
+         on_removal="They stay, so that the server can see who deleted what and why. Each one is deleted a year after that.")
+
+register("Terms you accepted for a server", lambda user_id : [
+	Record(f"{day(row.accepted_at)}: you accepted the terms for storing ticket transcripts, version {row.terms_version}",
+	       row.server_id, kept=True)
+	for row in GdprTransactions().rows(select(TranscriptServers).where(TranscriptServers.accepted_by == user_id))], None,
+         tables=("transcript_servers",),
+         on_removal="It stays, to show who agreed for the server. It goes when someone else accepts the terms there, or 30 days "
+                    "after the bot leaves the server.")
 
 
 # Blocks have no end date yet; proposed for the GDPR review: kept until staff lift them.

@@ -6,18 +6,20 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import discord
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from classes.automation.common import Refused
 from classes.gdpr import Pending, Registry, Removal
+from classes.kernel.AccessControl import AccessControl
 from classes.logging.LogRouter import LogCategory
-from classes.tickets import Tickets, TranscriptErasure
+from classes.tickets import Tickets, TranscriptErasure, TranscriptMarks
 from classes.tickets.TranscriptErasure import DISPUTE, EVIDENCE, OTHER, RELEASE
-from database.database import GdprRemovals
+from database.database import GdprRemovals, TicketTranscripts
 from database.transactions.CaseTransactions import CaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from database.transactions.ServerTransactions import ServerTransactions
+from database.transactions.TicketTransactions import TicketTransactions
 from modules.Tickets import TicketCommands
 from tasks.TranscriptTask import TranscriptTask
 from tests.test_modules.test_ticket_panels import ADMIN, Click, GUILD, HELPER, MEMBER, MEMBER_2, OWNER, http_error
@@ -38,7 +40,8 @@ class ErasureCase(RetentionCase) :
 		super().setUp()
 		ServerTransactions().add(GONE, "x", "Old place", 5, "", False)
 		self.user = self.by(MEMBER)
-		self.bot = SimpleNamespace(get_guild=lambda i : self.guild if i == GUILD else None, get_user=lambda i : self.by(i))
+		self.bot = SimpleNamespace(get_guild=lambda i : self.guild if i == GUILD else None, get_user=lambda i : self.by(i),
+		                           guilds=[self.guild])
 		router = patch.object(Removal, "LogRouter")
 		self.removal_log = router.start().post
 		self.addCleanup(router.stop)
@@ -138,6 +141,7 @@ class TestFlow(ErasureCase) :
 		with self.assertRaisesRegex(Refused, "from the list") :
 			TranscriptErasure.decide(self.by(ADMIN), [1], "case")
 		TranscriptErasure.decide(self.by(ADMIN), [1], OTHER, "An unpaid\n order")
+		self.assertNotIn("unpaid", self.stored()[0].decision_note, "encrypted")
 		self.assertNotIn("unpaid", self.logged())
 		await self.due()
 		self.assertIn("the server's staff gave this reason: An unpaid order", self.told())
@@ -317,7 +321,94 @@ class TestWarning(ErasureCase) :
 		self.assertIn("ticket #1", self.told())
 
 
+class TestReminders(ErasureCase) :
+
+	async def in_days(self, days) -> list[str] :
+		"""So long before the date, the hourly check runs twice. Returns the reminders that the owner got."""
+		self.dms.clear()
+		with TicketTransactions().createsession() as session :
+			session.execute(update(GdprRemovals).values(purge_at=later(days=days, minutes=-5)))
+			session.commit()
+		for _ in range(2) :
+			await self.check()
+		return [message["content"] for who, message in self.dms if who == OWNER and "Nobody decided" in message["content"]]
+
+	@staticmethod
+	def warned(**ago) -> None :
+		with TicketTransactions().createsession() as session :
+			session.execute(update(TicketTranscripts).values(warned_at=datetime.now(timezone.utc) - timedelta(**ago)))
+			session.commit()
+
+	async def asked_long_ago(self) -> None :
+		await self.ask()
+		self.warned(days=25)
+
+	async def test_a_week_and_a_day_before(self) :
+		save(GUILD, 1)
+		save(GUILD, 2)
+		await self.asked_long_ago()
+		TranscriptErasure.decide(self.by(ADMIN), [2], EVIDENCE)
+		self.assertEqual(await self.in_days(8), [])
+		text, = await self.in_days(7)
+		self.assertIn("#1. Nobody", text)
+		self.assertNotIn("#2", text)
+		self.assertEqual(await self.in_days(3), [])
+		self.assertEqual(len(await self.in_days(1)), 1)
+		self.assertEqual(await self.in_days(1), [])
+
+	async def test_not_when_everything_is_decided(self) :
+		for number in (1, 2, 3) :
+			save(GUILD, number)
+		self.case("ticket 3")
+		await self.asked_long_ago()
+		TranscriptErasure.decide(self.by(ADMIN), [1], EVIDENCE)
+		TranscriptErasure.decide(self.by(ADMIN), [2], RELEASE)
+		self.assertEqual(await self.in_days(7) + await self.in_days(1), [])
+
+	async def test_not_right_after_the_first_message(self) :
+		save(GUILD, 1)
+		GdprTransactions().add(MEMBER, later(days=5))
+		await self.check()
+		self.assertEqual(await self.in_days(5), [])
+		self.warned(days=4)
+		self.assertEqual(len(await self.in_days(1)), 1)
+
+	async def test_closed_dms(self) :
+		save(GUILD, 1)
+		await self.asked_long_ago()
+		self.closed_dms = True
+		self.assertEqual(await self.in_days(7), [])
+		self.assertIn("Nobody decided about them yet", self.logged())
+
+	async def test_a_new_request_reminds_again(self) :
+		save(GUILD, 1)
+		await self.asked_long_ago()
+		self.assertEqual(len(await self.in_days(1)), 1)
+		await Removal.cancel(self.bot, self.user)
+		self.assertIsNone(self.stored()[0].reminded_days)
+		await self.asked_long_ago()
+		self.assertEqual(len(await self.in_days(7)), 1)
+
+
 class TestReview(ErasureCase) :
+
+	async def test_a_mark_isnt_enough(self) :
+		"""Its reason is shown, and staff decide."""
+		with patch.object(AccessControl(), "premium", [GUILD]) :
+			for number in range(1, 26) :
+				save(GUILD, number)
+			TranscriptMarks.mark(self.by(ADMIN), 3650, "An unpaid order " * 12, user_id=MEMBER)
+			TranscriptMarks.mark(self.by(ADMIN), 3650, "Short", number=25)
+			await self.ask()
+			self.assertIn("marked to be kept longer, but that isn't enough now: #1, #2", self.warnings()[0])
+			view, = (await self.command(TicketCommands, "transcripts_review", ADMIN)()).views
+			text = view.text()
+			self.assertIn("#25: goes", text)
+			self.assertIn("Marked to keep it longer: Short", text)
+			self.assertEqual(text.count("Marked to keep"), 25)
+			self.assertLess(len(text), 2000)
+			await self.due()
+			self.assertEqual(self.numbers(), [])
 
 	async def test_who_may_decide(self) :
 		kind = self.type()

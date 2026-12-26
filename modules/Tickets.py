@@ -16,17 +16,20 @@ from classes.kernel.StaffScopes import MANAGE_TICKETS, has_scope, require_scope
 from classes.permissions.Roles import safe_name
 from classes.roles.RolePicks import say
 from classes.support.Transformers import TextChannelOption, ThreadParentOption
-from classes.tickets import Panels, Tickets, TranscriptSettings
+from classes.tickets import Panels, Tickets, TranscriptDeletion, TranscriptMarks, TranscriptRetention, TranscriptSettings, TranscriptTerms
 from classes.tickets import Transcripts  # noqa: F401  (makes them when a ticket closes)
-from database.database import TicketPanels, Tickets as Ticket, TicketTypes
+from database.database import TicketPanels, Tickets as Ticket, TicketTranscripts, TicketTypes
 from database.transactions.TicketTransactions import TicketTransactions
 from views.tickets import ErasureReview
 from views.tickets.TicketControls import MAX_REASON
+from views.tickets.TranscriptTermsView import AcceptTerms
 from views.tickets.TypeModals import OpeningModal, QuestionsModal
 
 Text = app_commands.Range[str, 1, 2000]
 Name = app_commands.Range[str, 1, Panels.MAX_NAME]
 Emoji = app_commands.Range[str, 1, 100]
+Number = app_commands.Range[int, 1]
+Reason = app_commands.Range[str, 1, TranscriptMarks.MAX_REASON]
 
 
 @asynccontextmanager
@@ -67,6 +70,24 @@ def _here(interaction: discord.Interaction) -> Ticket :
 def _may_ask(interaction: discord.Interaction) -> bool :
 	"""Discord also asks for suggestions for members who may not use the command."""
 	return interaction.guild is not None and has_scope(interaction.user, MANAGE_TICKETS, interaction.channel)
+
+
+async def _transcripts(interaction: discord.Interaction, current: str, *which) -> list[Choice[int]] :
+	"""The numbers of the transcripts that this member may read, newest first."""
+	if interaction.guild is None or not TranscriptSettings.available() or not TranscriptRetention.may_read_some(interaction.user) :
+		return []
+	rows, _ = TranscriptRetention.readable_by(interaction.user, 0, 25, *which, starts=current)
+	return [Choice(name=f"#{row.ticket_number} {row.type_name}"[:100], value=row.ticket_number) for row in rows]
+
+
+async def _stored(interaction: discord.Interaction, current: str) -> list[Choice[int]] :
+	"""Autocomplete: every transcript."""
+	return await _transcripts(interaction, current)
+
+
+async def _marked(interaction: discord.Interaction, current: str) -> list[Choice[int]] :
+	"""Autocomplete: only what is marked."""
+	return await _transcripts(interaction, current, TicketTranscripts.marked_days.is_not(None))
 
 
 async def _panels(interaction: discord.Interaction, current: str) -> list[Choice[str]] :
@@ -392,25 +413,63 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 
 	# == Transcripts ==
 
+	@transcripts.command(name="on", description="Make a transcript of every ticket that closes, after you accept the terms")
+	@app_commands.describe(stored="How long I store them, counted from when the ticket closes")
+	@app_commands.choices(stored=[Choice(name=TranscriptSettings.describe(period) + (
+		" (suggested)" if period == TranscriptSettings.SUGGESTED_DAYS else ""), value=period) for period in TranscriptSettings.PERIODS])
+	async def transcripts_on(self, interaction: discord.Interaction, stored: int) :
+		"""
+		This isn't available yet.
+
+		When a ticket closes, I make a transcript: one file with everything that was said and the images, that opens in a
+		browser. It is stored encrypted for the period you pick, posted in a channel if you want, and sent to the member. In
+		modmail, the member's copy never has your internal notes.
+
+		You first read what your server agrees to, and accept that with a button. If those terms change, you are asked again,
+		and there are no new transcripts until then. Only tickets that are opened after this get a transcript, because members
+		are told about it when they open one.
+
+		Permissions:
+		- Manage Server
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			TranscriptSettings.check_switch_on(interaction.user, stored)
+			await interaction.followup.send(TranscriptTerms.TEXT, view=AcceptTerms(stored, TranscriptTerms.VERSION), ephemeral=True,
+			                                allowed_mentions=discord.AllowedMentions.none())
+
+	@transcripts.command(name="off", description="Stop making transcripts of tickets")
+	async def transcripts_off(self, interaction: discord.Interaction) :
+		"""
+		This isn't available yet.
+
+		Tickets that close from now on get no transcript, also if they are open now. The transcripts you have stay until their
+		time is over. Delete one sooner with `/ticket transcripts delete`.
+
+		Permissions:
+		- Manage Server
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			TranscriptSettings.switch_off(interaction.user)
+			await say(interaction, "Transcripts are off. The ones you have stay until their time is over.")
+
 	@transcripts.command(name="settings", description="Pick where transcripts go and how long they're stored")
 	@app_commands.describe(channel="Where to post them; only staff may be able to see it", stored="How long I store them",
 	                       dm="Whether the member gets a copy by DM", no_channel="Set to True to stop posting them in a channel")
-	@app_commands.choices(stored=[Choice(name=TranscriptSettings.describe(period) + (
-		" (premium)" if period > TranscriptSettings.FREE_DAYS else ""), value=period) for period in TranscriptSettings.PERIODS])
+	@app_commands.choices(stored=[Choice(name=TranscriptSettings.describe(period), value=period) for period in TranscriptSettings.PERIODS])
 	@require_scope(MANAGE_TICKETS)
 	async def transcripts_settings(self, interaction: discord.Interaction, channel: TextChannelOption | None = None,
 	                               stored: int | None = None, dm: bool | None = None, no_channel: bool = False) :
 		"""
 		This isn't available yet.
 
-		When a ticket closes, I make a transcript: one file with everything that was said and the images, that opens in a
-		browser. It is stored for the period you pick, posted in a channel if you want, and sent to the member. In modmail, the
-		member's copy never has your internal notes.
+		Changes what happens with transcripts, once they are switched on with `/ticket transcripts on`. Use it without options
+		to see the settings.
 
-		Transcripts are stored for 2 years if you don't pick anything, and for 5 years at most, or 10 years with premium.
-		Members are told how long when they open a ticket, so a longer period only counts for new tickets. A shorter one also
-		counts for the transcripts you have, but none of those is deleted in the first 30 days. When premium ends, the limit is
-		5 years again, in the same way. Use it without options to see the settings.
+		Transcripts are stored for 5 years at most. Members are told how long when they open a ticket, so a longer period only
+		counts for new tickets. A shorter one also counts for the transcripts you have, but none of those is deleted in the
+		first 30 days. To keep single tickets longer, use `/ticket transcripts mark`.
 
 		Permissions:
 		- Manage Server, or a staff group that can set up tickets
@@ -422,6 +481,68 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 			if channel or stored or dm is not None or no_channel :
 				warning = TranscriptSettings.change(interaction.user, channel, stored, dm, no_channel)
 			await say(interaction, TranscriptSettings.show(interaction.guild) + (f"\n\n⚠️ {warning}" if warning else ""))
+
+	@transcripts.command(name="delete", description="Delete a stored transcript, or only its images")
+	@app_commands.describe(ticket="The number of the ticket", reason="Why; don't write what was in the ticket",
+	                       images_only="Set to True to keep the text and delete the images")
+	@app_commands.autocomplete(ticket=_stored)
+	async def transcripts_delete(self, interaction: discord.Interaction, ticket: Number, reason: Reason, images_only: bool = False) :
+		"""
+		This isn't available yet.
+
+		Deletes it at once, and also its file in your transcript channel. This can't be undone, and the ticket never gets a new
+		transcript. With `images_only`, the text stays and the images are gone, also from the file in your channel. A copy that
+		the member got by DM is theirs and stays, and so does the ticket's thread.
+
+		Who did it, when and why is kept for a year. Members with Manage Server can read that on the dashboard.
+
+		Permissions:
+		- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			await say(interaction, await TranscriptDeletion.delete(interaction.user, ticket, reason, images_only))
+
+	@transcripts.command(name="mark", description="Keep the transcript of a ticket, or all of a member's, for longer (premium)")
+	@app_commands.describe(keep="How long to keep it, counted from when the ticket closed", reason="Why you need it; the member can read this",
+	                       ticket="The number of the ticket", member="Instead of a ticket: all stored tickets of this member")
+	@app_commands.choices(keep=[Choice(name=TranscriptSettings.describe(period), value=period) for period in TranscriptMarks.PERIODS])
+	@app_commands.autocomplete(ticket=_stored)
+	async def transcripts_mark(self, interaction: discord.Interaction, keep: int, reason: Reason, ticket: Number | None = None,
+	                           member: discord.User | None = None) :
+		"""
+		This isn't available yet.
+
+		Keeps a transcript for longer than your server's period, up to 10 years after the ticket closed. Only do this for
+		tickets you really need, such as for a dispute that goes on. After 5 years, only members with Manage Server can read it.
+
+		The member can read your reason with `/gdpr data`. If they ask for their data to be deleted, a mark isn't enough to keep
+		the transcript: you are told, and decide again. When premium ends, your server's own period counts again, and nothing is
+		deleted in the first 30 days.
+
+		Permissions:
+		- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			await say(interaction, TranscriptMarks.mark(interaction.user, keep, reason, ticket, member.id if member else None))
+
+	@transcripts.command(name="unmark", description="Stop keeping a transcript for longer than your server's period")
+	@app_commands.describe(ticket="The number of the ticket", member="Instead of a ticket: all stored tickets of this member")
+	@app_commands.autocomplete(ticket=_marked)
+	async def transcripts_unmark(self, interaction: discord.Interaction, ticket: Number | None = None, member: discord.User | None = None) :
+		"""
+		This isn't available yet.
+
+		Your server's own period counts again. If that is over already, the transcript is deleted after 30 days. To delete it
+		now, use `/ticket transcripts delete`.
+
+		Permissions:
+		- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+		"""
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		async with refusals(interaction) :
+			await say(interaction, TranscriptMarks.unmark(interaction.user, ticket, member.id if member else None))
 
 	@transcripts.command(name="review", description="Keep transcripts of members who asked for their data to be deleted")
 	async def transcripts_review(self, interaction: discord.Interaction) :

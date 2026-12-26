@@ -10,7 +10,9 @@ commit that removes its name here.
   test_standing_display.py fails until they agree. Member standing itself was approved on 2026-12-25.
 - transcripts: also remove "This isn't available yet." from modules/Tickets.py, resources/configs/ConfigMapping.py and
   docs/changelog.md, and run docsGenerator.py. A test in test_transcripts.py fails until they agree. Tickets that were open
-  before the approval never get a transcript: their members were told that nothing is stored.
+  before the approval never get a transcript: their members were told that nothing is stored. First: the owner reads the
+  terms in classes/tickets/TranscriptTerms.py, and TRANSCRIPT_KEY is set in .env. Also mention transcripts in
+  docs/modules.md, and in docs/dashboard.md that they can be read there.
 """
 
 PENDING: frozenset[str] = frozenset({

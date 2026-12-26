@@ -3,9 +3,9 @@
 """
 import asyncio
 import io
+import secrets
 import unittest
 import zipfile
-import zlib
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from types import SimpleNamespace
@@ -21,7 +21,8 @@ from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.safety import Background
-from classes.tickets import Modmail, Tickets, TranscriptHtml, TranscriptSettings, Transcripts
+from classes.tickets import (Modmail, Tickets, TranscriptCrypto, TranscriptHtml, TranscriptPosting, TranscriptSettings, TranscriptTerms,
+                             Transcripts)
 from classes.tickets.TranscriptHtml import Entry, File, Page, Picture, render, shrink
 from database.database import TicketTranscriptTerms, TicketTranscripts, Tickets as Row
 from database.transactions.TranscriptTransactions import TranscriptTransactions
@@ -74,8 +75,12 @@ class Safe(HTMLParser) :
 			self.words.append(data)
 
 
+# Made for this run. A real key is only ever in .env.
+KEY = secrets.token_hex(32)
+
+
 class Approved :
-	"""For a test case: the feature is approved, and nothing is downloaded."""
+	"""For a test case: the feature is approved and switched on, and nothing is downloaded."""
 
 	def approve(self) :
 		pending = patch.object(Pending, "is_pending", return_value=False)
@@ -89,8 +94,17 @@ class Approved :
 		premium.start()
 		self.addCleanup(premium.stop)
 		self.addCleanup(Transcripts._busy.clear)
+		self.keys(KEY)
 		# Saved, because changing a setting reads the server's settings again.
-		ConfigData().add_key(GUILD, "MODULE_TICKETS", "ENABLED", overwrite=True)
+		for key, value in (("MODULE_TICKETS", "ENABLED"), (ConfigMapping.TRANSCRIPTS_ENABLED, "ENABLED"), (ConfigMapping.TRANSCRIPT_DAYS, "730")) :
+			ConfigData().add_key(GUILD, key, value, overwrite=True)
+		TranscriptTransactions().accept(GUILD, TranscriptTerms.VERSION, OWNER)
+
+	def keys(self, key: str, *old: str) -> None :
+		"""What is in .env from now on."""
+		keys = patch.dict("os.environ", {TranscriptCrypto.KEY : key, TranscriptCrypto.OLD_KEYS : ",".join(old)})
+		keys.start()
+		self.addCleanup(keys.stop)
 
 	async def finish(self) -> None :
 		"""Waits for the transcripts that are being made, and for what they send."""
@@ -105,7 +119,8 @@ class Approved :
 
 	def html_of(self, row) -> Safe :
 		with TranscriptTransactions().createsession() as session :
-			return Safe(zlib.decompress(session.scalar(select(TicketTranscripts.html).where(TicketTranscripts.id == row.id))))
+			sealed = session.scalar(select(TicketTranscripts.html).where(TicketTranscripts.id == row.id))
+		return Safe(TranscriptCrypto.unpack(sealed, row.server_id, row.ticket_number))
 
 
 class TranscriptCase(Approved, LifecycleCase) :
@@ -203,7 +218,7 @@ class TestSwitchedOff(LifecycleCase) :
 	def test_the_docs_agree(self) :
 		"""After the approval, the docs may no longer say that it isn't available."""
 		pending = Pending.is_pending(TranscriptSettings.FEATURE)
-		texts = [docs[key] for key in (ConfigMapping.TRANSCRIPT_CHANNEL, ConfigMapping.TRANSCRIPT_DAYS, ConfigMapping.TRANSCRIPT_DM)]
+		texts = [docs[key] for key in (ConfigMapping.TRANSCRIPTS_ENABLED, ConfigMapping.TRANSCRIPT_CHANNEL, ConfigMapping.TRANSCRIPT_DAYS, ConfigMapping.TRANSCRIPT_DM)]
 		texts += [command.callback.__doc__ for command in TicketCommands.transcripts.commands]
 		texts.append(next(line for line in read("docs", "changelog.md").split("\n- ") if line.startswith("**Ticket transcripts.**")))
 		for text in texts :
@@ -311,7 +326,7 @@ class TestMaking(TranscriptCase) :
 		made = io.BytesIO()
 		noise.save(made, "PNG")
 		self.download.return_value = made.getvalue()
-		with patch.object(Transcripts, "MAX_FILE", Transcripts.MARGIN + 150_000) :
+		with patch.object(TranscriptPosting, "MAX_FILE", TranscriptPosting.MARGIN + 150_000) :
 			ticket, _ = await self.closed(*(self.message(files=[(f"{n}.png", 100)]) for n in range(6)))
 		html = self.html_of(self.stored()[0])
 		self.assertGreater(len(html.images), 0)
@@ -320,7 +335,7 @@ class TestMaking(TranscriptCase) :
 		self.assertLessEqual(len(self.read(self.posted()[0]["file"])), 150_000)
 
 	async def test_text_that_is_too_big_is_zipped(self) :
-		with patch.object(Transcripts, "MAX_FILE", Transcripts.MARGIN + 20_000) :
+		with patch.object(TranscriptPosting, "MAX_FILE", TranscriptPosting.MARGIN + 20_000) :
 			await self.closed(*(self.message("word " * 300) for _ in range(30)))
 		file = self.posted()[0]["file"]
 		self.assertEqual(file.filename, "ticket-1.zip")
@@ -649,16 +664,11 @@ class TestSettings(TranscriptCase) :
 		self.assertEqual(TranscriptSettings.days(GUILD), 730)
 		self.set(period=5 * 365)
 		self.assertEqual(TranscriptSettings.days(GUILD), 1825)
-		with self.assertRaisesRegex(Refused, "5 years at most, or 10 years with premium") :
-			self.set(period=5 * 365 + 1)
+		for premium in ([], [GUILD]) :
+			with patch.object(AccessControl(), "premium", premium), self.assertRaisesRegex(Refused, "5 years at most") :
+				self.set(period=5 * 365 + 1)
 		with self.assertRaisesRegex(Refused, "at least 30 days") :
 			self.set(period=1)
-		with patch.object(AccessControl(), "premium", [GUILD]) :
-			self.set(period=3650)
-			self.assertEqual(TranscriptSettings.days(GUILD), 3650)
-			with self.assertRaisesRegex(Refused, "10 years at most.$") :
-				self.set(period=3651)
-		self.assertEqual(TranscriptSettings.days(GUILD), 1825, "premium ended")
 
 	def test_nonsense_in_the_database(self) :
 		for value, days in (("abc", 730), ("1", 730), ("0", 730), ("-5", 730), ("7", 30), ("99999", 1825)) :

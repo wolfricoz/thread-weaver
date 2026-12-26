@@ -147,6 +147,14 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	GET    /transcripts/{guildid}/{number}                          manage_guild, or the staff role of that ticket's type
 	GET    /transcripts/{guildid}/settings                          tickets.manage
 	PUT    /transcripts/{guildid}/settings                          tickets.manage
+	GET    /transcripts/{guildid}/switch                            manage_guild
+	PUT    /transcripts/{guildid}/switch                            manage_guild
+	GET    /transcripts/{guildid}/deleted                           manage_guild
+	POST   /transcripts/{guildid}/{number}/delete                   manage_guild, or the staff role of that ticket's type
+	PUT    /transcripts/{guildid}/{number}/mark                     manage_guild, or the staff role of that ticket's type
+	DELETE /transcripts/{guildid}/{number}/mark                     manage_guild, or the staff role of that ticket's type
+	PUT    /transcripts/{guildid}/members/{memberid}/mark           manage_guild, or the staff role of a ticket type
+	DELETE /transcripts/{guildid}/members/{memberid}/mark           manage_guild, or the staff role of a ticket type
 
 	Counting, suggestions, starboard and feeds: engagement.py, feeds.py
 	GET    /engagement/{guildid}                                    engagement.manage

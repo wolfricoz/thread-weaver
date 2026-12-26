@@ -19,3 +19,4 @@ pillow
 alembic>=1.13.0
 sentry-sdk>=3.1.0,<4
 tzdata
+cryptography==51.0.1

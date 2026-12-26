@@ -130,10 +130,10 @@ def _check_may(ticket: Tickets, member: discord.Member, thread: discord.Thread |
 
 # == What the member is told ==
 
-def what_is_kept(guild: discord.Guild, kind: TicketTypes) -> str :
-	"""What is stored of a ticket, as told to the member when it opens. It has to be true."""
-	if TranscriptSettings.available() :
-		return TranscriptSettings.what_is_kept(guild, kind.contact)
+def what_is_kept(guild: discord.Guild, kind: TicketTypes, ticket: Tickets | None = None) -> str :
+	"""What is stored of a ticket, as told to the member when it opens. It has to be true. Without a ticket: of a new one."""
+	if terms := TranscriptSettings.promised(guild.id, ticket.id if ticket else None) :
+		return TranscriptSettings.what_is_kept(terms, kind.contact)
 	if kind.contact :
 		return (f"Your messages are passed on to a private thread on the server. It stays there after the conversation ends, "
 		        f"until the server's staff delete it. I don't store what is written. I do keep a record of the conversation (who "
@@ -154,14 +154,14 @@ def who_reads(guild: discord.Guild, kind: TicketTypes) -> str :
 	return f"Only you, **{safe_name(role.name)}** and members who manage this channel's threads can read this ticket."
 
 
-def notice(guild: discord.Guild, kind: TicketTypes) -> str :
-	return f"-# {who_reads(guild, kind)} {what_is_kept(guild, kind)}"
+def notice(guild: discord.Guild, kind: TicketTypes, ticket: Tickets | None = None) -> str :
+	return f"-# {who_reads(guild, kind)} {what_is_kept(guild, kind, ticket)}"
 
 
 def _opening(ticket: Tickets, kind: TicketTypes, member: discord.Member) -> str :
 	"""The first message: who it's for, the server's text and the notice, which always fits."""
 	guild = member.guild
-	top, bottom = f"{member.mention} <@&{kind.staff_role_id}>\n", f"\n\n{notice(guild, kind)}"
+	top, bottom = f"{member.mention} <@&{kind.staff_role_id}>\n", f"\n\n{notice(guild, kind, ticket)}"
 	context = {**member_context(member, guild), "ticket" : ticket.number}
 	return top + fit(render(kind.opening_message or DEFAULT_OPENING, context), MAX_MESSAGE - len(top) - len(bottom)) + bottom
 

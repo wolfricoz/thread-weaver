@@ -2,7 +2,7 @@
 
 The button under the warning is a discord.py dynamic item, so it works after a restart, in the log channel and in the
 owner's DMs; main.py registers it at boot. Its custom id, fm:erasure:<server>:<member>, names the server and the member. It
-opens a private message with the list, as /ticket transcripts review does. Who may decide is checked on every click, in
+opens a private message with the list, as /ticket transcripts review does, with the reason if staff marked one. Who may decide is checked on every click, in
 classes/tickets/TranscriptErasure.py.
 """
 import logging
@@ -11,8 +11,10 @@ import discord
 
 from classes.automation.common import Refused
 from classes.roles.RolePicks import say
+from classes.templating import fit
 
 PER_PAGE = 25  # Discord's limit for a list
+MAX_TEXT = 1950
 NOTHING = "There are no transcripts here that you can decide about."
 
 
@@ -40,6 +42,11 @@ class ReviewButton(discord.ui.DynamicItem[discord.ui.Button], template=r"fm:eras
 		except discord.HTTPException :
 			by = None
 		await start(interaction, by, self.user_id)
+
+
+def _mark(row) -> str :
+	from classes.tickets import TranscriptMarks
+	return discord.utils.escape_markdown(TranscriptMarks.reason_of(row))
 
 
 def review_button(server_id: int, user_id: int) -> discord.ui.View :
@@ -92,10 +99,17 @@ class Review(discord.ui.View) :
 		if not self.rows :
 			return f"{self.answer}\n{NOTHING}".strip()
 		lines = [self.answer, "**Transcripts of members who asked for deletion**", "Pick tickets, then why you need them. The rest is deleted."]
+		marks = {}
 		for row in self.shown() :
 			stays = {"case" : "kept, for a case", "evidence" : "kept, evidence", "dispute" : "kept, dispute",
 			         "other" : "kept, other reason"}.get(self.reasons[row.id])
 			lines.append(f"- #{row.ticket_number}: {stays or 'goes ' + discord.utils.format_dt(row.erasure_until, 'd')}")
+			if not stays and row.marked_days is not None :
+				marks[len(lines) - 1] = row
+		if marks :  # a mark alone keeps nothing, so staff see why it's there
+			room = (MAX_TEXT - sum(len(line) + 1 for line in lines)) // len(marks)
+			for place, row in marks.items() :
+				lines[place] += fit(f". Marked to keep it longer: {_mark(row)}", room)
 		return "\n".join(line for line in lines if line)
 
 	async def redraw(self, interaction: discord.Interaction) -> None :

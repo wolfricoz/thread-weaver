@@ -4,9 +4,13 @@ import os
 
 import discord
 
+from classes.tickets import TranscriptSettings
 from database.transactions.ServerTransactions import ServerTransactions
 from project.data import BOT_NAME, CACHE, DOCS_URL
 from views.select.CommandSelect import CommandSelect
+
+# Only shown once transcripts are approved (classes/gdpr/Pending.py).
+TRANSCRIPTS = "To store a copy of closed tickets, use `/ticket transcripts on`.\n"
 
 
 class HelpLayout(discord.ui.LayoutView) :
@@ -31,6 +35,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"The Analytics module has `/digest channel`: last week's numbers, every Monday.\n"
 		"The Feeds module has `/feed`: post what's new on websites, Bluesky and Twitch.\n"
 		"The Tickets module has `/ticket` for tickets in threads, and `/modmail` so members can DM your staff.\n"
+		f"{TRANSCRIPTS if TranscriptSettings.available() else ''}"
 		"The Networks module has `/network`: share roles and announcements between the servers you own (premium).\n"
 		"Something not working? `/config permissioncheck` shows what I need and how to fix it.\n"
 		"Staff can ask for powerful permissions for a short time with `/staffmode`, in the Safety module.\n"

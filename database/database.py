@@ -957,9 +957,15 @@ class TicketTranscripts(Base) :
 	# Its staff role may read the transcript. None once the type was removed: then only Manage Server.
 	type_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ticket_types.id", ondelete="SET NULL"), nullable=True)
 	opener_id: Mapped[int] = mapped_column(BigInteger, index=True)
-	# Compressed with zlib, up to 8 MB. Only read when it's asked for: lists don't need it.
+	# Compressed and then encrypted (classes/tickets/TranscriptCrypto.py), up to 8 MB. Only read when it's asked for: lists
+	# don't need it.
 	html: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+	# The name of the key it was encrypted with, which says nothing about the key.
+	key_id: Mapped[str] = mapped_column(String(16))
 	size: Mapped[int] = mapped_column(BigInteger)
+	# Staff deleted the images. If the ticket closes again, its new transcript gets none either.
+	without_images: Mapped[bool] = mapped_column(Boolean, server_default=sa_false())
+	# When the ticket closed: every period counts from then.
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 	# The member was told that it's stored for this many days at most, so a longer period never applies to it.
 	days: Mapped[int] = mapped_column(BigInteger)
@@ -967,13 +973,60 @@ class TicketTranscripts(Base) :
 	# What staff decided about it after an erasure request (classes/tickets/TranscriptErasure.py): why it's kept, or
 	# "release". Empty: nothing.
 	decision: Mapped[str | None] = mapped_column(String(20), nullable=True)
+	# Encrypted.
 	decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 	decided_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-	# While an erasure request runs: when it's deleted unless staff keep it, and when they were warned.
+	# While an erasure request runs: when it's deleted unless staff keep it, when they were warned, and which reminder the
+	# owner got last (7 or 1: so many days before).
 	erasure_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 	warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	reminded_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+	# Staff marked it to be kept for this many days (classes/tickets/TranscriptMarks.py), and why, encrypted. Only counts
+	# while the server has premium.
+	marked_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+	mark_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	marked_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# The end date that was on the owner's list of what expires (classes/tickets/TranscriptExpiry.py).
+	listed_expiry: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 	__table_args__ = (UniqueConstraint("server_id", "ticket_number", name="ticket_transcripts_server_id_number_unique"),)
+
+
+class TranscriptPosts(Base) :
+	"""A message in a server's transcript channel that has the file of a stored transcript."""
+	__tablename__ = "transcript_posts"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	transcript_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("ticket_transcripts.id", ondelete="CASCADE"), index=True)
+	channel_id: Mapped[int] = mapped_column(BigInteger)
+	message_id: Mapped[int] = mapped_column(BigInteger)
+
+
+class TranscriptDeletions(Base) :
+	"""Who deleted a transcript or its images, when and why (classes/tickets/TranscriptDeletion.py)."""
+	__tablename__ = "transcript_deletions"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	ticket_number: Mapped[int] = mapped_column(BigInteger)
+	images_only: Mapped[bool] = mapped_column(Boolean)
+	deleted_by: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Encrypted. Empty if there was no key.
+	reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TranscriptServers(Base) :
+	"""Who accepted the terms for storing transcripts on a server (classes/tickets/TranscriptTerms.py)."""
+	__tablename__ = "transcript_servers"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True,
+	                                       autoincrement=False)
+	terms_version: Mapped[int] = mapped_column(Integer)
+	accepted_by: Mapped[int] = mapped_column(BigInteger)
+	accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+	# The newer version that the server was told about.
+	asked_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+	# When the owner last got the list of transcripts that expire.
+	listed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class BetaServers(Base) :

@@ -124,7 +124,7 @@ def pages(by: discord.Member, modules) -> list[Page] :
 
 def next_steps(guild: discord.Guild, modules) -> list[str] :
 	"""What to do after setup, per module."""
-	return [f"**{Modules.get(name).label}**: {steps.of(name).done(guild) or steps.of(name).next}" for name in in_order(modules)]
+	return [f"**{Modules.get(name).label}**: {steps.of(name).after(guild)}" for name in in_order(modules)]
 
 
 # == Saving ==

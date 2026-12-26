@@ -1,7 +1,7 @@
 """Transcripts of closed tickets (section 07, item 07-5). Off until the feature is approved: see TranscriptSettings.py.
 
 When a ticket closes, on_closed() starts _make(): it reads the thread, makes one HTML file (TranscriptHtml.py), stores it
-and sends two copies, to the server's transcript channel and to the member by DM.
+encrypted (TranscriptCrypto.py) and sends two copies, to the server's transcript channel and to the member by DM.
 
 - The member's copy of a modmail conversation is made of what the member wrote and what was sent to them, and nothing
   else (_modmail). A message has to be recognised as one of those to get in, so a note that looks odd stays out. The name
@@ -12,17 +12,16 @@ and sends two copies, to the server's transcript channel and to the member by DM
 - It doesn't run in the queue: reading a thread and downloading images can take minutes. One transcript at a time, and
   only the two messages that are sent wait in the queue.
 - Images are downloaded from Discord and nowhere else (_download). Past a size limit, an image leaves a note.
-- Up to 8 MB (compressed) is stored. A bigger transcript only goes to the channel and the member.
+- Up to 8 MB (compressed and encrypted) is stored. A bigger transcript only goes to the channel and the member.
 - After a restart, catch_up() makes what wasn't finished. If a ticket is reopened and closed again, the new transcript
-  replaces the stored one.
+  replaces the stored one, unless staff deleted that: then there is no new one. If they deleted its images, the new one has
+  none either (TranscriptDeletion.py).
+- Everything stays in memory until it's encrypted: nothing here writes a file.
 
 What was said is never logged. A failure is logged with its kind only.
 """
 import asyncio
-import io
 import logging
-import zipfile
-import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -36,19 +35,15 @@ from classes.logging import entries as log_entries
 from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.permissions.Roles import safe_name
 from classes.safety.Background import spawn
-from classes.tickets import Tickets, TranscriptSettings
+from classes.tickets import Tickets, TranscriptCrypto, TranscriptMarks, TranscriptPosting, TranscriptSettings
 from classes.tickets.TranscriptHtml import Block, Entry, File, Page, TOKEN, render, shrink, when
+from classes.tickets.TranscriptPosting import MARGIN, MAX_FILE, MB, Named, as_file, fit, room_in
 from classes.tickets.common import ThreadGone, find_thread
 from database.database import TicketTranscriptTerms, Tickets as Ticket
 from database.transactions.TicketTransactions import TicketTransactions
 from database.transactions.TranscriptTransactions import TranscriptTransactions
 
-MB = 1024 ** 2
 MAX_STORED = 8 * MB
-# The biggest file the bot makes, also for servers where Discord allows more. It's in memory while it's made.
-MAX_FILE = 25 * MB
-# What Discord counts next to the file itself.
-MARGIN = 100_000
 MAX_MESSAGES = 5000
 CDN = ("cdn.discordapp.com", "media.discordapp.net")
 IMAGE_BYTES, IMAGE_SECONDS, ALL_IMAGES_SECONDS = 10 * MB, 15, 120
@@ -76,7 +71,7 @@ def _turn() -> asyncio.Lock :
 
 def on_closed(ticket: Ticket, thread: discord.Thread) -> None :
 	"""A ticket was closed. Only one whose member was told about the transcript gets one."""
-	if TranscriptSettings.available() and ticket.id not in _busy and TranscriptTransactions().terms(ticket.id) is not None :
+	if TranscriptSettings.is_on(ticket.server_id) and ticket.id not in _busy and TranscriptTransactions().terms(ticket.id) is not None :
 		_busy.add(ticket.id)
 		spawn(_run(ticket, thread), "a ticket transcript")
 
@@ -96,7 +91,7 @@ async def catch_up(bot: discord.Client) -> int :
 	now, started = datetime.now(timezone.utc), 0
 	for ticket in TranscriptTransactions().not_made(now - CATCH_UP_UNTIL, now - CATCH_UP_AFTER) :
 		guild = bot.get_guild(ticket.server_id)
-		if guild is None or ticket.id in _busy :
+		if guild is None or ticket.id in _busy or not TranscriptSettings.is_on(guild.id) :
 			continue
 		try :
 			thread = await find_thread(guild, ticket.thread_id)
@@ -117,37 +112,48 @@ async def _make(ticket: Ticket, thread: discord.Thread) -> None :
 	if terms is None :
 		return
 	said = await _read(ticket, thread)
-	await _add_images([file for entry in said.everything for file in entry.files if file.is_image])
-	now = datetime.now(timezone.utc)
+	images = [file for entry in said.everything for file in entry.files if file.is_image]
+	bare = rows.has_images(guild.id, ticket.number) is False
+	if bare :
+		for file in images :
+			file.name, file.problem = "Image", "the server's staff deleted the images of this ticket"
+	else :
+		await _add_images(images)
 	member = await _member_who_gets_it(ticket, thread, terms)
 	type_name = kind.name if kind else "removed type"
 	name = f"ticket-{ticket.number}"
 
 	# Everything that can fail comes first: a second try must not send anything twice.
-	room, dm_room = min(guild.filesize_limit, MAX_FILE) - MARGIN, DEFAULT_FILE_SIZE_LIMIT_BYTES - MARGIN
+	room, dm_room = room_in(guild), DEFAULT_FILE_SIZE_LIMIT_BYTES - MARGIN
 	html = await asyncio.to_thread(render, _page(guild, ticket, type_name, said.everything, said.cut, None), room)
-	file, copy = await asyncio.to_thread(_fit, name, html, room), None
+	file, copy = await asyncio.to_thread(fit, name, html, room), None
 	if member is not None :
 		mine = await asyncio.to_thread(render, _page(guild, ticket, type_name, said.to_member, said.cut, member), dm_room)
-		copy = await asyncio.to_thread(_fit, name, mine, dm_room)
-	stored_until = await _store(ticket, type_name, terms, html, now)
+		copy = await asyncio.to_thread(fit, name, mine, dm_room)
+	sealed = await asyncio.to_thread(TranscriptCrypto.pack, html, guild.id, ticket.number)
+	# All of this can take minutes: staff can have deleted the older transcript or its images, or switched transcripts off.
+	# If one is still wanted, catch_up() starts over.
+	if rows.terms(ticket.id) is None or not TranscriptSettings.is_on(guild.id) \
+			or (rows.has_images(guild.id, ticket.number) is False) != bare :
+		return
+	stored_until = _store(ticket, type_name, terms, sealed)
 	rows.mark_made(ticket.id)
-	_to_channel(guild, ticket, type_name, file, stored_until)
+	_to_channel(guild, ticket, type_name, html, file, stored_until)
 	if member is not None :
 		_send(member, _copy_text(guild, ticket, type_name, copy is not None, stored_until), copy)
 
 
-async def _store(ticket: Ticket, type_name: str, terms: TicketTranscriptTerms, html: bytes, now: datetime) -> datetime | None :
+def _store(ticket: Ticket, type_name: str, terms: TicketTranscriptTerms, sealed: bytes) -> datetime | None :
 	"""Returns until when it's stored, or None if it's too big for that."""
-	packed = await asyncio.to_thread(zlib.compress, html)
-	if len(packed) > MAX_STORED :
-		logging.info(f"The transcript of ticket {ticket.id} isn't stored: {len(packed)} bytes")
+	if len(sealed) > MAX_STORED :
+		logging.info(f"The transcript of ticket {ticket.id} isn't stored: {len(sealed)} bytes")
 		return None
-	until = now + timedelta(days=min(terms.days, TranscriptSettings.days(ticket.server_id)))
-	TranscriptTransactions().save(
-		ticket.server_id, ticket.number, source=ticket.source, type_name=type_name, type_id=ticket.type_id,
-		opener_id=ticket.opener_id, html=packed, size=len(packed), created_at=now, days=terms.days, expires_at=until)
-	return until
+	rows, days = TranscriptTransactions(), min(terms.days, TranscriptSettings.days(ticket.server_id))
+	rows.save(ticket.server_id, ticket.number, source=ticket.source, type_name=type_name, type_id=ticket.type_id,
+	          opener_id=ticket.opener_id, html=sealed, key_id=TranscriptCrypto.key_id_of(sealed), size=len(sealed),
+	          created_at=ticket.closed_at, days=terms.days, expires_at=ticket.closed_at + timedelta(days=days))
+	TranscriptMarks.keep(rows.get(ticket.server_id, ticket.number))
+	return rows.get(ticket.server_id, ticket.number).expires_at
 
 
 def _page(guild: discord.Guild, ticket: Ticket, type_name: str, entries: list[Entry], cut: bool,
@@ -324,35 +330,25 @@ async def _download(session: aiohttp.ClientSession, address: str) -> bytes | Non
 # == Sending ==
 
 class _Parcel :
-	"""A message with a transcript, for the queue. That logs what fails, and this shows nothing."""
+	"""The member's copy, for the queue. That logs what fails, and this shows nothing."""
 
-	def __init__(self, target: discord.abc.Messageable, text: str, file: tuple[str, bytes] | None) :
+	def __init__(self, target: discord.Member, text: str, file: Named | None) :
 		self.target, self.text, self.file = target, text, file
 
 	async def send(self) -> None :
-		options = {"file" : discord.File(io.BytesIO(self.file[1]), self.file[0])} if self.file else {}
+		options = {"file" : as_file(self.file)} if self.file else {}
 		try :
 			await self.target.send(self.text, allowed_mentions=discord.AllowedMentions.none(), **options)
 		except (discord.HTTPException, aiohttp.ClientError, asyncio.TimeoutError, OSError) as e :
-			# Closed DMs, or a channel that changed. The transcript is stored, and staff still have the thread.
+			# Closed DMs. The transcript is stored.
 			logging.info(f"A ticket transcript could not be sent to {self.target.id}: {type(e).__name__}")
 
 
-def _send(target: discord.abc.Messageable, text: str, file: tuple[str, bytes] | None) -> None :
-	Queue().add(_Parcel(target, text, file).send(), priority=0)
+def _send(member: discord.Member, text: str, file: Named | None) -> None :
+	Queue().add(_Parcel(member, text, file).send(), priority=0)
 
 
-def _fit(name: str, html: bytes, limit: int) -> tuple[str, bytes] | None :
-	"""The file as it can be sent: zipped if the text alone is too much. None if that's still too big."""
-	if len(html) <= limit :
-		return f"{name}.html", html
-	made = io.BytesIO()
-	with zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as archive :
-		archive.writestr(f"{name}.html", html)
-	return (f"{name}.zip", made.getvalue()) if made.tell() <= limit else None
-
-
-def _to_channel(guild: discord.Guild, ticket: Ticket, type_name: str, file: tuple[str, bytes] | None,
+def _to_channel(guild: discord.Guild, ticket: Ticket, type_name: str, html: bytes, file: Named | None,
                 stored_until: datetime | None) -> None :
 	channel = TranscriptSettings.channel_of(guild)
 	if channel is None :
@@ -363,8 +359,9 @@ def _to_channel(guild: discord.Guild, ticket: Ticket, type_name: str, file: tupl
 			f"⚠️ I didn't post the transcript of ticket #{ticket.number}. {problem}"))
 		return
 	stored = f"Stored until {discord.utils.format_dt(stored_until, 'D')}." if stored_until else "Too big, so it isn't stored."
-	_send(channel, f"📄 Transcript of ticket #{ticket.number}, **{safe_name(type_name)}**, opened by <@{ticket.opener_id}>. "
-	               f"{stored}" + ("" if file else " It's also too big to post."), file)
+	text = (f"📄 Transcript of ticket #{ticket.number}, **{safe_name(type_name)}**, opened by <@{ticket.opener_id}>. {stored}"
+	        + ("" if file else " It's also too big to post."))
+	Queue().add(TranscriptPosting.ChannelPost(channel, ticket.number, text, html, file, stored_until is not None).send(), priority=0)
 
 
 def _copy_text(guild: discord.Guild, ticket: Ticket, type_name: str, fits: bool, stored_until: datetime | None) -> str :
@@ -372,7 +369,8 @@ def _copy_text(guild: discord.Guild, ticket: Ticket, type_name: str, fits: bool,
 		else f"ticket #{ticket.number}, **{safe_name(type_name)}**, on"
 	copy = f"📄 Here is the transcript of {what} **{safe_name(guild.name)}**. Open the file in your browser." if fits \
 		else f"📄 The transcript of {what} **{safe_name(guild.name)}** is too big to send you."
-	stored = (f"I store it until {discord.utils.format_dt(stored_until, 'D')} at most. To ask for deletion, use `/gdpr removal`."
+	stored = (f"I store it until {discord.utils.format_dt(stored_until, 'D')}. Staff can keep it for up to "
+	          f"{TranscriptSettings.describe(TranscriptSettings.MARK_DAYS)}, if they write down why. To ask for deletion, use `/gdpr removal`."
 	          if stored_until else "It's too big, so I don't store it.")
 	return f"{copy}\n-# {stored}"
 
