@@ -13,7 +13,11 @@ What happens to an entry:
    Don't use it for anything new, or servers get logs they never asked for.
 2. The ignore lists (channels, roles, users, bots) are checked against entry.channel and entry.member.
 3. The category's channel is used, or else the default channel (LOG_CHANNEL). Neither set: not logged.
-4. Entries for the same channel within COMBINE_SECONDS become one message, sent through the queue's low lane.
+4. Every entry is an embed, coloured by its category. Entries for the same channel within COMBINE_SECONDS become one
+   message, sent through the queue's low lane. When more are waiting than fit as separate embeds (MAX_EMBEDS), entries
+   of the same category share one. An embed shows when its entry was logged, which is kept from the moment of post()
+   however long the entry waits; in a shared embed every entry starts with its own date and time. Without
+   the Embed Links permission the text is posted without embeds.
    A channel never has more than one task in the queue, however busy the server is. If more than MAX_PENDING
    entries are waiting, new ones are counted instead of kept, and the log says how many were left out.
 
@@ -28,6 +32,8 @@ import io
 import logging
 import time
 from collections import deque
+from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
 
 import discord
@@ -43,8 +49,13 @@ from resources.configs.ConfigMapping import ConfigMapping
 COMBINE_SECONDS = 3
 MAX_PENDING = 500
 BLOCK_SECONDS = 3600
-# Discord allows 2000 characters, 10 files and 10 MB per message; these leave some room.
+# Discord allows 2000 characters without an embed, and 10 embeds with together 6000 characters, 10 files and 10 MB per
+# message; these leave some room. MAX_TEXT is for one embed too, so its text also fits a message without embeds.
 MAX_TEXT = 1900
+MAX_EMBEDS = 10
+MAX_EMBEDS_TEXT = 5700
+# Room for the date and time in front of an entry (_Block.stamped).
+STAMP_ROOM = 40
 MAX_FILES = 10
 MAX_FILE_BYTES = 8_000_000
 
@@ -70,6 +81,38 @@ CHANNEL_KEYS = {
 }
 
 
+COLOURS = {
+	LogCategory.MESSAGES     : discord.Colour.blurple(),
+	LogCategory.MEMBERS      : discord.Colour.green(),
+	LogCategory.MODERATION   : discord.Colour.red(),
+	LogCategory.SERVER       : discord.Colour.gold(),
+	LogCategory.VOICE        : discord.Colour.purple(),
+	LogCategory.BOT_SETTINGS : discord.Colour.light_grey(),
+}
+
+
+@dataclass
+class _Block :
+	"""The text of one embed, or a piece of a long entry that is waiting to become one."""
+	text: str
+	category: LogCategory | None = None
+	when: datetime | None = None  # when it was logged, not when it is sent
+	file: tuple[str, bytes] | None = None
+	view: object = None
+	continues: bool = False  # the next piece of a long entry
+	shared: bool = False  # holds several entries, each with its own date and time
+
+	def stamped(self) -> str :
+		"""The text after its own date and time, for an embed with several entries."""
+		if self.when is None or self.continues :
+			return self.text
+		unix = int(self.when.timestamp())
+		return f"<t:{unix}:d> <t:{unix}:T> {self.text}"
+
+	def embed(self) -> discord.Embed :
+		return discord.Embed(description=self.text, colour=COLOURS.get(self.category), timestamp=self.when)
+
+
 def split_text(text: str) -> list[str] :
 	"""Cuts a text into pieces that fit a message, between lines where possible."""
 	pieces = []
@@ -88,48 +131,60 @@ class _Outbox :
 	def __init__(self, guild: discord.Guild, channel_id: int) :
 		self.guild = guild
 		self.channel_id = channel_id
-		self.pieces: deque[tuple[str, tuple[str, bytes] | None, object]] = deque()  # text, file, view
+		self.pieces: deque[_Block] = deque()
 		self.left_out = 0
 		self.timer: asyncio.TimerHandle | None = None
 		self.task = None
 		self.sending = False
 
-	def add(self, entry: LogEntry) -> bool :
+	def add(self, entry: LogEntry, category: LogCategory) -> bool :
 		if len(self.pieces) >= MAX_PENDING :
 			self.left_out += 1
 			return False
 		text, file = entry.text, entry.file
 		if file is not None and len(file[1]) > MAX_FILE_BYTES :
 			text, file = f"{text}\n-# {file[0]} is too big to post here.", None
-		*first, last = split_text(text)
-		self.pieces.extend((piece, None, None) for piece in first)
-		self.pieces.append((last, file, entry.view))
+		pieces, now = split_text(text), discord.utils.utcnow()
+		self.pieces.extend(_Block(piece, category, now, continues=n > 0) for n, piece in enumerate(pieces))
+		self.pieces[-1].file, self.pieces[-1].view = file, entry.view
 		return True
 
-	def next_message(self) -> tuple[str, list[tuple[str, bytes]], object] | None :
-		"""Takes as many waiting entries as fit in one message: the text, the files and the view."""
+	def next_message(self) -> tuple[list[_Block], list[tuple[str, bytes]], object] | None :
+		"""Takes as many waiting entries as fit in one message: a block of text per embed, the files and the view."""
 		if not self.pieces and self.left_out :
-			self.pieces.append((f"-# {self.left_out} more entries were left out: too many at once.", None, None))
+			self.pieces.append(_Block(f"-# {self.left_out} more entries were left out: too many at once."))
 			self.left_out = 0
 		if not self.pieces :
 			return None
-		texts, files = [], []
+		blocks, files, size = [], [], 0
+		share = len(self.pieces) > MAX_EMBEDS
 		while self.pieces :
-			text, file, view = self.pieces[0]
-			if view is not None :
-				if texts :
+			piece = self.pieces[0]
+			if piece.view is not None :
+				if blocks :
 					break
 				self.pieces.popleft()
-				return text, [file] if file else [], view
-			size = sum(len(t) + 1 for t in texts) + len(text)
-			file_size = sum(len(data) for _, data in files) + (len(file[1]) if file else 0)
-			if texts and (size > MAX_TEXT or (file and (len(files) == MAX_FILES or file_size > MAX_FILE_BYTES))) :
+				# A whole layout has no text of its own, and Discord doesn't take an embed next to it.
+				return [piece] if piece.text else [], [piece.file] if piece.file else [], piece.view
+			last = blocks[-1] if blocks else None
+			joins = share and last is not None and last.category == piece.category \
+				and len(last.text) + len(piece.text) + 2 * STAMP_ROOM <= MAX_TEXT
+			length = len(piece.text) + (STAMP_ROOM if share else 1)
+			file_size = sum(len(data) for _, data in files) + (len(piece.file[1]) if piece.file else 0)
+			if blocks and ((not joins and len(blocks) == MAX_EMBEDS) or size + length > MAX_EMBEDS_TEXT
+			               or (piece.file and (len(files) == MAX_FILES or file_size > MAX_FILE_BYTES))) :
 				break
 			self.pieces.popleft()
-			texts.append(text)
-			if file :
-				files.append(file)
-		return "\n".join(texts), files, None
+			size += length
+			if joins :
+				if not last.shared :
+					last.text, last.shared = last.stamped(), True
+				last.text = f"{last.text}\n{piece.stamped()}"
+			else :
+				blocks.append(replace(piece, file=None))
+			if piece.file :
+				files.append(piece.file)
+		return blocks, files, None
 
 	def clear(self) -> None :
 		self.pieces.clear()
@@ -156,7 +211,7 @@ class LogRouter :
 				return False
 			outbox = cls._outboxes.setdefault(channel_id, _Outbox(guild, channel_id))
 			outbox.guild = guild
-			added = outbox.add(entry)
+			added = outbox.add(entry, category)
 			cls._wake(outbox)
 			return added
 		except Exception as e :
@@ -289,24 +344,36 @@ class LogRouter :
 				cls._outboxes.pop(outbox.channel_id, None)
 
 	@classmethod
-	async def _deliver(cls, outbox: _Outbox, text: str, files: list[tuple[str, bytes]], view=None) -> bool :
+	async def _deliver(cls, outbox: _Outbox, blocks: list[_Block], files: list[tuple[str, bytes]], view=None) -> bool :
 		"""Sends one message. False if the channel can't be used, so what is waiting for it can go."""
 		guild = outbox.guild
 		channel = await cls._find_channel(guild, outbox.channel_id)
 		if channel is None :
 			return False
 		send = "send_messages_in_threads" if isinstance(channel, discord.Thread) else "send_messages"
-		missing = check_missing_channel_permissions(channel, ["view_channel", send, *(["attach_files"] if files else [])])
+		missing = check_missing_channel_permissions(channel, [
+			"view_channel", send, *(["embed_links"] if blocks else []), *(["attach_files"] if files else [])])
 		if missing :
 			await PermissionNotice.notify(guild, channel=channel, missing=missing, purpose="post log entries")
-			if missing != ["attach_files"] :
+			if not {"embed_links", "attach_files"}.issuperset(missing) :
 				return False
-			text, files = f"{text}\n-# I need the Attach Files permission to add the file.", []
-		options = {"files" : [discord.File(io.BytesIO(data), name) for name, data in files]} if files else {}
+			if "attach_files" in missing :
+				note, files = "-# I need the Attach Files permission to add the file.", []
+				blocks = [*blocks[:-1], replace(blocks[-1], text=f"{blocks[-1].text}\n{note}")] if blocks else blocks
+		options = {"allowed_mentions" : discord.AllowedMentions.none()}
+		last = {}
+		if files :
+			last["files"] = [discord.File(io.BytesIO(data), name) for name, data in files]
 		if view is not None :
-			options["view"] = view
+			last["view"] = view
 		try :
-			await channel.send(text or None, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True, **options)
+			if blocks and "embed_links" not in missing :
+				await channel.send(embeds=[block.embed() for block in blocks], **options, **last)
+			else :
+				*first, text = split_text("\n".join(block.text for block in blocks))
+				for part in first :
+					await channel.send(part, suppress_embeds=True, **options)
+				await channel.send(text or None, suppress_embeds=True, **options, **last)
 		except (discord.Forbidden, discord.NotFound) as e :
 			cls._block(guild, outbox.channel_id, e)
 			return False

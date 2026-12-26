@@ -156,5 +156,5 @@ class MassSetLayout(PermissionPanel) :
 	async def close(self, interaction: discord.Interaction) :
 		self.stop()
 		self.clear_items()
-		self.add_item(discord.ui.TextDisplay("Closed."))
+		self.add_item(discord.ui.Container(discord.ui.TextDisplay("Closed."), accent_colour=discord.Colour.purple()))
 		await interaction.response.edit_message(view=self)

@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 
+from classes.kernel.EmbedReplies import convert
 from classes.kernel.Queue import Queue
 from classes.support import ErrorNotices, RetentionPolicy
 from modules.logs import Logging
@@ -26,10 +27,11 @@ class Channel :
 		self.problem = None
 		self.reads = 0
 
-	def add(self, days_old: float, content="", author=BOT, files=(), **options) -> int :
+	def add(self, days_old: float, content="", author=BOT, files=(), embeds=(), **options) -> int :
 		moment = NOW - timedelta(days=days_old)
 		message = SimpleNamespace(id=discord.utils.time_snowflake(moment) + len(self.messages), content=content, created_at=moment,
-		                          author=SimpleNamespace(id=author), attachments=[SimpleNamespace(filename=name) for name in files])
+		                          author=SimpleNamespace(id=author, bot=author == BOT), embeds=list(embeds),
+		                          attachments=[SimpleNamespace(filename=name) for name in files])
 
 		async def delete() :
 			self.messages.remove(message)
@@ -48,7 +50,9 @@ class Channel :
 			yield message
 
 	async def send(self, content, file=None) :
-		self.add(0, content, files=[file.filename] if file else [])
+		"""As it arrives on Discord: in an embed (classes/kernel/EmbedReplies.py)."""
+		above, options = convert(content, {})
+		self.add(0, above or "", embeds=options["embeds"], files=[file.filename] if file else [])
 
 
 class NoticeCase(unittest.IsolatedAsyncioTestCase) :

@@ -21,7 +21,7 @@ create_bot_database()
 
 from classes.discordcontrollers.forum import Sla  # noqa: E402
 from classes.kernel import Modules, Scheduler  # noqa: E402
-from classes.kernel.AccessControl import AccessControl  # noqa: E402
+from classes.kernel.AccessControl import AccessControl, PremiumOnly  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Queue import Queue  # noqa: E402
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions  # noqa: E402
@@ -240,11 +240,9 @@ class TestSetup(SlaTestCase) :
 	def test_command_is_premium(self) :
 		from modules.Forums import Forums
 		self.assertEqual(len(Forums.sla.checks), 2)
-		inter = MagicMock(guild=self.guild)
-		inter.response.send_message = AsyncMock()
-		with patch.object(AccessControl(), "premium", []) :
-			results = [run(check(inter)) if asyncio.iscoroutinefunction(check) else None for check in Forums.sla.checks]
-		self.assertIn(False, results)
+		premium = next(check for check in Forums.sla.checks if "check_premium" in check.__qualname__)
+		with patch.object(AccessControl(), "premium", []), self.assertRaises(PremiumOnly) :
+			premium(MagicMock(guild=self.guild))
 
 	def test_migration(self) :
 		from alembic.migration import MigrationContext

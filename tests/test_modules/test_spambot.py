@@ -12,6 +12,7 @@ from tests.test_modules.automod_helpers import AutomodTestCase, CHANNEL, ELSEWHE
 
 from classes.automod import Rules
 from classes.automod.rules import counters, SpamBot
+from classes.kernel.EmbedReplies import embed_of
 from data.enums.AutoMod import Action
 from database.transactions.CaseTransactions import CaseTransactions
 from views.moderation import SpamBotAlert
@@ -128,7 +129,7 @@ class TestButtons(SpamBotTestCase) :
 		"""As after a restart: the button is made from its custom id."""
 		interaction = self.interaction(user or self.staff, self.guild)
 		interaction.channel = self.channel
-		interaction.message = SimpleNamespace(content=self.alert.text)
+		interaction.message = SimpleNamespace(content="", embeds=[embed_of(self.alert.text)], author=SimpleNamespace(bot=True))
 		interaction.edit_original_response = AsyncMock()
 		custom_id = next(item.custom_id for item in self.alert.view.children if item.action == action)
 		match = re.fullmatch(SpamBotButton.__discord_ui_compiled_template__, custom_id)

@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import discord
 
+from classes.kernel.EmbedReplies import text_of
 from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import has_scope
 from classes.moderation import Cases
@@ -105,7 +106,7 @@ class SpamBotButton(discord.ui.DynamicItem[discord.ui.Button],
 			action = (getattr(item, "custom_id", None) or "").split(":")[1 : 2]
 			if action and action[0] in LOOKS and action[0] not in gone :
 				view.add_item(SpamBotButton(action[0], self.member_id, self.case_number))
-		await interaction.edit_original_response(content=f"{interaction.message.content}\n✅ {done}"[:2000], view=view,
+		await interaction.edit_original_response(content=f"{text_of(interaction.message)}\n✅ {done}"[:2000], view=view,
 		                                         allowed_mentions=discord.AllowedMentions.none())
 
 

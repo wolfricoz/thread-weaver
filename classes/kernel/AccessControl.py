@@ -23,6 +23,10 @@ def is_beta_bot() -> bool :
 	return str(env("BETA_BOT", "FALSE")).strip().upper() == "TRUE"
 
 
+class PremiumOnly(app_commands.CheckFailure) :
+	"""A premium command was used on a server without premium. modules/logs.py answers with its text."""
+
+
 class AccessControl(metaclass=Singleton) :
 	staff: dict = {
 
@@ -84,14 +88,10 @@ class AccessControl(metaclass=Singleton) :
 		return app_commands.check(pred)
 
 	def check_premium(self):
-		async def pred(interaction: discord.Interaction) -> bool:
-			result = self.is_premium(interaction.guild.id)
-			if not result :
-				await interaction.response.send_message(
-					"This command is premium only",
-					ephemeral=True
-				)
-			return result
+		def pred(interaction: discord.Interaction) -> bool:
+			if not self.is_premium(interaction.guild.id) :
+				raise PremiumOnly("This command is only for premium servers.")
+			return True
 
 		return app_commands.check(pred)
 

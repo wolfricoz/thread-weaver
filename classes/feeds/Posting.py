@@ -18,6 +18,7 @@ from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.feeds.Source import Item
 from classes.feeds.sources import SOURCES
+from classes.kernel.EmbedReplies import Preview
 from classes.kernel.Queue import Queue
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
@@ -36,14 +37,24 @@ PLACEHOLDERS = {
 	"server"       : "The server's name",
 	"member_count" : "How many members the server has",
 }
+MAX_CARD_TITLE = 256  # Discord's limit, backslashes included
 _FORMATTING = re.compile(r"([\\*_~`|>#\[\]()<:@-])")
 _SCHEME = re.compile(r"https?://", re.IGNORECASE)
 
 
 def plain(text: str) -> str :
 	"""Text from a feed, so that Discord shows it as it is: no formatting, mentions, emojis or links. An address in it
-	loses its https://, or Discord wouldn't make the card's title a link."""
+	loses its https://, so it isn't a link of its own."""
 	return _FORMATTING.sub(r"\\\1", _SCHEME.sub("", text))
+
+
+def card_title(text: str) -> str :
+	"""The title for the card's title field. Not for a [link](...) in a text: Discord shows the backslashes there."""
+	title = plain(text)
+	while len(title) > MAX_CARD_TITLE :
+		text = text.removesuffix("…")[:-1] + "…"
+		title = plain(text)
+	return title
 
 
 # == What a post looks like ==
@@ -60,7 +71,7 @@ def context(guild: discord.Guild, item: Item) -> dict :
 
 def build(guild: discord.Guild, row: Feeds, item: Item) -> dict :
 	"""The arguments for channel.send(). With {link} in the server's message, Discord makes its own preview of the page, so
-	the bot leaves out its card."""
+	the bot leaves out its card, and the text isn't put in an embed."""
 	role = guild.get_role(row.role_id) if row.role_id else None
 	text = render(row.message, context(guild, item)).strip()
 	content = fit(" ".join(part for part in (role and role.mention, text) if part))
@@ -68,10 +79,8 @@ def build(guild: discord.Guild, row: Feeds, item: Item) -> dict :
 	           "allowed_mentions" : discord.AllowedMentions(everyone=False, users=False, replied_user=False,
 	                                                        roles=[role] if role else False)}
 	if item.link and "{link}" in (row.message or "") :
-		return options
-	title = plain(item.title)
-	embed = discord.Embed(description=f"**[{title}]({item.link})**" if item.link else f"**{title}**",
-	                      colour=discord.Colour.blurple(), timestamp=item.time)
+		return {**options, "content" : Preview(content)}
+	embed = discord.Embed(title=card_title(item.title), url=item.link, colour=discord.Colour.blurple(), timestamp=item.time)
 	if item.author :
 		embed.set_author(name=item.author)
 	if item.image :

@@ -1,3 +1,6 @@
 # build settings
 markdown: GFM
 remote_theme: just-the-docs/just-the-docs
+# Notes for developers, not for the website.
+exclude:
+  - videos/README.md

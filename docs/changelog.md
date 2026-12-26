@@ -19,6 +19,11 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   modules you want, and it asks only what each one needs. You see what your choice does before anything is switched on,
   and at the end which permissions the bot still needs. You can also do it on the [dashboard](dashboard.md).
   In a new server, the bot posts a welcome message with buttons that start it.
+- **Clearer messages.** Everything the bot says is now in an embed, with a colour for errors, warnings and things that
+  worked. Give the bot the *Embed Links* permission; in a channel without it, the text comes without an embed.
+- **Guides.** Every module has a [guide](guides.md) that shows how to set it up, with a video.
+- **Fixed.** Titles of feed posts no longer show backslashes, and a premium command on a server without premium is refused
+  once, with the real reason.
 - **Buttons on every new post.** The bot posts a message with buttons to mark the post solved, close it, rename it or
   hand it over to someone else. The same is possible with `/post`, and staff can lock and unlock posts there.
 - **Solved posts.** `/solved` marks a post solved and credits who helped. The post closes an hour later; `/reopen` undoes
