@@ -106,6 +106,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 **Fixed**
 
+- **`/cleanup regex` works now.** It never deleted anything before. **If you set it up earlier, it starts now:** messages that
+  match your regex and are older than your number of days are deleted, up to 100 per post every hour. Opening messages and
+  pinned messages stay. Check it with `/cleanup regex` and choose List, or Remove to stop it.
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
 - The forum automod log no longer pings the people and roles it mentions.

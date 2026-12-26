@@ -115,17 +115,18 @@ class TestCleanupRegexCommand(CommandTestCase) :
 		# Before 01-5 the compiled pattern object was saved instead of the text.
 		self.run_regex(r"discord\.gg/\w+")
 		self.assertEqual(self.saved, [r"discord\.gg/\w+"])
-		self.assertTrue(all("will be automatically removed" in r for r in self.replies))
+		self.assertEqual(len(self.replies), 1)
+		self.assertIn("older than 7 days will be deleted", self.replies[0])
 
 	def test_failed_checks_stop_the_command(self) :
-		for pattern in ("abc", "x" * (REGEX_MAX_LIMIT + 1), "(unclosed", "(?=look)ahead") :
+		for pattern in (None, "abc", "x" * (REGEX_MAX_LIMIT + 1), "(unclosed", "(?=look)ahead") :
 			with self.subTest(pattern=pattern) :
 				self.saved.clear()
 				self.replies.clear()
 				self.run_regex(pattern)
 				self.assertEqual(self.saved, [])
 				self.assertEqual(len(self.replies), 1)
-				self.assertNotIn("will be automatically removed", self.replies[0])
+				self.assertNotIn("will be deleted", self.replies[0])
 
 
 class TestForumPatternsCommand(CommandTestCase) :

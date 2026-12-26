@@ -16,7 +16,7 @@ Forum Manager is designed to handle the operational overhead of running a commun
 The cleanup suite automates forum maintenance based on specific triggers:
 * **Inactive Threads:** Automatically remove or archive threads after a defined period of inactivity.
 * **Orphaned Content:** Clean up threads from users who have left the server or threads missing their original starter message.
-* **Pattern Matching:** Use Regex to target and remove threads containing specific pings or content patterns.
+* **Pattern Matching:** Use regex to delete old messages in forum posts that contain specific pings or content patterns.
 
 ### Proactive Automod
 Maintain high-quality discussions with automated filters that catch low-effort or repetitive posts:

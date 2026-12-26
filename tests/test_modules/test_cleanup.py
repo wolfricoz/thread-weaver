@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import discord
 
 from classes.discordcontrollers.forum import ForumTaskActions as task_module
+from classes.discordcontrollers.forum import RegexCleanup
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
 from data.enums.CleanUpTypes import CleanUpTypes
 
@@ -26,8 +27,9 @@ def make_thread(name="post", owner=None, history=(), first_message_missing=False
 	thread.name = name
 	thread.owner = owner
 
-	def history_fn(limit=None, oldest_first=False) :
-		messages = sorted(history, key=lambda m : m.created_at, reverse=not oldest_first)[:limit]
+	def history_fn(limit=None, oldest_first=False, before=None) :
+		found = [m for m in history if before is None or m.created_at < before]
+		messages = sorted(found, key=lambda m : m.created_at, reverse=not oldest_first)[:limit]
 
 		async def gen() :
 			for m in messages :
@@ -43,8 +45,10 @@ def make_thread(name="post", owner=None, history=(), first_message_missing=False
 	return thread
 
 
-def message(days_old, content="hi") :
-	return SimpleNamespace(created_at=days_ago(days_old), content=content, delete=MagicMock())
+def message(days_old, content="hi", pinned=False, message_id=None, type=discord.MessageType.default) :
+	when = days_ago(days_old)
+	return SimpleNamespace(id=message_id or discord.utils.time_snowflake(when), created_at=when, content=content,
+	                       author=SimpleNamespace(id=7), pinned=pinned, type=type)
 
 
 def make_task(cleanups=(), member_ids=(1, 2, 3), member_count=None) :
@@ -130,12 +134,66 @@ class TestRegex(unittest.TestCase) :
 		self.assertEqual(task.fetch_cleanup_data(CleanUpTypes.OLD).days, 30)
 		self.assertIsNone(task.fetch_cleanup_data(CleanUpTypes.INACTIVITY))
 
-	def test_regex_cleanup_crashes_today(self) :
-		# Known bug, pinned so the section 02 rework shows the fix: fetch_cleanup_data returns a list for REGEX,
-		# and check_regex then reads `.extra` on that list, so the regex cleanup never runs.
-		task = make_task([(CleanUpTypes.REGEX, None, "foo")])
-		with self.assertRaises(AttributeError) :
-			asyncio.run(task.check_regex(make_thread(history=[message(1, "foo")])))
+	def clean(self, cleanups, history) :
+		"""Runs the regex check. Returns the IDs of the messages it would delete, per job."""
+		jobs = []
+		with patch.object(RegexCleanup.CleanupJob, "start", autospec=True,
+		                  side_effect=lambda job : jobs.append(
+			                  [t.id for bulk in job.bulks for t in bulk] + [t.id for t in job.old])) :
+			asyncio.run(make_task(cleanups).check_regex(make_thread(history=history)))
+		return jobs
+
+	def test_deletes_only_old_messages_that_match(self) :
+		old, older = message(8, "a FOO here"), message(40, "foo")
+		history = [message(1, "foo"), message(6, "foo"), message(9, "bar"), old, older]
+		self.assertEqual(self.clean([(CleanUpTypes.REGEX, 7, "foo")], history), [[old.id, older.id]])
+
+	def test_opening_pinned_and_undeletable_messages_stay(self) :
+		history = [message(9, "foo", message_id=500), message(9, "foo", pinned=True),
+		           message(9, "foo", type=discord.MessageType.channel_name_change)]
+		self.assertEqual(self.clean([(CleanUpTypes.REGEX, 7, "foo")], history), [])
+
+	def test_nothing_is_deleted_without_days_or_pattern(self) :
+		for days, pattern in ((None, "foo"), (0, "foo"), (7, None), (7, "")) :
+			self.assertEqual(self.clean([(CleanUpTypes.REGEX, days, pattern)], [message(90, "foo")]), [], (days, pattern))
+
+	def test_a_broken_pattern_deletes_nothing(self) :
+		self.assertEqual(self.clean([(CleanUpTypes.REGEX, 7, "foo(")], [message(9, "foo(")]), [])
+
+	def test_a_run_deletes_at_most_so_many(self) :
+		history = [message(8 + n / 100, "foo") for n in range(RegexCleanup.PER_RUN + 20)]
+		self.assertEqual(len(self.clean([(CleanUpTypes.REGEX, 7, "foo")], history)[0]), RegexCleanup.PER_RUN)
+
+	def test_a_post_that_cannot_be_read_is_skipped(self) :
+		thread = make_thread()
+		thread.history = MagicMock(side_effect=discord.Forbidden(MagicMock(status=403), "no"))
+		asyncio.run(make_task([(CleanUpTypes.REGEX, 7, "foo")]).check_regex(thread))
+
+	def test_the_missing_starter_check_still_runs_after_it(self) :
+		task = make_task([(CleanUpTypes.REGEX, 7, "foo"), (CleanUpTypes.MISSING, None, None)])
+		thread = make_thread(first_message_missing=True)
+		with patch.object(ForumTask, "clean_up_thread", new=AsyncMock()) as clean_up :
+			asyncio.run(task.cleanup_forum(thread))
+		self.assertTrue(clean_up.await_args.args[1])
+
+	def test_the_job_deletes_in_the_low_lane_and_logs_it_as_a_clean_up(self) :
+		async def run() :
+			thread = make_thread()
+			thread.guild, thread.delete_messages = MagicMock(), AsyncMock()
+			lanes, tasks = [], []
+			queue = MagicMock()
+			queue.return_value.add = lambda task, priority=1 : (lanes.append(priority), tasks.append(task))
+			with patch.object(RegexCleanup, "Queue", queue), patch.object(RegexCleanup.LogRouter, "post") as post :
+				target = RegexCleanup.Target(discord.utils.time_snowflake(days_ago(8)), SimpleNamespace(id=7))
+				RegexCleanup.CleanupJob(thread, [target]).start()
+				await tasks[0]
+			return lanes, thread.delete_messages.await_args, post.call_args_list
+
+		lanes, deleted, posts = asyncio.run(run())
+		self.assertEqual(lanes, [0])
+		self.assertEqual(deleted.kwargs["reason"], "Automated Cleanup: regex")
+		self.assertEqual(len(posts), 1)
+		self.assertIn("Automated clean-up deleted **1** message ", posts[0].args[2].text)
 
 
 class TestCleanupOrder(unittest.TestCase) :
