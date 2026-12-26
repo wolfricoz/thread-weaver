@@ -22,9 +22,10 @@ from classes.gdpr.Export import build_file, build_summary  # noqa: E402
 from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
-from database.database import AfkStatus, AutomodInfractions, Base, Boosts, ChannelSnapshots, CountingChannels, \
-	ForumSolveCredits, ForumThreads, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, \
-	RolePanels, SavedEmbeds, ScheduledActions, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags  # noqa: E402
+from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
+	Boosts, ChannelSnapshots, CountingChannels, ForumSolveCredits, ForumThreads, KeepAlive, LockdownSnapshots, \
+	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
+	Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
@@ -81,6 +82,10 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	                     details=json.dumps({"by" : member, "role" : 9})),
 	    PermissionChanges(server_id=HERE, run_by=member, kind="set", summary=f"Opened #a for <@{other}>"),
 	    ChannelSnapshots(server_id=HERE, reason="daily", data=zlib.compress(snapshot.encode())),
+	    AntiNukeTrusted(server_id=HERE, user_id=member, added_by=member),
+	    AntiNukeQuarantine(server_id=HERE, member_id=member, roles="1,2", reason="kick"),
+	    LockdownSnapshots(server_id=HERE, channel_id=thread, reason="panic", state="locked", overwrites=json.dumps(
+		    [{"id" : str(member), "type" : 1, "allow" : "1", "deny" : "0"}])),
 	    AfkStatus(server_id=HERE, user_id=member, message="lunch", missed="[[1, 2]]"),
 	    Boosts(server_id=HERE, member_id=member, started_at=NOW - timedelta(days=9), ended_at=NOW, left_at=NOW),
 	    Boosts(server_id=HERE, member_id=member, started_at=NOW),

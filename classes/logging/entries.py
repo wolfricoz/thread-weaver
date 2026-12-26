@@ -276,6 +276,37 @@ def escalation_failed(member_id: int, points: int, action: str, problem: str) ->
 	return LogEntry(f"⚠️ <@{member_id}> reached {points} points, but the {action} for that didn't happen: {problem}")
 
 
+def _run_by(user_id: int | None, otherwise: str) -> str :
+	return f"by <@{user_id}>" if user_id else otherwise
+
+
+def panic_on(run_by: int | None, cause: str, fresh: bool, report: str) -> LogEntry :
+	"""`cause` is "by anti-nuke" and the like, for when nobody ran it. The report's names are escaped already."""
+	return LogEntry(f"🚨 **Panic mode {'switched on' if fresh else 'run again'}** {_run_by(run_by, cause)}. {report}")
+
+
+def panic_off(run_by: int | None, report: str) -> LogEntry :
+	return LogEntry(f"🔓 **Panic mode ended** {_run_by(run_by, 'by itself')}. {report}")
+
+
+def antinuke(report: str) -> LogEntry :
+	"""The names in the report are escaped already."""
+	return LogEntry(report)
+
+
+def raid(report: str) -> LogEntry :
+	return LogEntry(report)
+
+
+def antinuke_trust(owner: discord.Member, user: discord.abc.Snowflake, trusted: bool) -> LogEntry :
+	return LogEntry(f"🛡️ {owner.mention} {'put' if trusted else 'took'} <@{user.id}> {'on' if trusted else 'off'} anti-nuke's "
+	                f"trusted list.")
+
+
+def antinuke_restored(by: discord.Member, report: str) -> LogEntry :
+	return LogEntry(f"🛡️ {by.mention} undid anti-nuke's quarantine. {report}")
+
+
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
 

@@ -584,6 +584,60 @@ class AutomodInfractions(Base) :
 	                  Index("ix_automod_infractions_server_id_created_at", "server_id", "created_at"))
 
 
+class Lockdowns(Base) :
+	"""Panic mode or raid protection that is on for a server (classes/safety/Lockdown.py)."""
+	__tablename__ = "lockdowns"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True)
+	reason: Mapped[str] = mapped_column(String(20), primary_key=True)
+	# What switched it on: staff, anti-nuke or raid detection. Never who.
+	cause: Mapped[str] = mapped_column(String(20))
+	# starting, on or ending: what to finish after a restart.
+	state: Mapped[str] = mapped_column(String(10))
+	# Whether the bot paused the invites for this, so it resumes only what it paused.
+	invites_paused: Mapped[bool] = mapped_column(Boolean, default=False)
+	started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LockdownSnapshots(Base) :
+	"""A locked channel's overrides from before the lock, until it's restored (classes/safety/Lockdown.py)."""
+	__tablename__ = "lockdown_snapshots"
+	__table_args__ = (UniqueConstraint("server_id", "channel_id", "reason", name="lockdown_snapshots_channel_unique"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	channel_id: Mapped[int] = mapped_column(BigInteger)
+	# panic, raid or lock. A channel locked for two reasons has two rows with the same overrides.
+	reason: Mapped[str] = mapped_column(String(20))
+	state: Mapped[str] = mapped_column(String(10))
+	# JSON, as Discord takes them. Overrides can name single members.
+	overwrites: Mapped[str] = mapped_column(Text)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AntiNukeTrusted(Base) :
+	"""A member or bot that anti-nuke ignores (classes/safety/AntiNuke.py). Only the owner adds them."""
+	__tablename__ = "antinuke_trusted"
+	__table_args__ = (UniqueConstraint("server_id", "user_id", name="antinuke_trusted_user_unique"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	added_by: Mapped[int] = mapped_column(BigInteger)
+	added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AntiNukeQuarantine(Base) :
+	"""The roles anti-nuke took from someone, until staff give them back."""
+	__tablename__ = "antinuke_quarantine"
+	__table_args__ = (UniqueConstraint("server_id", "member_id", name="antinuke_quarantine_member_unique"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"))
+	member_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Role ids, with commas between them.
+	roles: Mapped[str] = mapped_column(Text)
+	# The threat, such as channel_delete.
+	reason: Mapped[str] = mapped_column(String(30))
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

@@ -19,6 +19,7 @@ from classes.logging.LogRouter import MAX_FILE_BYTES
 from classes.moderation import Cases, Escalation, PunishmentDMs
 from classes.moderation.Cases import CaseError, CaseRefused, CaseResult, MAX_EVIDENCE, MAX_REASON
 from classes.moderation.PunishmentDMs import DmStatus
+from classes.safety import AntiNuke
 from classes.support import Durations
 from classes.support.PermissionNotice import humanize_permission
 from data.enums.Cases import CaseType
@@ -188,6 +189,7 @@ class ModerationCommands(ModuleCog) :
 		- The bot needs Kick Members, and a role above the member's
 		"""
 		await self._open(interaction, CaseType.KICK, member, reason, evidence, file)
+		AntiNuke.kicked_by_command(interaction.guild, interaction.user.id)
 
 	@app_commands.command(name="note", description="Write a note about someone that only staff can see")
 	@app_commands.describe(user="Who it is about; they may have left", text="The note",

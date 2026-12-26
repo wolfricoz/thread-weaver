@@ -27,6 +27,7 @@ from data.env.loader import env, load_environment
 from project.data import BOT_NAME, VERSION
 from views.engagement.SuggestionVote import SuggestionVote
 from views.forum.PostCompanion import CompanionButton
+from views.moderation.QuarantineAlert import RestoreButton
 from views.moderation.SpamBotAlert import SpamBotButton
 from views.roles.RolePanelView import RolePanelButton, RolePanelSelect
 
@@ -166,6 +167,7 @@ async def setup_hook() :
 	# Companion-message buttons are matched by custom id, so they keep working after a restart.
 	bot.add_dynamic_items(CompanionButton)
 	bot.add_dynamic_items(RolePanelButton, RolePanelSelect)
+	bot.add_dynamic_items(RestoreButton)
 	bot.add_dynamic_items(SpamBotButton)
 	bot.add_dynamic_items(SuggestionVote)
 	directories = ["modules", "listeners", "tasks"]

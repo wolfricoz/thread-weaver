@@ -16,15 +16,11 @@ from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
-from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
-	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
-	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
-	SuggestionVotes, Suggestions, Tags
+from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Boosts, ChannelSnapshots, \
+	Config, CountingChannels, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, LockdownSnapshots, \
+	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, \
+	Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
-from database.database import AfkStatus, Boosts, ChannelSnapshots, Config, CountingChannels, \
-	ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, ModCaseEdits, ModCases, PermissionChanges, \
-	PermissionTemplates, RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, \
-	SuggestionVotes, Suggestions, Tags
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -284,6 +280,45 @@ def _snapshots(user_id: int) -> list[Record] :
 register("Channel backups", _snapshots, None, tables=("channel_snapshots",),
          on_removal="They are deleted after 7 days by themselves. New ones only name you while a channel on Discord has "
                     "permissions set for you.")
+
+
+# == Anti-nuke (03) ==
+
+def _trusted(user_id: int) -> list[Record] :
+	return [Record(f"You {'are on' if row.user_id == user_id else 'added someone to'} anti-nuke's trusted list, "
+	               f"{day(row.added_at)}", row.server_id)
+	        for row in GdprTransactions().rows(select(AntiNukeTrusted).where(
+			or_(AntiNukeTrusted.user_id == user_id, AntiNukeTrusted.added_by == user_id)).order_by(AntiNukeTrusted.id))]
+
+
+register("Anti-nuke's trusted list", _trusted, lambda user_id : GdprTransactions().apply(
+	delete(AntiNukeTrusted).where(AntiNukeTrusted.user_id == user_id),
+	update(AntiNukeTrusted).where(AntiNukeTrusted.added_by == user_id).values(added_by=NOBODY)),
+         tables=("antinuke_trusted",),
+         on_removal="You are taken off the trusted lists. Where you added someone, only your ID is removed.")
+
+register("Roles taken by anti-nuke", lambda user_id : [
+	Record(f"{row.roles.count(',') + 1} role(s) were taken from you, {day(row.created_at)}: {row.reason.replace('_', ' ')}",
+	       row.server_id) for row in
+	GdprTransactions().rows(select(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id))],
+         lambda user_id : GdprTransactions().apply(
+	         delete(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id)),
+         tables=("antinuke_quarantine",),
+         on_removal="The list of your roles is deleted, so the bot can't give them back any more.")
+
+
+# == Locked channels (03) ==
+
+def _locked_channels(user_id: int) -> list[Record] :
+	rows = GdprTransactions().rows(select(LockdownSnapshots).where(LockdownSnapshots.overwrites.contains(str(user_id)))
+	                               .order_by(LockdownSnapshots.id))
+	return [Record(f"Channel {row.channel_id}, locked since {day(row.created_at)}, had permissions set for you",
+	               row.server_id)
+	        for row in rows if any(o["type"] == 1 and str(o["id"]) == str(user_id) for o in json.loads(row.overwrites))]
+
+
+register("Locked channels", _locked_channels, None, tables=("lockdown_snapshots",),
+         on_removal="They are deleted when the channels are unlocked and have their own permissions back.")
 
 
 # == Things staff made ==

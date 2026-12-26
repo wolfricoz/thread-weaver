@@ -49,6 +49,15 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   applies templates: *read-only*, *staff-only*, *hidden* or your own. You see what would change before it happens, and
   `/permissions undo` puts the last change back for up to 7 days. For Administrators, and staff groups the server owner
   allows. This is part of the new **Safety** module; switch it on with `/modules switch`.
+- **Anti-nuke.** `/antinuke` stops a staff account or bot that takes the server apart: deleting channels or roles, kicking,
+  banning or pruning members, making webhooks, handing out staff permissions or adding bots. Past a limit the bot takes
+  their roles and alerts you, with a button to give them back. The server owner switches it on, sets the limits and picks
+  who is trusted. Part of the Safety module.
+- **Raid detection.** `/raid` notices when many members join, or many messages are posted, within seconds. It locks the
+  channels you picked, pauses invites and times out new members who write something, until it's quiet again. Off until you
+  switch it on. Part of the Safety module.
+- **Panic mode.** `/panic on` makes every channel read-only and pauses invites at once; `/panic off` puts everything back
+  exactly as it was. `/safety status` shows what is on and which permissions the bot is missing.
 - **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
   log channel only; the bot doesn't store it.
 - **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
