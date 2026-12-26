@@ -1,7 +1,7 @@
 # Module tests and videos
 
 Live tests of every Forum Manager module on the Discord Manager Test Server, 26 December 2026. They were done with one
-test account (Admin role, not the server owner), on a server without premium. Each module has one video. All replies of the bot are embeds since then; the videos were recorded again to show that. Setting things
+test account (Admin role, not the server owner), on a server without premium. Each module has one video, which is also in its [guide](../guides.md). All replies of the bot are embeds since then; the videos were recorded again to show that. Setting things
 up (making a rule, a panel or a feed) was tested in the first round and isn't in every video.
 
 **Passed** covers only what is listed. Anything that needs a second person was skipped.
