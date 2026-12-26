@@ -28,6 +28,11 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Staff groups.** With `/staff group`, the server owner decides which roles are staff, what they may do with the bot
   and in which channels. Without staff groups nothing changes: Discord permissions such as Manage Messages decide. This
   is part of the new **Moderation** module; switch it on with `/modules switch`.
+- **Cases.** `/warn`, `/timeout`, `/kick` and `/note` save a numbered case per server, post it to the moderation log and
+  tell the member by DM (not for notes). `/history` shows someone's cases and `/case` looks up, edits and deletes them.
+  `/case message` changes the DMs, and `/case require_reason` makes a reason mandatory. Part of the Moderation module.
+- **Points and escalation.** Every warning, timeout and kick gives a member points for 30 days. With `/escalation` you
+  choose what they're worth, and at how many points someone is timed out or kicked automatically.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows

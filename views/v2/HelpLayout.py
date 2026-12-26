@@ -22,6 +22,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"/config roles\n"
 		"```\n"
 		"The server owner can pick who is staff with `/staff group`.\n"
+		"Moderation: `/warn`, `/timeout`, `/kick`, `/note`, `/history`, `/case` and `/escalation`, once its module is on.\n"
 		"For server logs, switch on the Logging module with `/modules switch`, then use `/logging channel`.\n"
 		"The Utility module has `/afk`, `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo`.\n\n"
 		"### Forum posts\n"

@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 import discord
 
+from classes.support import Durations
+from data.enums.Cases import CASE_LABELS, SOURCE_LABELS
 from resources.configs.ConfigMapping import channels, log_channels, roles
 
 MAX_VALUE = 300
@@ -44,3 +46,50 @@ def setting_change(changes: dict, user_name: str | None) -> LogEntry :
 			shown = f"<#{shown}>" if name in channels + log_channels else f"<@&{shown}>" if name in roles else shown
 		lines.append(f"- `{key}`: {shown}")
 	return LogEntry("\n".join([*lines, "-# Turn this log off with `/config toggles`, key `LOG_CONFIG_CHANGES`."]))
+
+
+# == Cases (classes/moderation/Cases.py). No member is given, so the ignore lists never hide a case. ==
+
+def plain(text, room: int | None = None) -> str :
+	"""Text someone typed, on one line and without formatting, so it can't pose as another line of the entry."""
+	text = " ".join(str(text).split())
+	if room is not None and len(text) > room :
+		text = f"{text[:room]}…"
+	return discord.utils.escape_markdown(text)
+
+
+def case_facts(case) -> list[str] :
+	"""A case's facts, one per line, for the log and /case view."""
+	by = f"<@{case.moderator_id}>" if case.moderator_id else f"{SOURCE_LABELS[case.source]} (automatic)"
+	lines = [f"**Member:** <@{case.member_id}> (`{case.member_id}`)", f"**By:** {by}"]
+	if case.duration :
+		lines.append(f"**Duration:** {Durations.describe(case.duration)}")
+	lines.append(f"**Reason:** {plain(case.reason or 'no reason given')}")
+	if case.evidence :
+		lines.append(f"**Evidence:** {', '.join(plain(line) for line in case.evidence.splitlines() if line.strip())}")
+	return lines
+
+
+def case_opened(case, file: tuple[str, bytes] | None = None) -> LogEntry :
+	return LogEntry("\n".join([f"**{CASE_LABELS[case.type]} · case #{case.number}**", *case_facts(case)]), file=file)
+
+
+def case_edited(case, by: discord.Member, old_reason: str | None, reason: str, evidence: str,
+                file: tuple[str, bytes] | None = None) -> LogEntry :
+	"""The old and new reason, and what evidence was added; empty for what stayed the same."""
+	lines = [f"✏️ {by.mention} changed case #{case.number} (<@{case.member_id}>)."]
+	if reason :
+		lines += [f"**Old reason:** {plain(old_reason or 'no reason given')}", f"**New reason:** {plain(reason)}"]
+	if evidence :
+		lines.append(f"**Evidence added:** {plain(evidence)}")
+	if file :
+		lines.append(f"**File added:** {plain(file[0])}")
+	return LogEntry("\n".join(lines), file=file)
+
+
+def escalation_failed(member_id: int, points: int, action: str, problem: str) -> LogEntry :
+	return LogEntry(f"⚠️ <@{member_id}> reached {points} points, but the {action} for that didn't happen: {problem}")
+
+
+def case_deleted(case, by: discord.Member) -> LogEntry :
+	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")

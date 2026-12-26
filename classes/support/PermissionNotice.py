@@ -46,6 +46,7 @@ PERMISSION_INFO = {
 	"manage_channels"       : ("Manage Channels", "copy forums and their tags"),
 	"manage_guild"          : ("Manage Server", "read server settings for the dashboard"),
 	"kick_members"          : ("Kick, Approve, and Reject Members", "remove members"),
+	"moderate_members"      : ("Timeout Members", "time members out"),
 	"create_instant_invite" : ("Create Invite", "generate an invite link for the dashboard"),
 }
 # The permissions the bot needs server-wide; the hourly check in ServerTasks reports any that are missing.
@@ -59,7 +60,7 @@ CORE_GUILD_PERMISSIONS = [
 	"manage_threads",
 ]
 # Discord only offers these on the server role, not in a channel's permission overrides.
-SERVER_ONLY_PERMISSIONS = {"kick_members", "manage_guild", "manage_roles"}
+SERVER_ONLY_PERMISSIONS = {"kick_members", "moderate_members", "manage_guild", "manage_roles"}
 
 
 def default_channel_perms(channel) -> list[str] :
@@ -132,7 +133,7 @@ class PermissionNotice :
 
 		# Tailor the fix steps to whether this is a channel-level or role-level problem.
 		# Only these depend on the role order; Manage Server or Manage Channels never do.
-		needs_hierarchy = any(p in ("manage_roles", "kick_members") for p in missing)
+		needs_hierarchy = any(p in ("manage_roles", "kick_members", "moderate_members") for p in missing)
 		# Name the role staff will actually see in the list; test and white-label bots aren't called BOT_NAME.
 		role_name = guild.self_role.name if guild.self_role else BOT_NAME
 		channel_perms = [perm for perm in missing if perm not in SERVER_ONLY_PERMISSIONS]

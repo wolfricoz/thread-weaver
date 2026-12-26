@@ -74,6 +74,17 @@ FORUM_STAFF = "forum.staff"
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(FORUM_STAFF, "act as staff in forums", MODERATORS_UP,
 	      ("manage_messages", "manage_guild", "manage_channels"), serverwide=True),
+	# Cases are about a member, not a channel, so channel overrides don't matter without groups.
+	Scope("cases.warn", "warn members", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),
+	Scope("cases.timeout", "time members out", MODERATORS_UP, ("moderate_members",), serverwide=True),
+	Scope("cases.kick", "kick members", SENIORS_UP, ("kick_members",), serverwide=True),
+	Scope("cases.note", "write notes about members", MODERATORS_UP, ("manage_messages", "moderate_members"),
+	      serverwide=True),
+	Scope("cases.view", "see cases and members' history", MODERATORS_UP, ("manage_messages", "moderate_members"),
+	      serverwide=True),
+	Scope("cases.edit", "edit cases", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),
+	Scope("cases.delete", "delete cases", SENIORS_UP, ("manage_guild",), serverwide=True),
+	Scope("cases.settings", "change the settings for cases and escalation", ADMINS, ("manage_guild",), serverwide=True),
 )}
 
 
