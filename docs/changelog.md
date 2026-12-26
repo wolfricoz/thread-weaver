@@ -192,6 +192,7 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   pinned messages stay. Check it with `/cleanup regex` and choose List, or Remove to stop it.
 - `/forum patterns` keeps your regex as you typed it. It used to change it to lower case, which turned `\S` into `\s`.
   Add such patterns again to repair them.
+- `/forum recover` opens the archived posts of the forum you pick. It used to skip every forum without "search" in its name.
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
 - The forum automod log no longer pings the people and roles it mentions.

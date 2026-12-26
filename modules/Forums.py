@@ -1,5 +1,4 @@
 import logging
-import re2 as re
 
 import discord
 
@@ -11,7 +10,7 @@ from discord_py_utilities.messages import send_message, send_response
 from classes.automation.common import Refused
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
-from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
+from classes.discordcontrollers.forum.ForumTaskActions import reopen_archived
 from classes.discordcontrollers.forum import ForumSettings, Nudge, Sla, Solved, TagRules, Templates
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
@@ -332,27 +331,38 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		await send_message(interaction.channel, embed=embed)
 
 	# === Utility (free/paid ) ===
-	@app_commands.command(name="recover", description="Recover archived posts")
+	@app_commands.command(name="recover", description="Opens the archived posts of a forum again")
 	@app_commands.checks.has_permissions(manage_channels=True)
 	async def recover(self, interaction: discord.Interaction, forum: ForumOption) :
-		"""Recover archived posts"""
-		await send_response(interaction, f"Recovering archived posts for {forum.name}, this may take some time.",
-		                    ephemeral=True)
-		archived_thread: discord.Thread
-		channel: discord.ForumChannel
-		regex = re.compile(f"(?i)search")
-		channels = [
-			channel
-			for channel in interaction.guild.channels
-			if channel.type == discord.ChannelType.forum and regex.search(channel.name)
-		]
-		for channel in channels :
-			logging.debug(f"[{BOT_NAME}] Checking {channel.name}")
-			config = ForumTransactions().get(channel.id)
-			if not config :
-				continue
-			forum = ForumTask(channel, config, self.bot)
-			Queue().add(forum.start())
+		"""
+		Opens the archived posts of the forum you pick again, also if the bot doesn't do that by itself
+		(`RESTORE_ARCHIVED` in `/config toggles`). Posts that were closed on purpose, such as solved ones, stay closed.
+		It stops when the server has 950 open threads, because Discord allows 1,000. Nothing is deleted.
+
+		Permissions:
+		- Manage channels
+		- The bot needs View Channel, Read Message History and Manage Threads in the forum
+		"""
+		if ConfigData().is_ignored(forum) :
+			await send_response(interaction, f"I ignore {forum.mention}. Use `/config ignore` to change that first.",
+			                    ephemeral=True)
+			return
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		mine = forum.permissions_for(interaction.guild.me)
+		if not (mine.view_channel and mine.read_message_history and mine.manage_threads) :
+			await interaction.followup.send(f"I need View Channel, Read Message History and Manage Threads in {forum.mention} "
+			                                f"to open its archived posts.", ephemeral=True)
+			return
+		count, full = await reopen_archived(forum)
+		if count :
+			text = f"Opening {count} archived post{'' if count == 1 else 's'} in {forum.mention}. This can take a while."
+		else :
+			text = f"Nothing was opened in {forum.mention}."
+			if not full :
+				text += " It has no archived posts, or they were closed on purpose."
+		if full :
+			text += " The server has too many open threads to open more: Discord allows 1,000."
+		await interaction.followup.send(text, ephemeral=True)
 
 	# TODO: Also copy over configurations like patterns, minimum character count, etc.
 	@app_commands.command(name="copy", description="Copy a forum with all settings!")

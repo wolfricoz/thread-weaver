@@ -1,10 +1,8 @@
 import logging
-from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import discord
-from discord import Thread
 from discord.ext import commands
 from discord_py_utilities.messages import send_message
 
@@ -18,6 +16,27 @@ from database.transactions.ForumThreadTransactions import ForumThreadTransaction
 from resources.configs.ConfigMapping import ConfigMapping
 
 
+MAX_ACTIVE_THREADS = 950  # Discord allows 1,000 per server; the rest is left for new threads
+
+
+async def reopen_archived(forum: discord.ForumChannel) -> tuple[int, bool] :
+	"""Queues the reopening of a forum's archived posts. Returns how many, and whether it stopped because the server
+	has too many open threads. Raises what Discord raises when the archived posts can't be read."""
+	active_threads: int = len(forum.guild.threads)
+	# Posts closed on purpose (solved, by their owner, by a rule) stay closed; only quiet ones are opened again.
+	closed = ForumThreadTransactions().closed_ids(forum.id)
+	count = 0
+	async for thread in forum.archived_threads(limit=None) :
+		if not thread.archived or thread.id in closed :
+			continue
+		if active_threads + count >= MAX_ACTIVE_THREADS :
+			logging.info(f"Too many threads in {forum.guild.name}, skipping")
+			return count, True
+		count += 1
+		Queue().add(thread.edit(archived=False))
+	return count, False
+
+
 # This needs to be completely overhauled.
 
 class ForumTask :
@@ -28,7 +47,6 @@ class ForumTask :
 		self.config: Forums = config
 		self.enabled_cleanups = [clean.key for clean in self.config.cleanup]
 		self.threads: list[discord.Thread] = forum.threads
-		self.archived: AsyncIterator[Thread] = forum.archived_threads(limit=None)
 		self.members: list[int] = [member.id for member in forum.guild.members]
 		self.bot = bot
 		expected = forum.guild.member_count or 0
@@ -54,22 +72,11 @@ class ForumTask :
 
 
 	async def recover_archived_posts(self) :
-		"""Loop through archived posts and send a reminder there."""
+		"""Opens archived posts again, unless the server switched that off."""
 		if not ConfigData().get_toggle(self.forum.guild.id, ConfigMapping.RESTORE_ARCHIVED, "ENABLED", "ENABLED"):
 			return
 		logging.info("recovering archived posts")
-		active_threads: int = len(self.forum.guild.threads)
-		# Posts closed on purpose (solved, by their owner, by a rule) stay closed; only quiet ones are opened again.
-		closed = ForumThreadTransactions().closed_ids(self.forum.id)
-
-		async for archived_thread in self.archived :
-			if not archived_thread.archived or archived_thread.id in closed :
-				continue
-			if active_threads >= 950:
-				logging.info(f"Too many threads in {self.forum.guild.name}, skipping")
-				return
-			active_threads += 1
-			Queue().add(archived_thread.edit(archived=False))
+		await reopen_archived(self.forum)
 
 	async def cleanup_forum(self, thread: discord.Thread) :
 		delete = False

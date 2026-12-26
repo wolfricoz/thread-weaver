@@ -64,7 +64,7 @@
     "/forum minimum_characters": "Adds/Removes a minimum character requirement for threads in the selected forums.\n\nPermissions:\n- Manage guild",
     "/forum duplicates": "Allow or disallow duplicate threads in the selected forums. Duplicate threads are threads with the same starter message content. This is determined on a user basis, so different users can create threads with the same content without being considered duplicates.\n\nPermissions:\n- Manage guild\n- Premium access",
     "/forum stats": "Get stats for a forum",
-    "/forum recover": "Recover archived posts",
+    "/forum recover": "Opens the archived posts of the forum you pick again, also if the bot doesn't do that by itself\n(`RESTORE_ARCHIVED` in `/config toggles`). Posts that were closed on purpose, such as solved ones, stay closed.\nIt stops when the server has 950 open threads, because Discord allows 1,000. Nothing is deleted.\n\nPermissions:\n- Manage channels\n- The bot needs View Channel, Read Message History and Manage Threads in the forum",
     "/forum copy": "Copy a forum with all settings!",
     "/forum copytags": "Copy a forum with all settings!",
     "/forum solved": "Sets up the solved workflow for the selected forums: finds (or offers to create) a Solved tag, and sets\nwhether solved posts are locked when they close.\n\nPermissions:\n- Manage guild",
