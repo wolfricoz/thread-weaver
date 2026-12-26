@@ -58,7 +58,7 @@ Toggle to put `[AFK]` in front of a member's nickname while they are away with `
 <h2>Channel lists</h2>
 
 ### IGNORED_CHANNELS
-Channels whose threads Forum Manager fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`.
+Channels whose threads Community Weaver fully ignores: no automod, reminders, thread pings, cleanup or archive recovery. Manage it with `/config ignore`.
 <h2>Server</h2>
 
 ### TIMEZONE

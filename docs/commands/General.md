@@ -35,7 +35,7 @@ nav_order: 16
 
 **Usage:** `/privacy`
 
-> Shows what data Forum Manager holds about you and how to have it removed.
+> Shows what data Community Weaver holds about you and how to have it removed.
 
 **Permissions:**
 - None, available to everyone.

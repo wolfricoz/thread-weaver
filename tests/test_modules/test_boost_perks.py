@@ -284,7 +284,7 @@ class TestSettings(PerkCase) :
 	async def test_unsafe_roles_are_refused(self) :
 		self.guild.channels = [channel := MagicMock(mention="<#9>")]
 		channel.overwrites_for.return_value = discord.PermissionOverwrite()
-		with self.assertRaisesRegex(Refused, "not below Forum Manager's") :
+		with self.assertRaisesRegex(Refused, "not below Community Weaver's") :
 			self.pick(GOLD, HIGH, by=self.owner)
 		self.roles[SHINY]._permissions = discord.Permissions(manage_messages=True).value
 		with self.assertRaisesRegex(Refused, "staff permissions") :

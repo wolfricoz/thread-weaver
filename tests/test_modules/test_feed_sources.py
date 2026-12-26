@@ -144,7 +144,7 @@ class TestRss(SourceCase) :
 		self.assertEqual(answer, {self.address : None})
 		headers = self.web.asked[0][1]
 		self.assertEqual((headers["If-None-Match"], headers["If-Modified-Since"], headers["User-Agent"]),
-		                 ('"5"', "Wed", "Forum Manager"))
+		                 ('"5"', "Wed", "Community Weaver"))
 
 	async def test_a_page_that_links_to_its_feed(self) :
 		self.web.pages["https://blog.example"] = self.web.pages["https://blog.example/"] = (

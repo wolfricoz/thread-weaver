@@ -6,7 +6,7 @@ nav_order: 2
 
 # All modules
 
-Everything Forum Manager does belongs to a module. You choose per server which ones are on:
+Everything Community Weaver does belongs to a module. You choose per server which ones are on:
 
 - `/setup` switches on what you pick, and asks what each module needs. You can run it again at any time.
 - `/modules list` shows them, and which are on.

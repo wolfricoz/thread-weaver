@@ -93,7 +93,7 @@ class TestPurge(NoticeCase) :
 		for days in (91, 400) :
 			self.channel.add(days, notice)
 			self.channel.add(days, "Bookclub 1: sam: warn", files=["error.txt"])
-		stay = {self.channel.add(89, notice), self.channel.add(91, "Forum Manager is now in 5 servers! It just joined:"),
+		stay = {self.channel.add(89, notice), self.channel.add(91, "Community Weaver is now in 5 servers! It just joined:"),
 		        self.channel.add(91, "Sentry event: `ab12` is my server's name, joined"),
 		        self.channel.add(91, notice, author=STAFF), self.channel.add(91, "look", author=STAFF, files=["error.txt"]),
 		        self.channel.add(91, notice, author=OTHER_BOT), self.channel.add(91, "", files=["report.txt"])}

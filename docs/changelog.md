@@ -6,7 +6,7 @@ nav_order: 9
 
 # Changelog
 
-A friendly summary of what's changed in Forum Manager. The newest version is at the top.
+A friendly summary of what's changed in Community Weaver. The newest version is at the top.
 
 > This page is maintained by hand. When you ship a new build, add a short, plain-language entry here so server owners
 > can see what's new.
@@ -15,6 +15,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 **New for everyone**
 
+- **New name.** Forum Manager is now called **Community Weaver**, because it does much more than forums. It is the same bot:
+  your settings stay, and you don't have to invite it again.
 - **Guided setup.** `/setup` gets the bot running in a few steps: pick *Forum community*, *Safety*, *Everything* or the
   modules you want, and it asks only what each one needs. You see what your choice does before anything is switched on,
   and at the end which permissions the bot still needs. You can also do it on the [dashboard](dashboard.md).

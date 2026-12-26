@@ -173,7 +173,7 @@ class ConfigData(metaclass=Singleton) :
 
 	def is_ignored(self, channel) -> bool :
 		"""
-		True if Forum Manager should leave this channel alone: it is listed in IGNORED_CHANNELS,
+		True if Community Weaver should leave this channel alone: it is listed in IGNORED_CHANNELS,
 		or it is a thread whose parent channel is.
 		"""
 		guild = getattr(channel, "guild", None)
