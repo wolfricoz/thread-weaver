@@ -23,7 +23,7 @@ from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, Base, ChannelSnapshots, ForumSolveCredits, ForumThreads, KeepAlive, \
-	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, \
+	ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, RolePanels, \
 	ScheduledActions, Staff  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
@@ -43,6 +43,7 @@ NOT_A_MEMBER = {
 	"solved_tag_id" : "a forum tag", "stale_tag_id" : "a forum tag",
 	"companion_message_id" : "the bot's own message",
 	"snapshot_id" : "a row in channel_snapshots",
+	"panel_id" : "a role panel",
 	"member_count" : "a number of members",
 }
 # Tables that hold a member's ID but aren't registered, with the reason. Prefer registering without an erase function.
@@ -80,6 +81,7 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    ChannelSnapshots(server_id=HERE, reason="daily", data=zlib.compress(snapshot.encode())),
 	    AfkStatus(server_id=HERE, user_id=member, message="lunch", missed="[[1, 2]]"),
 	    PermissionTemplates(server_id=HERE, name=f"t{offset}", overwrites="[]", created_by=member),
+	    RolePanels(server_id=HERE, channel_id=1, title="Pick", style="buttons", mode="normal", created_by=member),
 	    Staff(uid=member, role="dev"))
 	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
 	                reason="spam")

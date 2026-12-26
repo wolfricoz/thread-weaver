@@ -39,6 +39,7 @@ class Module :
 FORUMS = "FORUMS"
 MODERATION = "MODERATION"
 LOGGING = "LOGGING"
+ROLES = "ROLES"
 SAFETY = "SAFETY"
 UTILITY = "UTILITY"
 
@@ -50,6 +51,8 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	       "Forum automod, patterns, reminders, thread pings, keep-alive, clean-up and archive recovery.",
 	       covers=("Forums", "CleanUp", "ThreadAutoMod", "ForumTask", "ForumThreads", "SolvedPosts", "PostCommands",
 	               "KeepAliveCommands", "PostPromotion")),
+	Module(ROLES, "Roles", "Role panels: members pick their own roles with buttons or a dropdown.",
+	       covers=("RolePanelCommands",)),
 	Module(SAFETY, "Safety", "Channel permissions: copy them, set many at once, use templates, and undo.",
 	       covers=("PermissionCommands",)),
 	Module(LOGGING, "Logging", "Posts what happens on the server to your log channels.",

@@ -343,6 +343,43 @@ class AfkStatus(Base) :
 	nickname_changed: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class RolePanels(Base) :
+	"""A role panel: a message with buttons or a dropdown where members pick roles (section 05)."""
+	__tablename__ = "role_panels"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# Where it's posted, or will be. The message is empty until it's posted.
+	channel_id: Mapped[int] = mapped_column(BigInteger)
+	message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	title: Mapped[str] = mapped_column(String(200))
+	description: Mapped[str] = mapped_column(Text, default="")
+	# The values are in classes/roles/RolePicks.py.
+	style: Mapped[str] = mapped_column(String(20))
+	mode: Mapped[str] = mapped_column(String(20))
+	# Only in the mode "max".
+	max_roles: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# Members need this role to use the panel, in any mode.
+	required_role_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# The staff member who made it, who hears about it when a role on it no longer works.
+	created_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RolePanelOptions(Base) :
+	"""One role on a role panel, and what its button or menu line looks like (section 05)."""
+	__tablename__ = "role_panel_options"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	panel_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("role_panels.id", ondelete="CASCADE"), index=True)
+	role_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	label: Mapped[str] = mapped_column(String(80))
+	emoji: Mapped[str | None] = mapped_column(String(100), nullable=True)
+	description: Mapped[str | None] = mapped_column(String(100), nullable=True)
+	# From 1, without gaps.
+	position: Mapped[int] = mapped_column(BigInteger)
+
+	__table_args__ = (UniqueConstraint("panel_id", "role_id", name="role_panel_options_panel_id_role_id_unique"),)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)

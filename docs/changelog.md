@@ -48,6 +48,9 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   30 days, unless you cancel.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
+- **Role panels.** `/rolepanel` makes a message with buttons or a dropdown where members pick their own roles, up to 25 per
+  panel. A panel can allow one role, a number of roles, only adding or only removing, and can ask for a role first. Roles
+  with staff permissions can't be on a panel. This is the new **Roles** module; switch it on with `/modules switch`.
 - **Look things up.** `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo` show details that only you see. They are
   part of the new **Utility** module; switch it on with `/modules switch`.
 - **AFK.** `/afk` tells people who mention you that you're away. Your next message ends it and lists what you missed.
