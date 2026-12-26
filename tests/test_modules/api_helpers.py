@@ -41,10 +41,16 @@ class FakeGuild :
 		self.fetch_member = AsyncMock(side_effect=discord.NotFound(MagicMock(status=404), "Unknown Member"))
 		self.fetch_channel = AsyncMock(side_effect=discord.NotFound(MagicMock(status=404), "Unknown Channel"))
 		self.member_count = 3
+		self.self_role = None  # the role Discord makes for the bot
 
 	@property
 	def me(self) :
 		return self.get_member(BOT)
+
+	@property
+	def _members(self) :
+		"""What discord.Role.members reads."""
+		return {found.id : found for found in self.members}
 
 	@property
 	def owner(self) :
@@ -126,6 +132,7 @@ def member(guild, user_id, permissions, roles, bot=False) :
 	made.guild_permissions = permissions
 	made.roles = [guild.default_role, *roles]
 	made.top_role = max(made.roles)
+	made._roles = discord.utils.SnowflakeList([found.id for found in roles])
 	made.get_role = lambda i : discord.utils.get(made.roles, id=i)
 	guild.members.append(made)
 	return made

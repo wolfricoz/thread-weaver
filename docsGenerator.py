@@ -24,6 +24,7 @@ from resources.configs.ConfigMapping import (
     roles,
     safety_settings,
     server_settings,
+    staffmode_settings,
     toggles,
 )
 
@@ -228,6 +229,10 @@ nav_order: {nav}
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Safety</h2>")
             for c in safety_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Staff mode</h2>")
+            for c in staffmode_settings:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
 

@@ -72,6 +72,56 @@ Permissions:
 
 ---
 
+### `permissions temporary role`
+
+**Usage:** `/permissions temporary role <member> <role> <hours>`
+
+> The role comes off by itself, also if the bot was restarted. Roles with powerful permissions can't be given this way:
+use `/staffmode` for those. You can only give roles below your own highest role.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+- Manage Roles, for you and for the bot
+
+---
+
+### `permissions temporary channel`
+
+**Usage:** `/permissions temporary channel <channel> <target> <permission> <state> <hours>`
+
+> You see what would change first, and confirm it. Afterwards the permission goes back to what it was, also if the bot
+was restarted. If staff change it in the meantime, their change stays. `/permissions undo` works too.
+
+You can only hand out permissions you have in the channel yourself.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+
+---
+
+### `permissions temporary list`
+
+**Usage:** `/permissions temporary list`
+
+> The first to end is at the top.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+
+---
+
+### `permissions temporary end`
+
+**Usage:** `/permissions temporary end <which>`
+
+> The role comes off, or the permission goes back to what it was before.
+
+Permissions:
+- Administrator, or a staff group that may change channel permissions
+- For a role: Manage Roles
+
+---
+
 ### `copy`
 
 **Usage:** `/permissions copy <source> <target> <target_2> <target_3> <target_4> <target_5> <replace> <inside> <only>`

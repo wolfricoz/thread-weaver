@@ -2,6 +2,7 @@
 import discord
 
 from classes.safety import AntiNuke, Lockdown
+from classes.staffmode import Settings as StaffMode
 
 
 def why_not_off(member: discord.Member) -> str | None :
@@ -13,4 +14,6 @@ def why_not_off(member: discord.Member) -> str | None :
 		return why
 	if AntiNuke.is_on(member.guild.id) and member.id != member.guild.owner_id :
 		return "Anti-nuke is part of this module and it's on, so only the server owner can switch the module off."
+	if StaffMode.is_on(member.guild.id) and member.id != member.guild.owner_id :
+		return "Staff mode is part of this module and it's on, so only the server owner can switch the module off."
 	return None

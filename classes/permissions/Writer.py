@@ -44,6 +44,7 @@ from project.data import BOT_NAME
 
 # What kind of change it is (permission_changes.kind, at most 20 characters).
 COPY, SET, TEMPLATE, UNDO, LOCK, PANIC = "copy", "set", "template", "undo", "lock", "panic"
+TEMPORARY = "temporary"
 
 # From this many channels a change is big: normal lane, with progress messages.
 BIG_CHANGE = 10
