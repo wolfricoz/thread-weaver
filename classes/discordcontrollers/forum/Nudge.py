@@ -170,7 +170,7 @@ async def on_reopened(bot: discord.Client, thread_id: int) -> None :
 
 async def keep_open(interaction: discord.Interaction, post: ForumThreads) -> None :
 	"""The Keep open button."""
-	if interaction.user.id != post.owner_id and not Solved.is_staff(interaction.user) :
+	if interaction.user.id != post.owner_id and not Solved.is_staff(interaction.user, interaction.channel) :
 		await send_response(interaction, "Only the post's owner and staff can use this. Replying also keeps it open.",
 		                    ephemeral=True)
 		return

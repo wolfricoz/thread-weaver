@@ -46,7 +46,7 @@ class SolvedPosts(ModuleCog, Cog) :
 		await self.reopen_post(interaction, post)
 
 	async def start_solve(self, interaction: discord.Interaction, post: ForumThreads) :
-		if not Solved.can_mark(interaction.user, post) :
+		if not Solved.can_mark(interaction.user, post, interaction.channel) :
 			await send_response(interaction, "Only the post's author, staff and helpers can mark it solved.", ephemeral=True)
 			return
 		if post.solved_at is not None :
@@ -56,7 +56,7 @@ class SolvedPosts(ModuleCog, Cog) :
 		                    view=HelperSelect(interaction.channel, interaction.user), ephemeral=True)
 
 	async def reopen_post(self, interaction: discord.Interaction, post: ForumThreads) :
-		if not Solved.can_reopen(interaction.user, post) :
+		if not Solved.can_reopen(interaction.user, post, interaction.channel) :
 			await send_response(interaction, "Only the post's author and staff can reopen it.", ephemeral=True)
 			return
 		await interaction.response.defer(ephemeral=True)

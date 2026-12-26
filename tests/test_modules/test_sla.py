@@ -69,6 +69,8 @@ class SlaTestCase(unittest.TestCase) :
 		                             get_channel={CHANNEL : self.channel, FORUM : self.forum}.get,
 		                             get_thread=lambda i : next((t for t in self.forum.threads if t.id == i), None))
 		self.forum.guild = self.guild
+		for member in self.members.values() :  # the staff check reads the member's server
+			member.guild = self.guild
 		self.bot = SimpleNamespace(get_channel=self.guild.get_thread, get_guild=lambda i : self.guild)
 
 	def tearDown(self) :

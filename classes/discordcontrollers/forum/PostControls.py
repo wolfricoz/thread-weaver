@@ -36,8 +36,8 @@ class Result :
 	message: str
 
 
-def can_control(member: discord.Member, post: ForumThreads) -> bool :
-	return member.id == post.owner_id or Solved.is_staff(member)
+def can_control(member: discord.Member, post: ForumThreads, thread: discord.Thread | None = None) -> bool :
+	return member.id == post.owner_id or Solved.is_staff(member, thread)
 
 
 def _refused(action: str) -> Result :
@@ -61,7 +61,7 @@ async def _attempt(thread: discord.Thread, change: Awaitable) -> Result | None :
 
 
 async def rename(thread: discord.Thread, post: ForumThreads, by: discord.Member, title: str) -> Result :
-	if not can_control(by, post) :
+	if not can_control(by, post, thread) :
 		return _refused("rename")
 	title = " ".join(title.split())
 	if not title or len(title) > MAX_TITLE :
@@ -78,7 +78,7 @@ async def rename(thread: discord.Thread, post: ForumThreads, by: discord.Member,
 
 
 async def close(thread: discord.Thread, post: ForumThreads, by: discord.Member) -> Result :
-	if not can_control(by, post) :
+	if not can_control(by, post, thread) :
 		return _refused("close")
 	if thread.archived :
 		return Result(False, "This post is already closed.")
@@ -88,9 +88,9 @@ async def close(thread: discord.Thread, post: ForumThreads, by: discord.Member) 
 
 
 async def reopen(thread: discord.Thread, post: ForumThreads, by: discord.Member) -> Result :
-	if not can_control(by, post) :
+	if not can_control(by, post, thread) :
 		return _refused("reopen")
-	staff = Solved.is_staff(by)
+	staff = Solved.is_staff(by, thread)
 	if post.staff_locked and not staff :
 		return Result(False, "Staff locked this post, so only staff can reopen it.")
 	if thread.archived and post.form_filled is False and not staff :
@@ -115,7 +115,7 @@ async def reopen(thread: discord.Thread, post: ForumThreads, by: discord.Member)
 
 
 async def handover(thread: discord.Thread, post: ForumThreads, by: discord.Member, to: discord.abc.User) -> Result :
-	if not can_control(by, post) :
+	if not can_control(by, post, thread) :
 		return _refused("hand over")
 	if to.bot :
 		return Result(False, "A post can't be handed to a bot.")
@@ -128,7 +128,7 @@ async def handover(thread: discord.Thread, post: ForumThreads, by: discord.Membe
 
 
 async def lock(thread: discord.Thread, post: ForumThreads, by: discord.Member, locked: bool) -> Result :
-	if not Solved.is_staff(by) :
+	if not Solved.is_staff(by, thread) :
 		return Result(False, "Only staff can lock or unlock posts.")
 	if thread.locked == locked :
 		return Result(False, f"This post is already {'locked' if locked else 'unlocked'}.")

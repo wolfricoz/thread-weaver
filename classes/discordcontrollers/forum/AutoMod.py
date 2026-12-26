@@ -10,6 +10,7 @@ from discord import ForumChannel
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
+from classes.kernel import StaffScopes
 from classes.support.singleton import Singleton
 from data.enums.PatternTypes import ForumPatterns
 from database.transactions.ForumTransactions import ForumTransactions
@@ -76,7 +77,7 @@ class AutoMod(metaclass=Singleton) :
 		premium_status = AccessControl().is_premium(forum.guild.id)
 
 
-		action = self.is_staff(message.author)
+		action = self.is_staff(message.author, thread)
 		# logging.info(f"staff check disabled")
 		# check simple blacklist first, as this is the least resource intensive check, and if it hits, we can skip the more resource intensive regex checks.
 
@@ -282,11 +283,9 @@ class AutoMod(metaclass=Singleton) :
 				logging.warning(f"Action not recognized: {action}")
 				return True
 
-	def is_staff(self, member: discord.Member) -> str | None :
-		"""This checks if the member is a staff member."""
-		if member.guild_permissions.administrator or member.guild_permissions.manage_messages or member.guild_permissions.manage_guild or member.guild_permissions.manage_channels :
-			return AutoModActions.ALLOW
-		return None
+	def is_staff(self, member: discord.Member, channel: discord.abc.GuildChannel | discord.Thread | None = None) -> str | None :
+		"""Whether the member is forum staff here: by their staff group, or by Discord permission without groups."""
+		return AutoModActions.ALLOW if StaffScopes.has_scope(member, StaffScopes.FORUM_STAFF, channel) else None
 
 	async def check_duplicate(self, message, thread: discord.Thread, forum_channel: discord.ForumChannel) :
 		"""This checks if the message is a duplicate of a previous message in the thread."""

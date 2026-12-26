@@ -124,7 +124,7 @@ class WriterTestCase(unittest.IsolatedAsyncioTestCase) :
 		self.server = Server()
 		self.guild = self.server.guild
 		Queue().clear()
-		log = patch.object(Writer.ConfigUtils, "log_change", AsyncMock())
+		log = patch.object(Writer.LogRouter, "post")
 		self.log = log.start()
 		self.addCleanup(log.stop)
 
@@ -385,11 +385,13 @@ class TestRecord(WriterTestCase) :
 
 	async def test_logged_with_who_ran_it(self) :
 		await self.finish(self.writer(GENERAL).start())
-		self.log.assert_called_once_with(self.guild, {"Channel permissions" : "Read-only: 1 of 1 channel changed."},
-		                                 user_name=f"<@{STAFF}>")
+		self.log.assert_called_once()
+		guild, category, entry = self.log.call_args.args
+		self.assertEqual((guild, category), (self.guild, Writer.LogCategory.MODERATION))
+		self.assertIn(f"<@{STAFF}> changed channel permissions. Read-only: 1 of 1 channel changed.", entry.text)
 		self.assertIn(f"run by {STAFF}", self.server.reasons[0])
 		await self.finish(self.writer(VOICE, run_by=None).start())
-		self.assertEqual(self.log.call_args.kwargs["user_name"], Writer.BOT_NAME)
+		self.assertIn(Writer.BOT_NAME, self.log.call_args.args[2].text)
 
 	async def test_a_failure_halfway_is_recorded(self) :
 		for error, reason in ((http_error(403, discord.Forbidden), "doesn't allow"), (http_error(500), "error (500)"),
@@ -405,7 +407,7 @@ class TestRecord(WriterTestCase) :
 				row = self.row(job)
 				self.assertIn("2 of 3 channels changed. Not changed: #Voice (", row.summary)
 				self.assertIn(reason, row.summary)
-				self.assertEqual(self.log.call_args.args[1], {"Channel permissions" : row.summary})
+				self.assertIn(row.summary, self.log.call_args.args[2].text)
 				self.assertEqual(set(Snapshots.read(GUILD, row.snapshot_id).channels), {GENERAL, VOICE, FORUM})
 
 	async def test_the_bot_stopping_halfway_leaves_a_record(self) :

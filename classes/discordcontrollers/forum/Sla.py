@@ -40,7 +40,7 @@ def register(bot: discord.Client) -> None :
 def on_reply(message: discord.Message, post: ForumThreads) -> None :
 	"""A member wrote in a post: notes the first staff reply."""
 	if post.first_staff_reply_at is None and message.author.id != post.owner_id \
-			and isinstance(message.author, discord.Member) and Solved.is_staff(message.author) :
+			and isinstance(message.author, discord.Member) and Solved.is_staff(message.author, message.channel) :
 		ForumThreadTransactions().update(post.thread_id, first_staff_reply_at=message.created_at)
 
 
@@ -54,9 +54,9 @@ def is_late(post: ForumThreads, settings: Forums, now: datetime) -> bool :
 	return made >= settings.sla_since and made <= now - timedelta(hours=settings.sla_hours)
 
 
-def _by_staff(guild: discord.Guild, post: ForumThreads) -> bool :
-	owner = guild.get_member(post.owner_id)
-	return owner is not None and Solved.is_staff(owner)
+def _by_staff(forum: discord.ForumChannel, post: ForumThreads) -> bool :
+	owner = forum.guild.get_member(post.owner_id)
+	return owner is not None and Solved.is_staff(owner, forum)
 
 
 def next_digest(now: datetime) -> datetime :
@@ -78,7 +78,7 @@ def check_forum(bot: discord.Client, forum: discord.ForumChannel, settings: Foru
 			if post := track_existing(thread) :
 				posts[thread.id] = post
 	late = [post for post in posts.values() if not post.sla_alerted and is_late(post, settings, now)
-	        and not _by_staff(guild, post)]
+	        and not _by_staff(forum, post)]
 	for post in late :
 		Queue().add(alert(bot, guild, post.thread_id), priority=0)
 	return len(late)
@@ -90,7 +90,7 @@ async def _missed_reply(thread: discord.Thread, post: ForumThreads) -> bool :
 		if message.author.bot or message.author.id == post.owner_id :
 			continue
 		author = thread.guild.get_member(message.author.id)
-		if author is not None and Solved.is_staff(author) :
+		if author is not None and Solved.is_staff(author, thread) :
 			ForumThreadTransactions().update(post.thread_id, first_staff_reply_at=message.created_at)
 			return True
 	return False
@@ -140,7 +140,7 @@ async def digest(bot: discord.Client, action: Scheduler.Action) -> None :
 		for post in ForumThreadTransactions().for_forum(settings.id).values() :
 			# Open threads are in the cache; one that isn't was archived or deleted.
 			thread = guild.get_thread(post.thread_id)
-			if thread is not None and not thread.archived and is_late(post, settings, now) and not _by_staff(guild, post) :
+			if thread is not None and not thread.archived and is_late(post, settings, now) and not _by_staff(forum, post) :
 				waiting.append((thread, post))
 	channel = _channel(guild) if waiting else None
 	if channel is None :

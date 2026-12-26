@@ -39,6 +39,7 @@ class ConfigMapping(StrEnum) :
 
 	# === Module switches (classes/kernel/Modules.py; written by /modules, not /config) ===
 	MODULE_FORUMS = "MODULE_FORUMS"
+	MODULE_MODERATION = "MODULE_MODERATION"
 	MODULE_LOGGING = "MODULE_LOGGING"
 
 	# === Logging (section 04; written by /logging) ===

@@ -188,6 +188,22 @@ class KeepAlive(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class StaffGroups(Base) :
+	"""A role and its staff group: what it may do with the bot, and where (section 03)."""
+	__tablename__ = "staff_groups"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# moderator, senior or admin (classes/kernel/StaffScopes.py). Roles in one group share the next two columns.
+	group_name: Mapped[str] = mapped_column(String(32))
+	role_id: Mapped[int] = mapped_column(BigInteger)
+	# Comma-separated scope names the group may use.
+	commands: Mapped[str] = mapped_column(Text, default="")
+	# Comma-separated channel and category ids. NULL means everywhere; an empty value means nowhere.
+	channels: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+	__table_args__ = (UniqueConstraint("server_id", "role_id", name="staff_groups_server_id_role_id_unique"),)
+
+
 class ScheduledActions(Base) :
 	"""An action due at a time (classes/kernel/Scheduler.py). Survives restarts; removed once it has run."""
 	__tablename__ = "scheduled_actions"

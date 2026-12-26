@@ -118,6 +118,11 @@ ThreadParentOption = app_commands.Transform[
 	discord.ForumChannel | discord.TextChannel,
 	CachelessChannelTransformer(discord.ForumChannel, discord.TextChannel),
 ]
+# Where a staff group works: a forum or text channel, or every channel in a category.
+StaffChannelOption = app_commands.Transform[
+	discord.TextChannel | discord.ForumChannel | discord.CategoryChannel,
+	CachelessChannelTransformer(discord.TextChannel, discord.ForumChannel, discord.CategoryChannel),
+]
 # Every channel something can happen in, and categories for all their channels.
 AnyChannelOption = app_commands.Transform[
 	discord.abc.GuildChannel,
