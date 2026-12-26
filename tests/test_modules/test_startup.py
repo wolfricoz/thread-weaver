@@ -6,9 +6,10 @@ reading its syntax tree.
 import ast
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from classes.kernel import startup
+from classes.support.devroom import notify_dev
 
 MAIN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "main.py")
 
@@ -60,6 +61,38 @@ class TestMainWiring(unittest.TestCase) :
 		self.assertNotIn("await bot.tree.sync()", source)
 		self.assertLess(source.index("first_ready()"), source.index("bot.tree.sync()"),
 		                "the guard comes before the sync")
+
+
+class TestStartupNotice(unittest.IsolatedAsyncioTestCase) :
+	"""on_ready sends this notice before it syncs the commands, so it must never raise."""
+
+	async def send(self, environment: dict[str, str], bot: MagicMock) -> None :
+		with open(MAIN, encoding="utf-8") as file :
+			tree = ast.parse(file.read())
+		tree.body = [node for node in tree.body if getattr(node, "name", "") == "send_startup_notification"]
+		names = {"bot" : bot, "notify_dev" : notify_dev, "BOT_NAME" : "Forum Manager", "VERSION" : "1"}
+		exec(compile(tree, MAIN, "exec"), names)
+		with patch.dict(os.environ, environment), patch("classes.support.devroom.logging") :
+			if not environment :
+				os.environ.pop("DEVCHANNEL", None)
+			await names["send_startup_notification"]()
+
+	async def test_without_a_usable_dev_channel(self) :
+		for environment in ({}, {"DEVCHANNEL" : ""}, {"DEVCHANNEL" : "status"}) :
+			with self.subTest(environment) :
+				bot = MagicMock(guilds=[])
+				await self.send(environment, bot)
+				bot.get_channel.assert_not_called()
+
+	async def test_goes_to_the_dev_channel_and_survives_a_failure(self) :
+		for error in (None, RuntimeError("Missing Access")) :
+			with self.subTest(error) :
+				bot = MagicMock(guilds=[1, 2])
+				bot.get_channel.return_value.send = AsyncMock(side_effect=error)
+				await self.send({"DEVCHANNEL" : "123"}, bot)
+				bot.get_channel.assert_called_once_with(123)
+				bot.get_channel.return_value.send.assert_awaited_once_with(
+					"Forum Manager version 1 is in 2 servers and has started up successfully!")
 
 
 if __name__ == "__main__" :

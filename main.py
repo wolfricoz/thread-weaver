@@ -5,7 +5,6 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from discord_py_utilities.messages import send_message
 from fastapi import FastAPI
 
 import discord
@@ -137,11 +136,8 @@ for router in api.__all__ :
 
 
 async def send_startup_notification() :
-	dev_channel = bot.get_channel(int(env('DEVCHANNEL', 0)))
-	if dev_channel is None :
-		logging.warning(f"Dev channel {env('DEVCHANNEL', 0)} not found")
-		return
-	await send_message(dev_channel, f"{BOT_NAME} version {VERSION} is in {len(bot.guilds)} servers and has started up successfully!")
+	# notify_dev never raises, so a missing, empty or wrong DEVCHANNEL can't keep on_ready from syncing the commands.
+	await notify_dev(bot, f"{BOT_NAME} version {VERSION} is in {len(bot.guilds)} servers and has started up successfully!")
 
 
 @bot.event
