@@ -26,7 +26,7 @@ from classes.roles import RolePanels, RolePicks
 from classes.safety import AntiNuke, Lockdown, RaidDetection, Settings
 from classes.staffmode import Checks as StaffModeChecks
 from classes.support.PermissionNotice import CORE_GUILD_PERMISSIONS, describe_permission
-from classes.tickets import Panels
+from classes.tickets import Panels, TranscriptSettings
 from classes.utility import LockSchedules, Sticky
 from database.transactions.AutoModRuleTransactions import AutoModRuleTransactions
 from database.transactions.AutoresponderTransactions import AutoresponderTransactions
@@ -248,6 +248,8 @@ def tickets(guild: discord.Guild) -> Iterator[Check] :
 	for panel in TicketTransactions().panels(guild.id) :
 		if panel.message_id :
 			yield picked(guild, f"Ticket panel {panel.id}", panel.channel_id, Panels.POST_PERMISSIONS, "/ticket panel post")
+	if TranscriptSettings.available() and (where := TranscriptSettings.channel_of(guild)) :
+		yield said("Ticket transcripts", TranscriptSettings.channel_problem(where), channel=where)
 
 
 @checks_for(Modules.FEEDS)

@@ -93,7 +93,7 @@ class Gdpr(GroupCog, name="gdpr", description="See the data stored about you, or
 	@staticmethod
 	def _question(sections: list[Section]) -> str :
 		def build(details: bool) -> str :
-			lines = [f"**Delete your data?**\n{BOT_NAME} deletes this after {Removal.GRACE_DAYS} days, on every server. "
+			lines = [f"**Delete your data?**\n{BOT_NAME} deletes this after {Removal.days_left()} days, on every server. "
 			         f"Until then you can cancel."]
 			for section in sections :
 				if section.to_erase :

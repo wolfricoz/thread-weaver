@@ -131,6 +131,44 @@ Permissions:
 
 ---
 
+### `ticket transcripts settings`
+
+**Usage:** `/ticket transcripts settings <channel> <stored> <dm> <no_channel>`
+
+> This isn't available yet.
+
+When a ticket closes, I make a transcript: one file with everything that was said and the images, that opens in a
+browser. It is stored for the period you pick, posted in a channel if you want, and sent to the member. In modmail, the
+member's copy never has your internal notes.
+
+Transcripts are stored for 2 years if you don't pick anything, and for 5 years at most, or 10 years with premium.
+Members are told how long when they open a ticket, so a longer period only counts for new tickets. A shorter one also
+counts for the transcripts you have, but none of those is deleted in the first 30 days. When premium ends, the limit is
+5 years again, in the same way. Use it without options to see the settings.
+
+Permissions:
+- Manage Server, or a staff group that can set up tickets
+
+---
+
+### `ticket transcripts review`
+
+**Usage:** `/ticket transcripts review`
+
+> This isn't available yet.
+
+When a member uses `/gdpr removal`, the transcripts of their tickets are deleted too, within a month. You are told in
+your moderation log and the server's owner by DM. Here you can mark the ones you need, with the reason: evidence for
+moderation, a dispute or legal claim, or another reason that you write down. The member is told what you keep and why.
+
+A transcript of a ticket that the evidence of a moderation case names, such as `ticket #12`, is kept by itself. You can
+let it go here. What you keep is still deleted when the time that you store transcripts is over.
+
+Permissions:
+- Manage Server, or the staff role of that kind of ticket. Not for your own tickets, unless you own the server.
+
+---
+
 ### `close`
 
 **Usage:** `/ticket close <reason>`

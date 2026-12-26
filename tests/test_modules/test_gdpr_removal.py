@@ -159,6 +159,16 @@ class TestErasing(RemovalCase) :
 		purge.assert_awaited_once()
 
 
+class TestDeadline(unittest.TestCase) :
+
+	def test_30_days_but_never_more_than_a_month(self) :
+		for asked, due in (((2026, 1, 1), (2026, 1, 31)), ((2026, 1, 31), (2026, 2, 28)), ((2028, 1, 30), (2028, 2, 29)),
+		                   ((2026, 2, 10), (2026, 3, 10)), ((2026, 2, 28), (2026, 3, 28)), ((2026, 4, 5), (2026, 5, 5)),
+		                   ((2026, 12, 15), (2027, 1, 14))) :
+			with self.subTest(asked=asked) :
+				self.assertEqual(Removal.deadline(datetime(*asked, 9, tzinfo=timezone.utc)), datetime(*due, 9, tzinfo=timezone.utc))
+
+
 class TestAskingAndCancelling(RemovalCase) :
 
 	def interaction(self, user=None) :
@@ -188,7 +198,8 @@ class TestAskingAndCancelling(RemovalCase) :
 		when = Removal.pending(ME)
 		self.assertIn(when, press.edit_original_response.call_args.kwargs["content"])
 		planned = GdprTransactions().pending(ME).purge_at
-		self.assertAlmostEqual((planned - datetime.now(timezone.utc)).total_seconds(), 30 * 86400, delta=600)
+		self.assertAlmostEqual(planned.timestamp(), Removal.deadline(datetime.now(timezone.utc)).timestamp(), delta=600)
+		self.assertIn(f"after {Removal.days_left()} days", text)
 
 		text, view = await self.command()
 		self.assertIsInstance(view, CancelRemoval)

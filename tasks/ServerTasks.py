@@ -14,6 +14,7 @@ from database.transactions.ServerTransactions import ServerTransactions
 
 
 class ServerTasks(Cog) :
+	bot: Bot | None = None
 
 	def __init__(self, bot: Bot) :
 		self.bot = bot
@@ -93,7 +94,7 @@ class ServerTasks(Cog) :
 			logging.error(f"Failed to enforce data retention policy: {e}", exc_info=True)
 		# Members who asked for erasure (/gdpr removal) and whose 30 days are over.
 		try :
-			await Removal.purge_due()
+			await Removal.purge_due(bot=self.bot)
 		except Exception as e :
 			logging.error(f"Failed to carry out data removals: {e}", exc_info=True)
 
