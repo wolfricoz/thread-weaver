@@ -153,6 +153,12 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   `/staffmode delete` hides a channel and deletes it after 24 hours; until then the owner or an approver can undo it.
 - **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
 - **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
+- **Server networks.** `/network create` links up to 25 servers that you own. Only the home server needs premium.
+  `/network rolesync add` lets a role in the home server give a role in another one, and takes it away again when a member
+  loses the role or leaves the home server. Members can be asked to verify in the other server first, with
+  `/network verified`; roles that make someone staff can't be synced. `/network announce` posts one announcement in every
+  server that picked a channel with `/network channel`, after a preview and with other words per server if you like. This
+  is the new **Networks** module; switch it on with `/modules switch` in each server. For a shared ban list, use Banwatch.
 - **More feeds.** Up to 50 feeds, checked every 5 minutes. Without premium the 5 oldest go on, and the rest wait.
 
 **Fixed**

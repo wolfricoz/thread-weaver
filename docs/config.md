@@ -162,6 +162,13 @@ Where the weekly digest is posted, every Monday at 09:00 in the server's time zo
 
 ### MODMAIL_ANONYMOUS
 Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.
+<h2>Server networks</h2>
+
+### NETWORK_VERIFIED_ROLE
+Premium: the role that members need before they get roles from the server network. Pick the one that your verification bot gives. If it is deleted, nobody gets synced roles until you pick another one. Set it with `/network verified`; only the server owner can.
+
+### NETWORK_ANNOUNCE_CHANNEL
+Premium: where announcements from the server network are posted in this server. Without it, this server gets none. Set it with `/network channel`.
 <h2>Safety</h2>
 
 ### SAFETY_ALERT_CHANNEL

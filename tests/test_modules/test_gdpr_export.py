@@ -25,8 +25,9 @@ from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
 	BoosterRoles, Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
-	RolePanels, SavedEmbeds, ScheduledActions, Staff, StaffModeApproverGrants, StaffModePendingDeletes, \
-	StaffModeSessions, StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets  # noqa: E402
+	RolePanels, RoleSyncPairs, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Staff, \
+	StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StarboardEntries, SuggestionVotes, \
+	Suggestions, Tags, TicketTypes, Tickets  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
@@ -53,6 +54,8 @@ NOT_A_MEMBER = {
 	"channel_id" : "a channel", "message_id" : "the bot's own message",
 	"staff_role_id" : "a role", "parent_id" : "a channel",
 	"old_channel_id" : "a channel", "new_channel_id" : "a channel",
+	"network_id" : "a server network", "home_server_id" : "a server", "target_server_id" : "a server",
+	"home_role_id" : "a role", "target_role_id" : "a role",
 	"type_id" : "a ticket type", "controls_id" : "the bot's own message",
 	"extends_id" : "a row in staff_mode_sessions",
 }
@@ -105,6 +108,13 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    AutomodInfractions(server_id=HERE, member_id=member, rule_type="forum_length", action="delete", channel_id=17),
 	    CountingChannels(channel_id=thread, server_id=HERE, mode="reset", last_counter_id=member),
 	    Staff(uid=member, role="dev"))
+	home = 17600 + offset
+	ServerTransactions().add(home, "", "Home", 5, "", True)
+	network = ServerNetworks(name="Shops", owner_id=member, home_server_id=home)
+	add(network)
+	add(ServerNetworkMembers(network_id=network.id, server_id=home, added_by=member))
+	add(RoleSyncPairs(network_id=network.id, home_role_id=home + 1, target_server_id=home, target_role_id=2,
+	                  created_by=member))
 	add(ModmailBlocks(server_id=HERE, user_id=member, reason="Spam", blocked_by=other))
 	add(StaffModeSessions(server_id=HERE, member_id=member, reason="Tidy up", minutes=60, status="ended", requested_at=NOW,
 	                      approved_by=other, started_at=NOW, ends_at=NOW, ended_at=NOW, ended_by=other,

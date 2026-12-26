@@ -21,6 +21,7 @@ from resources.configs.ConfigMapping import (
     engagement_settings,
     log_channels,
     log_ignore_lists,
+    network_settings,
     roles,
     safety_settings,
     server_settings,
@@ -225,6 +226,10 @@ nav_order: {nav}
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Tickets</h2>")
             for c in ticket_settings:
+                configfile.write(f"\n\n### {c}\n"
+                                 f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
+            configfile.write("\n<h2>Server networks</h2>")
+            for c in network_settings:
                 configfile.write(f"\n\n### {c}\n"
                                  f"{docs.get(c, 'This config option is missing documentation, let the devs know!')}")
             configfile.write("\n<h2>Safety</h2>")

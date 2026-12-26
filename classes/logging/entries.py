@@ -13,6 +13,7 @@ import discord
 from classes.permissions.Overrides import names_of
 from classes.support import Durations
 from classes.support.PermissionNotice import humanize_permission
+from classes.templating import fit
 from data.enums.AutoMod import Action, DONE_LABELS
 from data.enums.Cases import CASE_LABELS, SOURCE_LABELS
 from resources.configs.ConfigMapping import channels, log_channels, roles
@@ -561,6 +562,26 @@ def channels_restored(run_by: int | None, channel_ids: list[int], failed: int) -
 
 def case_deleted(case, by: discord.Member) -> LogEntry :
 	return LogEntry(f"🗑️ {by.mention} deleted case #{case.number} ({CASE_LABELS[case.type]}, <@{case.member_id}>).")
+
+
+def left_network(server: str | None) -> LogEntry :
+	"""A server was taken out of its network, because it has another owner (classes/networks/Networks.py). `server` is its
+	name, for the log of the home server; None in the log of the server itself."""
+	which = f"**{plain(server)}**" if server else "This server"
+	return LogEntry(f"🔗 {which} was taken out of the server network, because it has another owner now. Roles that members "
+	                f"already have stay.")
+
+
+def announced(by: discord.Member, posted: int, total: int, details: list[str] = ()) -> LogEntry :
+	"""A network announcement was posted (classes/networks/Announcements.py). Never what it said. `details` is where it was
+	posted, if the sender couldn't be told."""
+	lines = [f"📣 {by.mention} posted a network announcement in {posted} of {total} servers.", *details]
+	return LogEntry(fit("\n".join(lines), 1800))
+
+
+def role_sync(text: str) -> LogEntry :
+	"""Something about role sync in a server network (classes/networks/RoleSync.py). `text` can't ping."""
+	return LogEntry(f"🔗 {text}")
 
 
 # == Automod hits (classes/automod/Engine.py). A hit that became a case is logged by the case. ==

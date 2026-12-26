@@ -891,6 +891,43 @@ class StaffModePendingDeletes(Base) :
 	state: Mapped[str] = mapped_column(String(10))
 
 
+class ServerNetworks(Base) :
+	"""Servers of one owner that are linked, with their home server (classes/networks/Networks.py)."""
+	__tablename__ = "server_networks"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	name: Mapped[str] = mapped_column(String(100))
+	owner_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The network goes with its home server's data, so the other servers aren't stuck in it.
+	home_server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), unique=True)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ServerNetworkMembers(Base) :
+	"""A server in a network, the home server too. A server is in one network at most."""
+	__tablename__ = "server_network_members"
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	network_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("server_networks.id", ondelete="CASCADE"), index=True)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), unique=True)
+	added_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RoleSyncPairs(Base) :
+	"""A role in a network's home server that gives a role in another one (classes/networks/RoleSync.py)."""
+	__tablename__ = "role_sync_pairs"
+	__table_args__ = (UniqueConstraint("home_role_id", "target_role_id"),)
+	id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+	network_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("server_networks.id", ondelete="CASCADE"), index=True)
+	home_role_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Not to servers.id: when a server is taken out of the network, its pairs go too.
+	target_server_id: Mapped[int] = mapped_column(
+		BigInteger, ForeignKey("server_network_members.server_id", ondelete="CASCADE"), index=True)
+	target_role_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	created_by: Mapped[int] = mapped_column(BigInteger)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
