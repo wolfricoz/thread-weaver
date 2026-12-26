@@ -14,7 +14,7 @@ from classes.kernel.ConfigData import ConfigData
 from classes.utility import Afk
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, ChannelSnapshots, Config, ForumSolveCredits, ForumThreads, GdprRemovals, \
-	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, ScheduledActions, Servers, Staff
+	KeepAlive, ModCaseEdits, ModCases, PermissionChanges, PermissionTemplates, ScheduledActions, Servers, Staff
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
 from resources.configs.ConfigMapping import ConfigMapping
@@ -244,6 +244,21 @@ def _snapshots(user_id: int) -> list[Record] :
 register("Channel backups", _snapshots, None, tables=("channel_snapshots",),
          on_removal="They are deleted after 7 days by themselves. New ones only name you while a channel on Discord has "
                     "permissions set for you.")
+
+
+# == Things staff made ==
+
+def _made(title: str, one: str, model, nobody: int | None = None) -> None :
+	"""Registers a table whose `created_by` says who made a row. The row is the server's and stays; the name goes."""
+	register(title, lambda user_id : [
+		Record(f"You made the {one} {row.name}", row.server_id)
+		for row in GdprTransactions().rows(select(model).where(model.created_by == user_id).order_by(model.id))],
+	         lambda user_id : GdprTransactions().apply(
+		         update(model).where(model.created_by == user_id).values(created_by=nobody)),
+	         tables=(model.__tablename__,), on_removal="They stay on the server, without your name.")
+
+
+_made("Permission templates", "permission template", PermissionTemplates, NOBODY)
 
 
 # == The bot itself ==

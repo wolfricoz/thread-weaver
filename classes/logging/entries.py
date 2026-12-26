@@ -48,6 +48,12 @@ def setting_change(changes: dict, user_name: str | None) -> LogEntry :
 	return LogEntry("\n".join([*lines, "-# Turn this log off with `/config toggles`, key `LOG_CONFIG_CHANGES`."]))
 
 
+def permission_template(user_id: int, action: str, name: str) -> LogEntry :
+	"""A permission template that was created, changed or deleted (/permissions template)."""
+	shown = discord.utils.escape_markdown(one_line(name))
+	return LogEntry(f"🔐 <@{user_id}> {action} the permission template **{shown}**.")
+
+
 # == What entries are made of ==
 
 # Longer message texts are cut in the entry and posted in full as a file.
@@ -189,6 +195,8 @@ def data_removal(user, what: list[str], when: str) -> LogEntry :
 
 def data_removal_cancelled(user) -> LogEntry :
 	return LogEntry(f"🧹 {who(user)} cancelled their request to have their data deleted.")
+
+
 # == Cases (classes/moderation/Cases.py). No member is given, so the ignore lists never hide a case. ==
 
 def plain(text, room: int | None = None) -> str :

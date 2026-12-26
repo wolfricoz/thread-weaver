@@ -35,6 +35,10 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   choose what they're worth, and at how many points someone is timed out or kicked automatically.
 - **Server logs.** The Logging module (`/modules switch`) posts logs to one channel, or to a channel per kind of log.
   Set it up with `/logging channel`; `/logging ignore` leaves channels, roles, members or bots out.
+- **Channel permissions.** `/permissions` copies permissions between channels, syncs channels to their category and
+  applies templates: *read-only*, *staff-only*, *hidden* or your own. You see what would change before it happens, and
+  `/permissions undo` puts the last change back for up to 7 days. For Administrators, and staff groups the server owner
+  allows. This is part of the new **Safety** module; switch it on with `/modules switch`.
 - **Message log.** Deleted and edited messages, with their text if the bot saw them recently. The text is posted in your
   log channel only; the bot doesn't store it.
 - **Member log.** Members joining, leaving, being kicked or banned, and changes to nicknames, roles and timeouts. Give the
@@ -54,6 +58,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 
 **New for premium servers**
 
+- **Permissions in bulk.** `/permissions set` changes permissions on many channels at once, picked by category, type or
+  name.
 - **Reply times.** `/forum sla` tells staff when a post waits too long for a staff reply, with a daily list.
 - **Promotion.** `/promote`, or right-click a message and pick *Promote post*, shows a post in another channel or forum.
 
