@@ -245,6 +245,19 @@ class PermissionChanges(Base) :
 	undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class AfkStatus(Base) :
+	"""A member who is away (classes/utility/Afk.py). Deleted when they're back or leave the server."""
+	__tablename__ = "afk_status"
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True)
+	user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	message: Mapped[str] = mapped_column(String(200), default="")
+	since: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	# JSON: [channel id, message id] of the messages that mentioned them, at most 20.
+	missed: Mapped[str] = mapped_column(Text, default="[]")
+	# Whether the bot put [AFK] in front of their nickname, or was about to.
+	nickname_changed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
