@@ -25,6 +25,7 @@ import discord
 
 from classes.kernel import Modules, Scheduler
 from classes.kernel.ConfigData import ConfigData
+from classes.kernel.EmbedReplies import text_of
 from classes.kernel.Queue import Queue
 from classes.support.PermissionNotice import PermissionNotice
 from database.database import StarboardEntries
@@ -224,7 +225,7 @@ def may_show(source, board: discord.TextChannel) -> bool :
 # == What a copy looks like ==
 
 def build(message: discord.Message, source, emoji: str, stars: int) -> tuple[str, discord.Embed] :
-	embed = discord.Embed(description=message.content or None, colour=GOLD, timestamp=message.created_at)
+	embed = discord.Embed(description=text_of(message) or None, colour=GOLD, timestamp=message.created_at)
 	embed.set_author(name=message.author.display_name[:256], icon_url=message.author.display_avatar.url)
 	image = first_image(message)
 	if image :
@@ -245,7 +246,7 @@ def first_image(message: discord.Message) -> str | None :
 	for attachment in message.attachments :
 		if (attachment.content_type or "").startswith("image/") and not attachment.is_spoiler() :
 			return attachment.url
-	if "||" in message.content :  # the picture can belong to a hidden link
+	if "||" in text_of(message) :  # the picture can belong to a hidden link
 		return None
 	for embed in message.embeds :
 		if url := embed.image.url or (embed.thumbnail.url if embed.type in ("image", "gifv") else None) :

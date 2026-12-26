@@ -27,6 +27,7 @@ import discord
 
 from classes.automation.Triggers import Trigger
 from classes.kernel import StaffScopes
+from classes.kernel.EmbedReplies import split
 from classes.kernel.Queue import Queue
 from classes.logging import entries
 from classes.logging.LogRouter import LogCategory, LogRouter
@@ -72,12 +73,13 @@ class Filters :
 	before: datetime | None = None
 
 	def match(self, message: discord.Message) -> bool :
+		content, embeds = split(message)
 		return ((self.user_id is None or message.author.id == self.user_id)
 		        and (not self.bots or message.author.bot)
-		        and all(trigger is None or trigger.matches_text(message.content) for trigger in (self.text, self.regex))
+		        and all(trigger is None or trigger.matches_text(content) for trigger in (self.text, self.regex))
 		        and (not self.attachments or bool(message.attachments))
-		        and (not self.links or LINK.search(message.content) is not None)
-		        and (not self.embeds or bool(message.embeds)))
+		        and (not self.links or LINK.search(content) is not None)
+		        and (not self.embeds or bool(embeds)))
 
 	def describe(self) -> str :
 		"""For the moderation log. Not the text or regex itself: staff may have copied it from a message."""
@@ -142,7 +144,7 @@ async def find(channel, filters: Filters, limit: int) -> Found :
 
 
 def _example(message: discord.Message) -> str :
-	text = " ".join(message.content.split())
+	text = " ".join(split(message)[0].split())
 	text = f"{text[:EXAMPLE_LENGTH]}…" if len(text) > EXAMPLE_LENGTH else text or "(no text)"
 	return (f"- {discord.utils.format_dt(message.created_at, 'R')} {message.author.mention}: "
 	        f"{discord.utils.escape_mentions(discord.utils.escape_markdown(text))}")

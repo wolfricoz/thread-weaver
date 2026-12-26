@@ -39,6 +39,7 @@ from dotenv import load_dotenv
 
 from data.env.loader import env
 from project.data import BOT_NAME
+from classes.kernel.AccessControl import PremiumOnly
 from classes.kernel.Modules import ModuleDisabled
 
 # We load 'main.env' so logging can start using any environment values that might be used
@@ -301,8 +302,8 @@ class Logging(commands.Cog) :
 		and otherwise sends a traceback to the staff-only AUDIT channel.
 		"""
 		formatted_data = self._format_options(interaction)
-		# A CheckFailure too, but with its own message: the command's module is switched off here.
-		if isinstance(error, ModuleDisabled) :
+		# CheckFailures too, but with their own message: the command's module is off here, or the server has no premium.
+		if isinstance(error, (ModuleDisabled, PremiumOnly)) :
 			return await self.on_fail_message(interaction, str(error))
 		if isinstance(error, CheckFailure) :
 			return await self.on_fail_message(interaction, "You do not have permission.")

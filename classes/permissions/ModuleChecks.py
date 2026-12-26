@@ -41,7 +41,7 @@ from database.transactions.TicketTransactions import TicketTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
 POST = ["view_channel", "send_messages"]
-LOG = [*POST, "attach_files"]
+LOG = [*POST, "embed_links", "attach_files"]
 FORUM = ["view_channel", "read_message_history", "send_messages_in_threads", "embed_links", "manage_messages",
          "manage_threads"]
 KEEP_OPEN = ["view_channel", "manage_threads"]

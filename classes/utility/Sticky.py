@@ -36,6 +36,7 @@ from classes.automation.Actions import typed_reply
 from classes.automation.common import Refused
 from classes.kernel import Modules
 from classes.kernel.AccessControl import AccessControl
+from classes.kernel.EmbedReplies import split
 from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import MANAGE_STICKY, has_scope
 from classes.support.PermissionNotice import PermissionNotice
@@ -304,8 +305,11 @@ async def _take_away(channel: discord.TextChannel, row: StickyMessages) -> bool 
 
 
 def _is_copy(message: discord.Message, guild: discord.Guild, row: StickyMessages) -> bool :
-	return message.author.id == guild.me.id and message.flags.suppress_notifications \
-		and message.content == row.text and bool(message.embeds) == bool(row.embed_id)
+	if message.author.id != guild.me.id or not message.flags.suppress_notifications :
+		return False
+	# As it was sent, or as it is: a saved embed can look like a text of the bot.
+	return any(text == row.text and bool(embeds) == bool(row.embed_id)
+	           for text, embeds in (split(message), (message.content, message.embeds)))
 
 
 async def _delete(channel: discord.TextChannel, message_id: int) -> bool :

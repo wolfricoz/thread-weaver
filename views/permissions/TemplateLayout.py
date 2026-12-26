@@ -98,5 +98,5 @@ class TemplateLayout(PermissionPanel) :
 
 	async def _close(self, interaction: discord.Interaction, text: str) -> None :
 		self.clear_items()
-		self.add_item(discord.ui.TextDisplay(text))
+		self.add_item(discord.ui.Container(discord.ui.TextDisplay(text), accent_colour=discord.Colour.purple()))
 		await interaction.response.edit_message(view=self)

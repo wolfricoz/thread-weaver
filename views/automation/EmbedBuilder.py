@@ -195,8 +195,8 @@ class EmbedBuilder(discord.ui.View) :
 		try :
 			self.save(self.draft)
 		except Refused as refused :
-			await interaction.response.edit_message(content=fit(f"❌ {refused}\n{self.text()}"), view=self)
+			await interaction.response.edit_message(content=fit(f"❌ {refused}\n{self.text()}"), embed=self.shown, view=self)
 			return
 		self.stop()
 		await interaction.response.edit_message(
-			content=f"Saved as `{self.name}`. Post it with `/embed post`.", view=None)
+			content=f"Saved as `{self.name}`. Post it with `/embed post`.", embed=self.shown, view=None)

@@ -16,6 +16,7 @@ from sentry_sdk.integrations.logging import LoggingIntegration
 from sqlalchemy.orm import Session
 
 import api
+from classes.kernel import EmbedReplies
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import KeyNotFound
 from classes.kernel.Queue import Queue
@@ -98,6 +99,10 @@ MESSAGE_CACHE = 10_000
 # Sharded like the sister bots: 5 shards, 1 while DEBUG is TRUE.
 bot = commands.AutoShardedBot(command_prefix="fm?", case_insensitive=False, intents=intents, activity=activity,
                               shard_count=shard_count(), max_messages=MESSAGE_CACHE)
+
+
+# From here on, everything the bot says is in an embed.
+EmbedReplies.install()
 
 
 # Api imports, this allows you to run the bot as an api if required. This is 100% optional.

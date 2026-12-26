@@ -10,6 +10,7 @@ from discord import app_commands
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from classes.kernel.AccessControl import PremiumOnly
 from database.database import SessionLocal, create_bot_database, drop_bot_database
 from modules.logs import Logging
 
@@ -38,6 +39,11 @@ class TestCommandErrors(unittest.TestCase) :
 	def test_a_refusal_is_private(self) :
 		self.failing(app_commands.CheckFailure())
 		self.interaction.response.send_message.assert_awaited_once_with("You do not have permission.", ephemeral=True)
+
+	def test_a_premium_command_is_refused_once(self) :
+		self.failing(PremiumOnly("Only for premium servers."))
+		self.interaction.response.send_message.assert_awaited_once_with("Only for premium servers.", ephemeral=True)
+		self.interaction.followup.send.assert_not_awaited()
 
 	def test_after_a_defer_it_is_still_private(self) :
 		self.interaction.response.is_done.return_value = True

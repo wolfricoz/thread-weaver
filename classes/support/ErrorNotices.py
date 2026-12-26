@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
+from classes.kernel.EmbedReplies import text_of
 from classes.kernel.Queue import Queue
 from classes.support.devroom import audit_channel
 
@@ -34,7 +35,7 @@ def reference(event_id: str) -> str :
 
 def is_error_notice(message: discord.Message, bot_id: int) -> bool :
 	return message.author.id == bot_id and (
-			any(file.filename == FILE_NAME for file in message.attachments) or bool(_REFERENCE.search(message.content)))
+			any(file.filename == FILE_NAME for file in message.attachments) or bool(_REFERENCE.search(text_of(message))))
 
 
 def queue_purge(bot: discord.Client, days: int) -> int :

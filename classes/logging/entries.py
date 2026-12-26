@@ -3,7 +3,7 @@
 LogEntry is the shape; below it is one function per event that builds its text, so every place that logs the
 same event looks the same. Add yours here instead of writing the text where the event happens.
 
-An entry is plain text, one to a few lines. Nobody is ever pinged by it, so mentions (<@id>, <#id>) are fine.
+An entry is one to a few lines of text, which LogRouter posts as an embed. Nobody is ever pinged by it, so mentions (<@id>, <#id>) are fine.
 Text written by members goes through discord.utils.escape_markdown() first.
 """
 from dataclasses import dataclass

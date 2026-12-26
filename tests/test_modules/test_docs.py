@@ -6,6 +6,7 @@ import importlib
 import inspect
 import json
 import os
+import re
 import unittest
 from glob import glob
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -110,6 +111,31 @@ class TestDocs(unittest.TestCase) :
 		page = read("docs", "placeholders.md")
 		for name, text in (MESSAGE_PLACEHOLDERS | ThankYou.PLACEHOLDERS).items() :
 			self.assertIn(f"| `{{{name}}}` | {text} |", page)
+
+
+	def test_every_module_has_a_guide_with_its_video(self) :
+		overview, modules = read("docs", "guides.md"), read("docs", "modules.md")
+		names = [name.lower() for name in re.findall(r"^## (.+)$", modules, re.MULTILINE)]
+		self.assertEqual(sorted(names), sorted(os.path.basename(p)[:-3] for p in glob(os.path.join(ROOT, "docs/guides/*.md"))))
+		for name in names :
+			self.assertIn(f"](../videos/{name}.gif)", read("docs", "guides", f"{name}.md"))
+			for page in (overview, modules) :
+				self.assertIn(f"(guides/{name}.md)", page)
+
+	def test_guides_only_name_commands_that_exist(self) :
+		groups = {" ".join(name.split()[:n]) for name in self.names for n in (1, 2, 3)}
+		for path in glob(os.path.join(ROOT, "docs/guides/*.md")) :
+			with open(path, encoding="utf-8") as file :
+				named = set(re.findall(r"`(/[a-z_ ]+)`", file.read()))
+			self.assertEqual(named - groups, set(), os.path.basename(path))
+
+	def test_links_between_pages_work(self) :
+		for path in glob(os.path.join(ROOT, "docs/**/*.md"), recursive=True) :
+			with open(path, encoding="utf-8") as file :
+				links = re.findall(r"\]\(([^)#\s]+)", file.read())
+			for link in links :
+				if "://" not in link and not link.startswith("mailto:") :
+					self.assertTrue(os.path.exists(os.path.join(os.path.dirname(path), link)), f"{os.path.basename(path)}: {link}")
 
 
 class TestHelp(unittest.IsolatedAsyncioTestCase) :

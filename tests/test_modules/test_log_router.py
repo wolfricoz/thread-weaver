@@ -5,7 +5,9 @@ a log channel that is gone or closed neither breaks the caller nor is asked agai
 the test database; Discord is stubbed and the queue is drained by hand.
 """
 import asyncio
+import re
 import unittest
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -21,12 +23,14 @@ from classes.kernel import Modules  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Queue import Queue  # noqa: E402
 from classes.logging import LogRouter as router_module  # noqa: E402
-from classes.logging.LogRouter import CHANNEL_KEYS, LogCategory, LogRouter, MAX_PENDING, MAX_TEXT, split_text  # noqa: E402
+from classes.logging.LogRouter import CHANNEL_KEYS, COLOURS, LogCategory, LogRouter, MAX_EMBEDS_TEXT, MAX_PENDING, MAX_TEXT, \
+	split_text  # noqa: E402
 from classes.logging.entries import LogEntry  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Logging import LOG_KEYS, MAX_IGNORED, ServerLogs  # noqa: E402
 from resources.configs.ConfigMapping import ConfigMapping  # noqa: E402
 
+STAMP = re.compile(r"^<t:(\d+):d> <t:\1:T> ", re.M)
 GUILD, DEFAULT, OWN, OTHER = 1401, 14010, 14011, 14012
 
 
@@ -91,7 +95,12 @@ class LogTestCase(unittest.IsolatedAsyncioTestCase) :
 		self.fail("the queue never emptied")
 
 	def sent(self, channel_id) -> list[str] :
-		return [call.args[0] for call in self.channels[channel_id].send.call_args_list]
+		"""The text of every message: that of its embeds, or its own."""
+		return [self.text(call) for call in self.channels[channel_id].send.call_args_list]
+
+	@staticmethod
+	def text(call) -> str :
+		return "\n".join(embed.description for embed in call.kwargs["embeds"]) if "embeds" in call.kwargs else call.args[0]
 
 
 class TestRouting(LogTestCase) :
@@ -195,15 +204,15 @@ class TestCombining(LogTestCase) :
 		await self.drain()
 		messages = self.sent(DEFAULT)
 		self.assertLessEqual(len(messages), 6)
-		self.assertTrue(all(len(m) <= MAX_TEXT for m in messages))
-		self.assertEqual("\n".join(messages).split("\n"), lines, "nothing lost, in order")
+		self.assertTrue(all(len(m) <= MAX_EMBEDS_TEXT for m in messages))
+		self.assertEqual(STAMP.sub("", "\n".join(messages)).split("\n"), lines, "nothing lost, in order")
 
 	async def test_waiting_entries_are_capped_and_counted(self) :
 		for n in range(MAX_PENDING + 7) :
 			self.assertEqual(self.post("x"), n < MAX_PENDING)
 		await self.drain()
 		self.assertIn("7 more entries were left out", self.sent(DEFAULT)[-1])
-		self.assertEqual("\n".join(self.sent(DEFAULT)).split("\n").count("x"), MAX_PENDING)
+		self.assertEqual(STAMP.sub("", "\n".join(self.sent(DEFAULT))).split("\n").count("x"), MAX_PENDING)
 		self.assertEqual(LogRouter._outboxes, {})
 
 	async def test_logging_goes_on_after_the_queue_was_emptied(self) :
@@ -228,7 +237,7 @@ class TestCombining(LogTestCase) :
 		await self.drain()
 		call = self.channels[DEFAULT].send.call_args
 		self.assertEqual([f.filename for f in call.kwargs["files"]], ["a.txt", "b.txt"])
-		self.assertIn("c.txt is too big", call.args[0])
+		self.assertIn("c.txt is too big", self.text(call))
 
 	async def test_at_most_ten_files_a_message(self) :
 		for n in range(12) :
@@ -261,9 +270,82 @@ class TestCombining(LogTestCase) :
 		channel = self.channel(DEFAULT, attach_files=False)
 		self.post("one", file=("a.txt", b"a"))
 		await self.drain()
-		self.assertIn("one\n", channel.send.call_args.args[0])
+		self.assertIn("one\n", self.text(channel.send.call_args))
 		self.assertNotIn("files", channel.send.call_args.kwargs)
 		self.assertEqual(self.notify.await_args.kwargs["missing"], ["attach_files"])
+
+
+class TestEmbeds(LogTestCase) :
+
+	def setUp(self) :
+		super().setUp()
+		self.switch()
+		self.set(ConfigMapping.LOG_CHANNEL, DEFAULT)
+
+	async def test_every_entry_is_an_embed_in_the_colour_of_its_category(self) :
+		for category in LogCategory :
+			LogRouter.post(self.guild, category, LogEntry(f"about {category}"))
+		await self.drain()
+		self.channels[DEFAULT].send.assert_awaited_once()
+		call = self.channels[DEFAULT].send.call_args
+		self.assertEqual(call.args, ())
+		self.assertNotIn("suppress_embeds", call.kwargs, "it would hide them")
+		self.assertEqual([embed.description for embed in call.kwargs["embeds"]], [f"about {c}" for c in LogCategory])
+		self.assertEqual([embed.colour for embed in call.kwargs["embeds"]], [COLOURS[c] for c in LogCategory])
+		self.assertTrue(all(embed.timestamp for embed in call.kwargs["embeds"]))
+
+	async def test_a_burst_shares_embeds_within_a_category(self) :
+		for n in range(40) :
+			LogRouter.post(self.guild, LogCategory.MEMBERS if n < 20 else LogCategory.VOICE, LogEntry(str(n)))
+		await self.drain()
+		self.channels[DEFAULT].send.assert_awaited_once()
+		embeds = self.channels[DEFAULT].send.call_args.kwargs["embeds"]
+		self.assertEqual([STAMP.sub("", embed.description).split("\n") for embed in embeds],
+		                 [[str(n) for n in range(20)], [str(n) for n in range(20, 40)]])
+
+	async def test_entries_keep_the_time_they_were_logged(self) :
+		start = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+		for count in (3, 30) :  # an embed each, and one embed for all
+			with self.subTest(count), patch.object(router_module.discord.utils, "utcnow") as now :
+				times = [start + timedelta(minutes=n) for n in range(count)]
+				for when in times :
+					now.return_value = when
+					LogRouter.post(self.guild, LogCategory.SERVER, LogEntry("x"))
+				now.return_value = start + timedelta(days=1)  # sent much later
+				await self.drain()
+				embeds = self.channels[DEFAULT].send.call_args.kwargs["embeds"]
+				if count == 3 :
+					self.assertEqual([embed.timestamp for embed in embeds], times)
+				else :
+					self.assertEqual([int(unix) for unix in STAMP.findall(embeds[0].description)],
+					                 [int(when.timestamp()) for when in times])
+
+	async def test_messages_stay_within_discords_limits(self) :
+		for n in range(60) :
+			LogRouter.post(self.guild, list(LogCategory)[n % 6], LogEntry("x" * (n * 60 + 1)))
+		await self.drain()
+		for call in self.channels[DEFAULT].send.call_args_list :
+			self.assertLessEqual(len(call.kwargs["embeds"]), 10)
+			self.assertLessEqual(sum(len(embed) for embed in call.kwargs["embeds"]), 6000)
+		self.assertEqual("".join(self.sent(DEFAULT)).count("x"), sum(n * 60 + 1 for n in range(60)))
+
+	async def test_without_embed_links_the_text_is_posted(self) :
+		channel = self.channel(DEFAULT, embed_links=False)
+		for letter in "abc" :
+			LogRouter.post(self.guild, LogCategory.SERVER, LogEntry(letter * 1500, file=(f"{letter}.txt", b"x")))
+		await self.drain()
+		self.assertEqual(self.sent(DEFAULT), [letter * 1500 for letter in "abc"])
+		self.assertEqual([len(call.kwargs.get("files", ())) for call in channel.send.call_args_list], [0, 0, 3])
+		self.assertTrue(all(call.kwargs["suppress_embeds"] for call in channel.send.call_args_list))
+		self.assertEqual(self.notify.await_args.kwargs["missing"], ["embed_links"])
+
+	async def test_a_layout_is_sent_without_an_embed(self) :
+		view = discord.ui.LayoutView()
+		LogRouter.post(self.guild, LogCategory.MODERATION, LogEntry("", view=view))
+		await self.drain()
+		call = self.channels[DEFAULT].send.call_args
+		self.assertEqual((call.args, call.kwargs["view"]), ((None,), view))
+		self.assertNotIn("embeds", call.kwargs)
 
 
 class TestBrokenChannel(LogTestCase) :
