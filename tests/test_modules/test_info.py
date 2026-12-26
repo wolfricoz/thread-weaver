@@ -189,6 +189,7 @@ class TestCommands(InfoTestCase) :
 		sent["view"].to_components()
 		return text_of(sent["view"])
 
+	@patch.dict(ConfigData().data, {str(GUILD) : {}})
 	async def test_only_the_asker_sees_it_and_nobody_is_pinged(self) :
 		self.assertIn("mem\\_ber", await self.run_command("userinfo"))
 		self.assertIn("gone", await self.run_command("userinfo", self.user()))

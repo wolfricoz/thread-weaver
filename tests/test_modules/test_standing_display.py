@@ -4,6 +4,7 @@ review is approved.
 """
 import glob
 import os
+import re
 import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -21,6 +22,7 @@ from database.transactions.StaffScopeTransactions import StaffScopeTransactions
 from modules.Info import InfoCommands
 from modules.Moderation import ModerationCommands
 from modules.Standing import StandingCommands
+from resources.configs.ConfigMapping import ConfigMapping, docs
 from tests.test_modules.test_modmail import ModmailCase
 from tests.test_modules.test_standing_signals import GUILD, MEMBER, MOD, PLAIN, StandingCase
 from tests.test_modules.test_ticket_panels import FORUM, GUILD as TICKET_GUILD, HELPER, MEMBER as OPENER, OWNER as TICKET_OWNER
@@ -139,7 +141,7 @@ class TestCommands(CommandCase) :
 
 
 class TestCommandsPending(CommandCase) :
-	"""As it ships: the review isn't approved."""
+	"""What Pending.py does: it can also take the feature back."""
 	approved = False
 
 	async def test_nothing_is_shown_or_worked_out(self) :
@@ -149,15 +151,24 @@ class TestCommandsPending(CommandCase) :
 				self.assertNotIn("standing", text.lower())
 		work.assert_not_called()
 
-	def test_the_texts_say_so_until_it_is_approved(self) :
-		"""See classes/gdpr/Pending.py: what else has to change with the approval."""
-		pending, notice = "standing" in Pending.PENDING, "isn't available yet"
+	def test_the_texts_say_what_is_not_there_yet(self) :
+		"""See classes/gdpr/Pending.py: what else has to change with an approval."""
+		self.assertNotIn(Levels.FEATURE, Pending.PENDING)
+		waits, notice = Levels.BANWATCH in Pending.PENDING, "isn't available yet"
 		texts = {command.name : command.callback.__doc__ for command in StandingCommands.standing.commands}
-		for path in ("docs/config.md", "docs/changelog.md", "docs/commands/Standing.md") :
-			with open(os.path.join(ROOT, path), encoding="utf-8") as file :
-				texts[path] = file.read()
+		self.assertNotIn(notice, texts.pop("settings"))
+		with open(os.path.join(ROOT, "docs/changelog.md"), encoding="utf-8") as file :
+			about = re.split(r"\n- ", file.read())
+		texts["changelog"] = next(part for part in about if part.startswith("**Banwatch in member standing.**"))
+		self.assertNotIn(notice, next(part for part in about if part.startswith("**Member standing.**")))
+		for key, text in docs.items() :
+			if key.startswith("STANDING_") :
+				texts[key] = text
 		for name, text in texts.items() :
-			self.assertEqual(notice in text, pending, name)
+			if name in ("banwatch", "changelog", ConfigMapping.STANDING_BANWATCH) :
+				self.assertEqual(notice in text, waits, name)
+			else :
+				self.assertNotIn(notice, text, name)
 
 
 class TicketStandingCase(ModmailCase) :
@@ -167,8 +178,7 @@ class TicketStandingCase(ModmailCase) :
 	def setUp(self) :
 		super().setUp()
 		ConfigData().add_key(TICKET_GUILD, Modules.get(Modules.MODERATION).key, "ENABLED", overwrite=True)
-		if self.approved :
-			self.patch(patch("classes.gdpr.Pending.is_pending", return_value=False))
+		self.patch(patch("classes.gdpr.Pending.is_pending", return_value=not self.approved))
 
 	def buttons(self) -> list[str] :
 		return [item.item.label for item in self.sent[0][1]["view"].children]
@@ -226,7 +236,7 @@ class TestTickets(TicketStandingCase) :
 
 
 class TestTicketsPending(TicketStandingCase) :
-	"""As it ships: the review isn't approved."""
+	"""What Pending.py does: it can also take the feature back."""
 	approved = False
 
 	async def test_no_button_and_an_old_one_does_nothing(self) :

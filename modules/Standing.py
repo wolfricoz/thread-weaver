@@ -80,8 +80,6 @@ class StandingCommands(ModuleCog) :
 	                   repeat_escalations: app_commands.Range[int, 1, 100] | None = None, repeat_days: Days | None = None,
 	                   reset: bool = False) :
 		"""
-		This isn't available yet.
-
 		Member standing tells staff at a glance how a member is doing: one of seven levels, with everything it's based on.
 		Staff who can see cases find it in `/userinfo`, `/history` and `/case view`, and behind the **Standing** button on a
 		ticket. It never does anything by itself, nothing is stored, and members only see their own with `/gdpr data`.

@@ -12,6 +12,7 @@ from discord.app_commands import Choice
 
 from classes.automation.common import Refused
 from classes.banwatch import BanWatch
+from classes.gdpr import Pending
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.standing import Levels, Setup
@@ -286,7 +287,7 @@ class TestSettings(SettingsCase) :
 
 
 class TestPending(SettingsCase) :
-	"""As it ships: the review isn't approved."""
+	"""What Pending.py does: it can also take the feature back."""
 	approved = False
 
 	async def test_nothing_is_worked_out_or_changed(self) :
@@ -313,6 +314,35 @@ class TestPending(SettingsCase) :
 		self.config[GUILD] |= {"STANDING" : "ENABLED", "PENDING" : "", Modules.KEY_PREFIX + "STANDING" : "ENABLED"}
 		with patch.dict("os.environ", {"STANDING" : "TRUE", "PENDING" : ""}) :
 			self.assertFalse(Levels.available(GUILD))
+
+
+class TestBanwatchPending(SettingsCase) :
+	"""As it ships: standing works, and Banwatch waits."""
+
+	def setUp(self) :
+		super().setUp()
+		patch("classes.gdpr.Pending.is_pending", side_effect=lambda name : name == Levels.BANWATCH).start()
+
+	async def test_never_asked_whatever_is_stored(self) :
+		self.config[GUILD][ConfigMapping.STANDING_BANWATCH] = "ENABLED"
+		with patch.object(BanWatch, "fetchBanCount") as ask :
+			self.assertIsNone(await Levels.bans_of(GUILD, MEMBER))
+			self.assertIsNotNone(await Levels.standing_of(self.guild, MEMBER))
+		ask.assert_not_called()
+
+	async def test_can_only_be_switched_off(self) :
+		answer = await self.run_command(StandingCommands.banwatch, switch=Choice(name="on", value="ENABLED"))
+		self.assertEqual(answer, f"❌ {Setup.BANWATCH_NOT_YET}")
+		self.log.assert_not_called()
+		self.assertFalse(Levels.banwatch_on(GUILD))
+		self.config[GUILD][ConfigMapping.STANDING_BANWATCH] = "ENABLED"
+		await self.run_command(StandingCommands.banwatch, switch=Choice(name="off", value="DISABLED"))
+		self.assertFalse(Levels.banwatch_on(GUILD))
+
+	def test_this_is_what_ships(self) :
+		patch.stopall()
+		self.assertEqual((Pending.is_pending(Levels.FEATURE), Pending.is_pending(Levels.BANWATCH)), (False, True))
+
 
 
 if __name__ == "__main__" :

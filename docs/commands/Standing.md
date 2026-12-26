@@ -16,9 +16,7 @@ Set up member standing: how staff see at a glance how a member is doing.
 
 **Usage:** `/standing settings <pillar_days> <pillar_clean> <pillar_credits> <outstanding_days> <outstanding_clean> <good_days> <good_clean> <watch_points> <watch_days> <concern_days> <repeat_escalations> <repeat_days> <reset>`
 
-> This isn't available yet.
-
-Member standing tells staff at a glance how a member is doing: one of seven levels, with everything it's based on.
+> Member standing tells staff at a glance how a member is doing: one of seven levels, with everything it's based on.
 Staff who can see cases find it in `/userinfo`, `/history` and `/case view`, and behind the **Standing** button on a
 ticket. It never does anything by itself, nothing is stored, and members only see their own with `/gdpr data`.
 

@@ -33,6 +33,8 @@ from data.enums.Cases import CaseType
 from resources.configs.ConfigMapping import ConfigMapping
 
 FEATURE = "standing"
+# Its question to Banwatch waits on its own.
+BANWATCH = "standing_banwatch"
 SHOWN_DAYS = 90  # the cases that the breakdown counts
 # Whom bans elsewhere never lower. Fixed, so that no setting makes other servers' bans weigh more.
 SAFE_DAYS, SAFE_CLEAN_DAYS = 180, 90
@@ -217,7 +219,7 @@ def weigh(standing: Standing, bans: int | None) -> Standing :
 
 async def bans_of(guild_id: int, user_id: int) -> int | None :
 	"""How many bans Banwatch knows, if this server switched that on. None if not, or if Banwatch doesn't answer."""
-	if not available(guild_id) or not banwatch_on(guild_id) :
+	if Pending.is_pending(BANWATCH) or not available(guild_id) or not banwatch_on(guild_id) :
 		return None
 	return await BanWatch().fetchBanCount(user_id)
 

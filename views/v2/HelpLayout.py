@@ -23,7 +23,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"To let members pick roles, switch on the Roles module, then use `/rolepanel create`.\n"
 		"The Safety module has `/antinuke`, `/raid`, `/panic`, `/snapshot` to bring back deleted channels, and `/permissions` "
 		"to change channel permissions in bulk.\n"
-		"Moderation: `/warn`, `/timeout`, `/kick`, `/note`, `/history`, `/case`, `/escalation` and `/purge`, once its module is on.\n"
+		"Moderation: `/warn`, `/timeout`, `/kick`, `/note`, `/history`, `/case`, `/escalation`, `/standing` and `/purge`, once its module is on.\n"
 		"The Engagement module has `/counting`, `/suggestion` and `/starboard`.\n"
 		"The Utility module has `/lock`, `/schedule lock`, `/sticky`, `/afk`, `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo`.\n"
 		"The Automod module checks every message, also in your forums: make rules with `/automod rule add`.\n"

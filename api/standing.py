@@ -41,7 +41,7 @@ async def get_standing_settings(guildid: int, by: discord.Member = asks(MODERATI
 async def change_standing_settings(guildid: int, changes: StandingChanges,
                                    by: discord.Member = asks(MODERATION, scope="cases.settings")) :
 	"""Changes thresholds, and the Banwatch switch."""
-	Setup.check_available()
+	Setup.check_banwatch(bool(changes.banwatch))  # before anything is saved
 	if changes.thresholds :
 		Setup.set_thresholds(by, changes.thresholds)
 	if changes.banwatch is not None :
