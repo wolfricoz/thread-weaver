@@ -103,7 +103,13 @@ Permissions:
 
 **Usage:** `/forum recover <forum>`
 
-> Recover archived posts
+> Opens the archived posts of the forum you pick again, also if the bot doesn't do that by itself
+(`RESTORE_ARCHIVED` in `/config toggles`). Posts that were closed on purpose, such as solved ones, stay closed.
+It stops when the server has 950 open threads, because Discord allows 1,000. Nothing is deleted.
+
+Permissions:
+- Manage channels
+- The bot needs View Channel, Read Message History and Manage Threads in the forum
 
 ---
 
