@@ -27,7 +27,7 @@ class HelpLayout(discord.ui.LayoutView) :
 		"The Engagement module has `/counting`, `/suggestion` and `/starboard`.\n"
 		"The Utility module has `/lock`, `/schedule lock`, `/sticky`, `/afk`, `/userinfo`, `/serverinfo`, `/avatar` and `/roleinfo`.\n"
 		"The Automod module checks every message, also in your forums: make rules with `/automod rule add`.\n"
-		"The Boosts module has `/boost setup`: extra roles and a thank-you for boosters, and their own `/boostrole`.\n"
+		"The Boosts module has `/boost setup`: extra roles and a thank-you for boosters, and `/boostrole` to pick one.\n"
 		"The Analytics module has `/digest channel`: last week's numbers, every Monday.\n"
 		"The Feeds module has `/feed`: post what's new on websites, Bluesky and Twitch.\n"
 		"The Tickets module has `/ticket` for tickets in threads, and `/modmail` so members can DM your staff.\n"

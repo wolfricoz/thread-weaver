@@ -107,7 +107,8 @@ Commands: [/sticky](commands/Sticky.md), [/lock, /unlock and /schedule](commands
 
 ## Boosts
 
-Extra roles and a thank-you for members who boost, and a role of their own that they make themselves.
+Extra roles and a thank-you for members who boost, and a list of roles they can pick one from. You can also let them make
+a role of their own; that is off by default.
 
 Commands: [/boost](commands/Boosts.md), [/boostrole](commands/BoostRole.md)
 

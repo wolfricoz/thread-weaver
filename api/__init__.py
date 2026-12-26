@@ -112,8 +112,9 @@ Discord permission or a staff group; the others are Discord permissions. "token"
 	DELETE /roles/{guildid}/panels/{panelid}/roles/{roleid}         roles.panels
 	GET    /boosts/{guildid}                                        boosts.manage
 	PUT    /boosts/{guildid}/roles                                  boosts.manage; extra roles for boosters
+	PUT    /boosts/{guildid}/ready-roles                            boosts.manage; the roles that boosters pick one of
 	PUT    /boosts/{guildid}/thank-you                              boosts.manage
-	PUT    /boosts/{guildid}/own-roles                              boosts.manage; the role that boosters' own roles go under
+	PUT    /boosts/{guildid}/own-roles                              boosts.manage; boosters' own roles: on or off, and what they go under
 
 	Embeds, autoresponders and tags: embeds.py, automation.py
 	GET    /embeds/{guildid}                                        embeds.manage

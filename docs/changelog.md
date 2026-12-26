@@ -112,9 +112,11 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   new boosters in a channel with your own text or a saved embed. This is the new **Boosts** module; switch it on with
   `/modules switch`. To let boosters post what automod stops for others, pick your Server Booster role as an exemption
   in the automod rule.
-- **Boosters' own role.** `/boostrole set` lets a booster make a role with their own name, colour and icon (icons need
-  boost level 2). It has no permissions and is deleted 3 days after the boost ends. Pick where these roles go with
-  `/boost setup`. Part of the Boosts module.
+- **Roles for boosters to pick.** Choose up to 25 roles in `/boost setup`, and each booster can take one of them with
+  `/boostrole choose`, swap it or drop it. They lose it 3 days after their boost ends. Part of the Boosts module.
+- **Boosters' own role.** An option in `/boost setup` that is off until you switch it on: `/boostrole set` lets a booster
+  make a role with their own name, colour and icon (icons need boost level 2). It has no permissions and is deleted 3 days
+  after the boost ends. A booster has a role from your list or their own, not both.
 - **Weekly digest.** `/digest channel` posts last week's numbers every Monday at 09:00, next to the week before: members,
   messages, forum posts, tickets, cases, automod and boosts. `/digest preview` shows this week so far. Totals only, never names.
   This is the new **Analytics** module; switch it on with `/modules switch`.

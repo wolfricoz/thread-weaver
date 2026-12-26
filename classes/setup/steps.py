@@ -27,7 +27,7 @@ from classes.analytics import Digest
 from classes.automation.common import Refused, log_change_by
 from classes.automod import Rules
 from classes.automod.rules import TYPES
-from classes.boosts import Perks, ThankYou
+from classes.boosts import Perks, ReadyRoles, ThankYou
 from classes.discordcontrollers.forum import ForumSettings
 from classes.engagement import Setup as Engagement, Starboard, Suggestions
 from classes.kernel import Modules, StaffScopes
@@ -345,7 +345,11 @@ def _thank_boosters(by: discord.Member, picked: list[discord.TextChannel]) -> No
 	log_change_by(by.guild, by, "boost thank-you channel", picked[0].mention)
 
 
-step(Modules.BOOSTS, "Give boosters extra roles, or a role of their own, with `/boost setup`.", (
+step(Modules.BOOSTS, "Give boosters extra roles, or let them make a role of their own, with `/boost setup`.", (
+	Question("ready", "Roles for boosters to pick", "Each booster can pick one of these roles with `/boostrole choose`. They lose it "
+	                                                "3 days after their boost ends.", ROLE,
+	         lambda by, picked : ReadyRoles.set_roles(by, picked), lambda guild : [role.id for role in ReadyRoles.roles(guild)],
+	         most=Perks.MAX_ROLES, scope=StaffScopes.MANAGE_BOOSTS),
 	Question("thanks", "Thank-you messages", "I thank every new booster in this channel, by name.", CHANNEL, _thank_boosters,
 	         _stored(ConfigMapping.BOOST_THANKS_CHANNEL), scope=StaffScopes.MANAGE_BOOSTS),),
      starts=lambda guild : f"giving boosters {_some(roles, 'extra role', 'extra roles')}"

@@ -68,7 +68,7 @@ a message in the channel you pick.
 | **Automation** | Autoresponders and tags                                                                              |
 | **Tickets**    | Panels, ticket types and modmail                                                                     |
 | **Engagement** | Counting, suggestions and the starboard                                                              |
-| **Boosts**     | Extra roles, the thank-you message, and boosters' own roles                                          |
+| **Boosts**     | Extra roles, roles to pick from, the thank-you message, and boosters' own roles                      |
 | **Feeds**      | Websites, Bluesky and Twitch                                                                         |
 | **Utility**    | Sticky messages and scheduled locks                                                                  |
 | **Analytics**  | The channel for the weekly digest                                                                    |

@@ -8,6 +8,9 @@ because a boost sometimes lapses for a day when it's renewed. Boosting again in 
   whether the member boosts, and then leaves them alone.
 - It also runs while the module is off: the bot takes back what it gave.
 - A perk may not make anyone staff: automatic_role_problem() is asked when a role is picked and again when it's given.
+- The same timed action takes back the role that a booster picked (classes/boosts/ReadyRoles.py).
+- A role is on one of the two lists, never on both: change_list() refuses it. Otherwise nobody could tell whether a
+  booster has it as a perk or because they picked it.
 - Taking a role off the list takes it from the boosters too. Otherwise they would keep it after their boost, because
   nobody would know any more that it was a perk.
 
@@ -30,6 +33,7 @@ from classes.logging.LogRouter import LogCategory, LogRouter
 from classes.logging.entries import role_not_given, role_not_taken
 from classes.permissions.Roles import automatic_role_problem, cannot_give, outranks, safe_name
 from classes.support.PermissionNotice import PermissionNotice
+from database.transactions.BoosterRoleTransactions import BoosterRoleTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
 KIND = "remove_boost_perks"
@@ -38,45 +42,61 @@ GRACE = timedelta(days=3)
 RETRY, MAX_TRIES = timedelta(hours=1), 24
 # As many as a menu in Discord lets you pick.
 MAX_ROLES = 25
+# For each list of roles: the other list, and what a role on that one is.
+_OTHER_LIST = {
+	ConfigMapping.BOOST_PERK_ROLES  : (ConfigMapping.BOOST_READY_ROLES, "one of the roles that boosters can pick"),
+	ConfigMapping.BOOST_READY_ROLES : (ConfigMapping.BOOST_PERK_ROLES, "an extra role that every booster gets"),
+}
 
 
 # == Settings ==
 
-def roles(guild: discord.Guild) -> list[discord.Role] :
-	"""The perk roles that still exist, highest first."""
-	chosen = ConfigData().get_id_list(guild.id, ConfigMapping.BOOST_PERK_ROLES)
+def roles(guild: discord.Guild, key: str = ConfigMapping.BOOST_PERK_ROLES) -> list[discord.Role] :
+	"""The perk roles that still exist, highest first. `key` is for another list of roles."""
+	chosen = ConfigData().get_id_list(guild.id, key)
 	return sorted((role for role_id in chosen if (role := guild.get_role(role_id)) is not None), reverse=True)
 
 
 def set_roles(by: discord.Member, chosen: list[discord.Role]) -> None :
 	"""Changes the list, and gives and takes the roles that changed for everyone who boosts now. Raises Refused, and
 	then nothing changed."""
-	guild, before = by.guild, roles(by.guild)
+	added, removed = change_list(by, ConfigMapping.BOOST_PERK_ROLES, chosen)
+	for member in by.guild.premium_subscribers :
+		if any(role not in member.roles for role in added) :
+			Queue().add(_give(member, added), priority=0)
+		if any(role in member.roles for role in removed) :
+			Queue().add(take(member, removed, "No longer a booster perk"), priority=0)
+
+
+def change_list(by: discord.Member, key: str, chosen: list[discord.Role]) -> tuple[list[discord.Role], list[discord.Role]] :
+	"""Checks and saves one of the lists of booster roles. Returns the roles that are new and those that went. Raises
+	Refused, and then nothing changed."""
+	guild, before = by.guild, roles(by.guild, key)
+	other, what = _OTHER_LIST[key]
 	added, removed = [r for r in chosen if r not in before], [r for r in before if r not in chosen]
 	if len(chosen) > MAX_ROLES :
 		raise Refused(f"You can pick at most {MAX_ROLES} roles.")
 	for role in added :
 		if why := automatic_role_problem(role) :
 			raise Refused(why)
+		if role.id in ConfigData().get_id_list(guild.id, other) :
+			raise Refused(f"**{safe_name(role.name)}** is already {what}. Take it off that list first.")
+		if BoosterRoleTransactions().is_booster_role(role.id) :
+			raise Refused(f"**{safe_name(role.name)}** belongs to a member who made it for their boost, so others can't get it.")
 	for role in added + removed :
 		if not outranks(by, role) :
 			raise Refused(f"**{safe_name(role.name)}** is not below your highest role, so you can't change it here.")
-	if not added and not removed :
-		return
-	ConfigData().set_id_list(guild.id, ConfigMapping.BOOST_PERK_ROLES, {role.id for role in chosen})
-	Queue().add(ConfigUtils.log_change(guild, {
-		ConfigMapping.BOOST_PERK_ROLES : ", ".join(role.mention for role in chosen) or None}, user_name=by.mention),
-	            priority=0)
-	for member in guild.premium_subscribers :
-		if any(role not in member.roles for role in added) :
-			Queue().add(_give(member, added), priority=0)
-		if any(role in member.roles for role in removed) :
-			Queue().add(_take(member, removed, "No longer a booster perk"), priority=0)
+	if added or removed :
+		ConfigData().set_id_list(guild.id, key, {role.id for role in chosen})
+		Queue().add(ConfigUtils.log_change(guild, {key : ", ".join(role.mention for role in chosen) or None},
+		                                   user_name=by.mention), priority=0)
+	return added, removed
 
 
 def forget_role(role: discord.Role) -> None :
 	"""The role was deleted."""
-	ConfigData().remove_from_id_list(role.guild.id, ConfigMapping.BOOST_PERK_ROLES, role.id)
+	for key in _OTHER_LIST :
+		ConfigData().remove_from_id_list(role.guild.id, key, role.id)
 
 
 # == Giving ==
@@ -120,10 +140,10 @@ async def _give(member: discord.Member, wanted: Iterable[discord.Role] | None = 
 def on_end(server_id: int, member_id: int, has_left: bool) -> None :
 	"""A boost ended (Tracking.ON_END). Someone who left has no roles to lose."""
 	Scheduler.cancel(server_id, KIND, target_id=member_id)
-	perks = ConfigData().get_id_list(server_id, ConfigMapping.BOOST_PERK_ROLES)
-	if perks and not has_left :
+	given = {role_id for key in _OTHER_LIST for role_id in ConfigData().get_id_list(server_id, key)}
+	if given and not has_left :
 		Scheduler.schedule(server_id, KIND, datetime.now(timezone.utc) + GRACE, target_id=member_id,
-		                   details={"roles" : sorted(perks)})
+		                   details={"roles" : sorted(given)})
 
 
 async def take_back(bot: discord.Client, action: Action) -> None :
@@ -138,8 +158,8 @@ async def take_back(bot: discord.Client, action: Action) -> None :
 		# Not from memory: this must never hit someone who does boost.
 		member = await guild.fetch_member(action.target_id)
 		if member.premium_since is None :
-			perks = [role for role_id in action.details.get("roles", []) if (role := guild.get_role(role_id)) is not None]
-			await _take(member, perks, "Their boost ended")
+			given = [role for role_id in action.details.get("roles", []) if (role := guild.get_role(role_id)) is not None]
+			await take(member, given, "Their boost ended")
 	except discord.NotFound :
 		logging.info(f"Boost perks in {guild.id}: the member is gone")
 	except discord.HTTPException as e :
@@ -156,8 +176,10 @@ def _try_later(action: Action) -> None :
 	                   details={**action.details, "tries" : tries})
 
 
-async def _take(member: discord.Member, perks: Iterable[discord.Role], reason: str) -> None :
-	for role in perks :
+async def take(member: discord.Member, unwanted: Iterable[discord.Role], reason: str) -> list[discord.Role] :
+	"""Takes the roles that the member has. Returns the ones that couldn't be taken; staff are told."""
+	stuck = []
+	for role in unwanted :
 		if role not in member.roles :
 			continue
 		why = cannot_give(role)
@@ -167,7 +189,9 @@ async def _take(member: discord.Member, perks: Iterable[discord.Role], reason: s
 				continue
 			except discord.Forbidden :
 				why = "Discord didn't let me."
+		stuck.append(role)
 		await _report(role, role_not_taken(member, role, why))
+	return stuck
 
 
 async def _report(role: discord.Role, entry) -> None :

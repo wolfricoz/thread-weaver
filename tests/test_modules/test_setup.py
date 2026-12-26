@@ -21,6 +21,7 @@ create_bot_database()
 from classes.automation.common import Refused  # noqa: E402
 from classes.automod import Rules  # noqa: E402
 from classes.analytics import Digest  # noqa: E402
+from classes.boosts import ReadyRoles  # noqa: E402
 from classes.kernel import Modules, ServerTime, StaffScopes  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.kernel.Queue import Queue  # noqa: E402
@@ -428,7 +429,23 @@ class TestSaving(SetupTestCase) :
 		self.assertEqual(Digest.channel_id(GUILD), TEXT)
 		for module in (Modules.ENGAGEMENT, Modules.BOOSTS, Modules.ANALYTICS) :
 			for question in STEPS[module].questions :
+				if question.key == "ready" :
+					continue
 				self.assertEqual(question.current(self.guild), [FORUM if question.key == "suggestions" else TEXT], question.key)
+
+	def test_roles_for_boosters_to_pick(self) :
+		role, = roles = [self.guild.get_role(ROLE)]
+		self.guild.premium_subscribers = []
+		self.assertEqual(self.save(self.owner, Modules.BOOSTS, ready=roles).refused, {})
+		self.assertEqual(ReadyRoles.roles(self.guild), roles)
+		question = next(q for q in STEPS[Modules.BOOSTS].questions if q.key == "ready")
+		self.assertEqual(question.current(self.guild), [role.id])
+
+	def test_a_role_that_boosters_cant_pick(self) :
+		role = self.guild.get_role(ROLE)
+		role._permissions = discord.Permissions(ban_members=True).value
+		self.assertIn("too powerful", self.save(self.owner, Modules.BOOSTS, ready=[role]).refused["ready"])
+		self.assertEqual(ReadyRoles.roles(self.guild), [])
 
 	def test_tickets(self) :
 		text, role = self.guild.get_channel(TEXT), self.guild.get_role(STAFF_ROLE)
