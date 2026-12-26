@@ -151,6 +151,10 @@ The text that thanks a new booster. Change it with `/boost setup`.
 
 ### BOOST_THANKS_EMBED
 The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.
+<h2>Tickets</h2>
+
+### MODMAIL_ANONYMOUS
+Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.
 <h2>Safety</h2>
 
 ### SAFETY_ALERT_CHANNEL

@@ -46,6 +46,7 @@ UTILITY = "UTILITY"
 AUTOMOD = "AUTOMOD"
 ENGAGEMENT = "ENGAGEMENT"
 BOOSTS = "BOOSTS"
+TICKETS = "TICKETS"
 
 # Add a module here, then make its cogs inherit ModuleCog and its listeners check is_enabled().
 REGISTRY: dict[str, Module] = {module.name : module for module in (
@@ -82,6 +83,8 @@ REGISTRY: dict[str, Module] = {module.name : module for module in (
 	               "StarboardCommands", "StarboardListener")),
 	Module(BOOSTS, "Boosts", "Keeps track of who boosts the server, gives boosters extra roles and thanks them.",
 	       covers=("BoostCommands", "BoostListener", "BoostTask")),
+	Module(TICKETS, "Tickets", "Tickets in threads, and modmail: members message your staff by DM.",
+	       covers=("TicketCommands", "TicketListener", "TicketTask", "ModmailCommands", "ModmailDMs")),
 )}
 
 

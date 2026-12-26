@@ -86,6 +86,9 @@ MANAGE_ENGAGEMENT = "engagement.manage"
 DECIDE_SUGGESTIONS = "suggestions.decide"
 PURGE_MESSAGES = "messages.purge"
 MANAGE_BOOSTS = "boosts.manage"
+MANAGE_TICKETS = "tickets.manage"
+HANDLE_TICKETS = "tickets.handle"
+UNCLAIM_TICKETS = "tickets.unclaim"
 
 # Add a scope here: name, label, default groups, Discord permissions without groups.
 SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
@@ -96,6 +99,10 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	Scope(MANAGE_TAGS, "make and change tags", MODERATORS_UP, ("manage_messages", "manage_guild")),
 	Scope(ROLE_PANELS, "build role panels", ADMINS, ("manage_roles",), serverwide=True),
 	Scope(MANAGE_BOOSTS, "set up booster perks", ADMINS, ("manage_roles",), serverwide=True),
+	Scope(MANAGE_TICKETS, "set up tickets and modmail", ADMINS, ("manage_guild",)),
+	# Next to the staff role of the ticket's type.
+	Scope(HANDLE_TICKETS, "handle tickets", MODERATORS_UP, ("manage_messages", "manage_threads")),
+	Scope(UNCLAIM_TICKETS, "release tickets that someone else claimed", SENIORS_UP, ("manage_guild",)),
 	Scope(CHANGE_PERMISSIONS, "change channel permissions", NOBODY, ("administrator",), administrators=True),
 	# Cases are about a member, not a channel, so channel overrides don't matter without groups.
 	Scope("cases.warn", "warn members", MODERATORS_UP, ("manage_messages", "moderate_members"), serverwide=True),

@@ -62,6 +62,7 @@ class TestRunner(RunnerTestCase) :
 		periods = {p.name : p.days for p in RetentionPolicy.registered()}
 		self.assertEqual(periods["servers"], 30, "privacy policy: removed servers erased after 30 days")
 		self.assertEqual(periods["log files"], 7, "privacy policy: log files deleted after 7 days")
+		self.assertEqual(periods["tickets"], 90, "runbook 07: ticket records are deleted 90 days after closing")
 
 	def test_server_purge_goes_through_the_runner(self) :
 		with patch.object(RetentionPolicy, "ServerTransactions") as servers :

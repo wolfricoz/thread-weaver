@@ -17,9 +17,11 @@ from classes.discordcontrollers.forum.PostThreads import fetch_thread
 from classes.discordcontrollers.forum.Solved import PermissionNotice
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.Queue import Queue
+from classes.tickets.common import is_bots_private_thread
 from database.database import KeepAlive
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
 from database.transactions.KeepAliveTransactions import KeepAliveTransactions
+from database.transactions.TicketTransactions import TicketTransactions
 
 FREE_LIMIT = 25
 # Discord allows 1000 open threads per server; the restore of archived posts stops at the same number.
@@ -69,9 +71,18 @@ async def on_archived(bot: discord.Client, guild_id: int, thread_id: int, parent
 		await open_again(thread, kept)
 
 
+def _is_closed_ticket(thread: discord.Thread) -> bool :
+	"""A private ticket in a kept channel stays closed, also when its record was deleted. (One in a forum is a post that
+	was closed with close_post().)"""
+	if not is_bots_private_thread(thread) :
+		return False
+	ticket = TicketTransactions().by_thread(thread.id)
+	return ticket is None or ticket.closed_at is not None
+
+
 async def open_again(thread: discord.Thread, kept: Kept) -> bool :
 	guild = thread.guild
-	if not thread.archived :
+	if not thread.archived or _is_closed_ticket(thread) :
 		return False
 	if len(guild.threads) >= SERVER_LIMIT :
 		logging.info(f"{guild.id} has too many open threads; not keeping {thread.id} alive")

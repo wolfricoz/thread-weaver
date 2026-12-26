@@ -48,6 +48,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_AUTOMOD = "MODULE_AUTOMOD"
 	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
 	MODULE_BOOSTS = "MODULE_BOOSTS"
+	MODULE_TICKETS = "MODULE_TICKETS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -117,6 +118,8 @@ class ConfigMapping(StrEnum) :
 	STARBOARD_CHANNEL = "STARBOARD_CHANNEL"
 	STARBOARD_THRESHOLD = "STARBOARD_THRESHOLD"
 	STARBOARD_EMOJI = "STARBOARD_EMOJI"
+	# === Tickets (section 07; written by /modmail setup) ===
+	MODMAIL_ANONYMOUS = "MODMAIL_ANONYMOUS"
 	# === Boosts (section 16; written by /boost setup) ===
 	# Comma-separated role IDs.
 	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
@@ -240,7 +243,15 @@ boost_settings = [
 	ConfigMapping.BOOST_THANKS_EMBED,
 ]
 
+# Set with /modmail setup, not /config.
+ticket_settings = [
+	ConfigMapping.MODMAIL_ANONYMOUS,
+]
+
 docs = {
+	# == tickets ==
+	ConfigMapping.MODMAIL_ANONYMOUS  : "Toggle to send modmail replies as *Staff of* your server, without the name and role of whoever wrote them. Off by default. Set it with `/modmail setup`.",
+
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
 	ConfigMapping.AUTOMOD_WARN_LOG   : "The channel ID specifically for logging user warnings and infraction thresholds.",
