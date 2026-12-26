@@ -23,9 +23,10 @@ from classes.gdpr.Registry import Record  # noqa: E402
 from classes.gdpr.Sources import MEMBER_LISTS  # noqa: E402
 from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, AutomodInfractions, Base, \
-	Boosts, ChannelSnapshots, CountingChannels, ForumSolveCredits, ForumThreads, KeepAlive, LockdownSnapshots, \
-	ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, \
-	ScheduledActions, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets  # noqa: E402
+	Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
+	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
+	RolePanels, SavedEmbeds, ScheduledActions, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags, \
+	TicketTypes, Tickets  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
@@ -96,6 +97,7 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	    RolePanels(server_id=HERE, channel_id=1, title="Pick", style="buttons", mode="normal", created_by=member),
 	    SavedEmbeds(server_id=HERE, name=f"e{offset}", embed="{}", created_by=member),
 	    Tags(server_id=HERE, name=f"t{offset}", text="Hi", created_by=member),
+	    Feeds(server_id=HERE, channel_id=1, source="rss", name="News", address="https://example.com", created_by=member),
 	    AutomodInfractions(server_id=HERE, member_id=member, rule_type="forum_length", action="delete", channel_id=17),
 	    CountingChannels(channel_id=thread, server_id=HERE, mode="reset", last_counter_id=member),
 	    Staff(uid=member, role="dev"))

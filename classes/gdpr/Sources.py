@@ -17,9 +17,10 @@ from classes.utility import Afk
 from data.enums.AutoMod import DONE_LABELS
 from data.enums.Cases import CaseType
 from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Boosts, ChannelSnapshots, \
-	Config, CountingChannels, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, LockdownSnapshots, \
-	ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, RolePanels, SavedEmbeds, \
-	ScheduledActions, Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, Tags, TicketTypes, Tickets
+	Config, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
+	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
+	RolePanels, SavedEmbeds, ScheduledActions, Servers, Staff, StarboardEntries, SuggestionVotes, Suggestions, \
+	Tags, TicketTypes, Tickets
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
 from database.transactions.GdprTransactions import GdprTransactions
@@ -393,6 +394,7 @@ _made("Permission templates", "permission template", PermissionTemplates, NOBODY
 _made("Role panels", "role panel", RolePanels, NOBODY, name="title")
 _made("Saved embeds", "embed", SavedEmbeds)
 _made("Tags", "tag", Tags)
+_made("Feeds", "feed", Feeds)
 
 
 # == Counting (08) ==

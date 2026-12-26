@@ -2,7 +2,7 @@
 layout: default
 title: Gdpr
 parent: Commands
-nav_order: 12
+nav_order: 13
 ---
 
 <h1>Gdpr</h1>

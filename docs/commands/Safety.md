@@ -2,7 +2,7 @@
 layout: default
 title: Safety
 parent: Commands
-nav_order: 25
+nav_order: 26
 ---
 
 <h1>Safety</h1>

@@ -86,6 +86,7 @@ MANAGE_ENGAGEMENT = "engagement.manage"
 DECIDE_SUGGESTIONS = "suggestions.decide"
 PURGE_MESSAGES = "messages.purge"
 MANAGE_BOOSTS = "boosts.manage"
+MANAGE_FEEDS = "feeds.manage"
 MANAGE_TICKETS = "tickets.manage"
 HANDLE_TICKETS = "tickets.handle"
 UNCLAIM_TICKETS = "tickets.unclaim"
@@ -122,6 +123,7 @@ SCOPES: dict[str, Scope] = {scope.name : scope for scope in (
 	      ("manage_messages", "manage_guild", "manage_channels"), serverwide=True),
 	Scope(MANAGE_ENGAGEMENT, "set up counting, suggestions and the starboard", SENIORS_UP, ("manage_guild",)),
 	Scope(DECIDE_SUGGESTIONS, "decide on suggestions", MODERATORS_UP, ("manage_messages", "manage_guild")),
+	Scope(MANAGE_FEEDS, "set up feeds", SENIORS_UP, ("manage_guild",)),
 	Scope(PURGE_MESSAGES, "delete many messages at once", MODERATORS_UP, ("manage_messages",)),
 )}
 

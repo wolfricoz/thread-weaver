@@ -25,6 +25,16 @@ Only in the thank-you message for boosters:
 | `{boosts}` | How many boosts the server has |
 | `{level}` | The server's boost level |
 
+The text of a feed (`/feed add`) only has `{server}`, `{member_count}` and these:
+
+| Placeholder | What it becomes |
+|-------------|-----------------|
+| `{title}` | The title of the video, stream, post or article |
+| `{link}` | Its link |
+| `{author}` | Who made it |
+
+With `{link}` in the text, Discord shows its own preview of the page instead of the bot's card.
+
 The member is:
 
 - in an autoresponder: whoever wrote the message that is answered;
