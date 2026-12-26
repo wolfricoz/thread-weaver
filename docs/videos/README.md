@@ -21,15 +21,14 @@ up (making a rule, a panel or a feed) was tested in the first round and isn't in
 | Utility | [utility.gif](utility.gif) | `/userinfo`, sticky message, `/lock`, `/unlock` | AFK reply | |
 | Boosts | [boosts.gif](boosts.gif) | Setup, preview of the thank-you message | | Needs a real boost: giving and taking away the roles |
 | Analytics | [analytics.gif](analytics.gif) | Digest channel, preview with the right numbers | | The weekly post itself: first one due 28 December |
-| Feeds | [feeds.gif](feeds.gif) | Adding an RSS feed, `/feed test` (see problem 1) | | Not tried: other sources, a new item arriving by itself |
-| Networks | [networks.gif](networks.gif) | Only `/network info` and the premium refusal (see problem 2) | | Needs premium, the server owner and a second server |
+| Feeds | [feeds.gif](feeds.gif) | Adding an RSS feed, `/feed test` | | Not tried: other sources, a new item arriving by itself |
+| Networks | [networks.gif](networks.gif) | Only `/network info` and the premium refusal | | Needs premium, the server owner and a second server |
 
 ## Problems found
 
-1. **Feeds:** a hyphen in a title shows as `\-`, for example `Pgpool\-II 4.8.0 released.` `plain()` in
-   `classes/feeds/Posting.py` puts a backslash before every hyphen.
-2. **Premium commands:** the refusal is sent twice: "This command is premium only", then "You do not have permission."
-   `check_premium()` in `classes/kernel/AccessControl.py` answers by itself, and the error handler in `modules/logs.py`
-   answers again.
+1. **Feeds (fixed):** a hyphen in a title showed as `\-`, for example `Pgpool\-II 4.8.0 released.` Discord doesn't remove the
+   backslashes in the text of a link, so the title is now the embed's own title.
+2. **Premium commands (fixed):** the refusal was sent twice: "This command is premium only", then "You do not have
+   permission." Now it's one message: "This command is only for premium servers."
 3. **Pings (fixed):** a message that starts with a line of pings, such as a new ticket, showed that line above the embed and in
    it. Now it's only above the embed.
