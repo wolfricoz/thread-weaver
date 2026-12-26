@@ -12,6 +12,7 @@ from discord.ext.commands import Bot, GroupCog
 from classes.gdpr import Registry, Removal
 from classes.gdpr.Export import build_file, build_summary
 from classes.gdpr.Registry import Section
+from classes.standing import Gdpr as _standing  # noqa: F401 (registers member standing)
 from project.data import BOT_NAME
 from views.buttons.GdprRemoval import CancelRemoval, RequestRemoval
 
@@ -45,7 +46,8 @@ class Gdpr(GroupCog, name="gdpr", description="See the data stored about you, or
 			return
 		self._busy.add(user.id)
 		try :
-			summary, content = await asyncio.to_thread(self._copy, user.id)
+			live = await Registry.collect_live(self.bot, user.id)
+			summary, content = await asyncio.to_thread(self._copy, user.id, live)
 		finally :
 			self._busy.discard(user.id)
 
@@ -61,8 +63,8 @@ class Gdpr(GroupCog, name="gdpr", description="See the data stored about you, or
 		await interaction.followup.send("I sent you a direct message with your data.", ephemeral=True)
 
 	@staticmethod
-	def _copy(user_id: int) -> tuple[str, str] :
-		sections = Registry.collect(user_id)
+	def _copy(user_id: int, live: list[Section]) -> tuple[str, str] :
+		sections = Registry.collect(user_id) + live
 		return build_summary(user_id, sections), build_file(user_id, sections)
 
 	@app_commands.command(name="removal", description="Have the data stored about you deleted, or cancel that")

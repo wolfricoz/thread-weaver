@@ -1,13 +1,14 @@
 """/userinfo, /serverinfo, /avatar and /roleinfo. The screens are in views/utility/InfoLayouts.py.
 
-Only the person who asked sees the answer. That keeps channels clean, and /userinfo needs it: section 15 adds a part
-for staff there.
+Only the person who asked sees the answer. That keeps channels clean, and /userinfo needs it: staff see the member's
+standing there (views/moderation/StandingBlock.py).
 """
 import discord
 from discord import app_commands
 from discord.ext.commands import Bot
 
 from classes.kernel.Modules import ModuleCog, UTILITY
+from views.moderation import StandingBlock
 from views.utility import InfoLayouts
 
 
@@ -34,8 +35,15 @@ class InfoCommands(ModuleCog) :
 		**Permissions:**
 		- None, available to everyone.
 		"""
-		# Section 15 passes the member's standing as staff_block here, after checking the scope of interaction.user.
-		await self._show(interaction, InfoLayouts.user_info(user or interaction.user))
+		user = user or interaction.user
+		if user.bot or not StandingBlock.may_see(interaction.user, interaction.guild, user.id, interaction.channel) :
+			await self._show(interaction, InfoLayouts.user_info(user))
+			return
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		lines = await StandingBlock.standing_lines(interaction.user, interaction.guild, user.id, interaction.channel)
+		block = [discord.ui.TextDisplay("\n".join(lines))] if lines else None
+		await interaction.followup.send(view=InfoLayouts.user_info(user, block), ephemeral=True,
+		                                allowed_mentions=discord.AllowedMentions.none())
 
 	@app_commands.command(name="serverinfo", description="Show the server's owner, age, members, channels and boosts")
 	@app_commands.guild_only()

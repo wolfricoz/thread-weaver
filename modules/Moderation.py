@@ -21,6 +21,7 @@ from classes.support import Durations
 from data.enums.Cases import CaseType
 from database.transactions.EscalationTransactions import EscalationTransactions
 from views.buttons.ConfirmButtons import ConfirmButtons
+from views.moderation import StandingBlock
 from views.moderation.CaseLayout import CaseLayout
 from views.moderation.MessageModal import MessageModal
 
@@ -212,7 +213,9 @@ class ModerationCommands(ModuleCog) :
 		- The staff permission `cases.view`; without staff groups: Manage Messages or Timeout Members
 		"""
 		await interaction.response.defer(ephemeral=True, thinking=True)
-		await interaction.followup.send(view=CaseLayout(Cases.history_lines(interaction.guild, user)), ephemeral=True,
+		standing = [] if user.bot else \
+			await StandingBlock.standing_lines(interaction.user, interaction.guild, user.id, interaction.channel)
+		await interaction.followup.send(view=CaseLayout(Cases.history_lines(interaction.guild, user, standing)), ephemeral=True,
 		                                allowed_mentions=NO_PINGS)
 
 	@case.command(name="view", description="Show everything about a case")
@@ -230,7 +233,9 @@ class ModerationCommands(ModuleCog) :
 		case = Cases.find_case(interaction.guild.id, number)
 		if case is None :
 			raise CaseRefused(f"There is no case #{number}.")
-		await interaction.followup.send(view=CaseLayout(Cases.case_lines(case)), ephemeral=True, allowed_mentions=NO_PINGS)
+		standing = await StandingBlock.standing_lines(interaction.user, interaction.guild, case.member_id, interaction.channel)
+		await interaction.followup.send(view=CaseLayout(Cases.case_lines(case) + standing), ephemeral=True,
+		                                allowed_mentions=NO_PINGS)
 
 	@case.command(name="edit", description="Change a case's reason or add evidence")
 	@app_commands.describe(number="The case number", reason="The new reason", evidence="Links or a ticket number to add",

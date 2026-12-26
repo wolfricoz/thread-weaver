@@ -14,10 +14,11 @@ import discord
 from classes.automation.common import Refused
 from classes.kernel import Modules
 from classes.roles.RolePicks import say
+from classes.standing import Levels
 from database.database import Tickets
 from database.transactions.TicketTransactions import TicketTransactions
 
-TEMPLATE = r"fm:ticket:(?P<action>close|reopen|keep|claim|unclaim|reply):(?P<ticket>[0-9]{1,18})"
+TEMPLATE = r"fm:ticket:(?P<action>close|reopen|keep|claim|unclaim|reply|standing):(?P<ticket>[0-9]{1,18})"
 MAX_REASON = 500
 
 Action = Callable[[discord.Interaction, Tickets], Awaitable[None]]
@@ -76,7 +77,10 @@ def controls(ticket: Tickets) -> discord.ui.View :
 		else TicketControl.make("unclaim", ticket.id, "Unclaim", discord.ButtonStyle.secondary, "↩️")
 	reply = [TicketControl.make("reply", ticket.id, "Reply", discord.ButtonStyle.primary, "✉️")] \
 		if ticket.source == "modmail" else []
-	return _view(*reply, claim, TicketControl.make("close", ticket.id, "Close", discord.ButtonStyle.red, "🔒"))
+	# Not the standing itself: the member can read their ticket. See views/moderation/StandingBlock.py.
+	standing = [TicketControl.make("standing", ticket.id, "Standing", discord.ButtonStyle.secondary, "🛡️")] \
+		if Levels.available(ticket.server_id) else []
+	return _view(*reply, claim, TicketControl.make("close", ticket.id, "Close", discord.ButtonStyle.red, "🔒"), *standing)
 
 
 def reopen_button(ticket: Tickets) -> discord.ui.View :

@@ -20,6 +20,9 @@ yours, put a block in classes/gdpr/Sources.py:
   last, and only if the others worked, so that the member is told once what happened.
 - `on_removal` is what the member is told happens to it, in a full sentence.
 
+Something that is worked out about members but never stored (member standing) is registered with register_live(). It is
+only in /gdpr data: a removal has nothing to do there.
+
 tests/test_modules/test_gdpr_export.py fails when a table with a member ID in it isn't registered.
 """
 import logging
@@ -60,6 +63,7 @@ class Source :
 	tables: tuple[str, ...]
 	on_removal: str
 	warn_first: WarnFirst | None = None
+	stored: bool = True
 
 
 @dataclass(frozen=True)
@@ -85,7 +89,7 @@ _sources: dict[str, Source] = {}
 def register(title: str, export: Callable[[int], list[Record]], erase: Callable[[int], int] | None, *,
              tables: tuple[str, ...], on_removal: str, warn_first: WarnFirst | None = None) -> None :
 	"""Registers a kind of member data. The same title again replaces it."""
-	_sources[title] = Source(title, export, erase, tables, on_removal, warn_first)
+	_sources[title] = Source(title, export, erase, tables, on_removal, warn_first=warn_first)
 
 
 def sources() -> list[Source] :
@@ -105,6 +109,38 @@ def collect(user_id: int) -> list[Section] :
 		except Exception as e :
 			logging.error(f"GDPR: could not read {source.title}: {e}", exc_info=True)
 			sections.append(Section(source, failed=True))
+	return sections
+
+
+# == Worked out, not stored ==
+
+@dataclass(frozen=True)
+class LiveSource :
+	"""Something worked out about a member when they ask for their data."""
+	source: Source
+	work_out: Callable[[discord.Client, int], Awaitable[list[Record]]]
+	available: Callable[[], bool]
+
+
+_live: dict[str, LiveSource] = {}
+
+
+def register_live(title: str, work_out: Callable[[discord.Client, int], Awaitable[list[Record]]],
+                  available: Callable[[], bool], *, on_removal: str) -> None :
+	"""Registers it. While `available()` is False, /gdpr data doesn't mention it."""
+	_live[title] = LiveSource(Source(title, lambda user_id : [], None, (), on_removal, stored=False), work_out, available)
+
+
+async def collect_live(client: discord.Client, user_id: int) -> list[Section] :
+	sections = []
+	for live in _live.values() :
+		if not live.available() :
+			continue
+		try :
+			sections.append(Section(live.source, await live.work_out(client, user_id)))
+		except Exception as e :
+			logging.error(f"GDPR: could not work out {live.source.title}: {type(e).__name__}")
+			sections.append(Section(live.source, failed=True))
 	return sections
 
 

@@ -19,13 +19,13 @@ It talks to Discord, so it belongs in the queue. Which one to call:
   the queue: it runs one task at a time.
 
 Reading: member_cases(), find_case(), history_lines() and Escalation.active_points(). A feature with more to show in
-/history (automod infractions, member standing) adds a section with add_history_section().
+/history (automod infractions) adds a section with add_history_section().
 
 There is no ban, here or anywhere in this bot. Reasons are never written to the bot's own log files.
 """
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -321,11 +321,12 @@ def case_lines(case: ModCases) -> list[str] :
 	return lines
 
 
-def history_lines(guild: discord.Guild, user: discord.abc.User) -> list[str] :
-	"""A member's cases and the other features' sections, for /history."""
+def history_lines(guild: discord.Guild, user: discord.abc.User, standing: Iterable[str] = ()) -> list[str] :
+	"""A member's cases and the other features' sections, for /history. `standing` goes above the cases."""
 	cases = member_cases(guild.id, user.id)
 	lines = [f"## History of {user.mention} (`{user.id}`)",
 	         f"**Points:** {Escalation.active_points(guild.id, user.id)} (from the last {Escalation.EXPIRES.days} days)",
+	         *standing, *(["### Cases"] if standing else []),
 	         *([case_line(case) for case in cases] or ["No cases."])]
 	for title, section in _history_sections.items() :
 		try :
