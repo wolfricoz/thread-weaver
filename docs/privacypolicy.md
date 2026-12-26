@@ -50,6 +50,7 @@ Everything of a server is deleted 30 days after it removes the bot. Besides that
 | **Channels that are locked or waiting to be deleted**, if they have permissions for you personally | Until they are unlocked or deleted |
 | **Counting:** that you sent the last number | Until someone else counts |
 | **Owners of servers:** your ID and name | While the bot is in your server, and 30 days after |
+| **The bot's own team:** your ID | As long as you're on the team |
 | **Your removal request:** your ID and the dates | 2 years, as proof |
 | **Technical log files**, which can contain IDs and names | 7 days |
 | **Error notices in our own staff channel on Discord:** the server, the command and who used it | 90 days |
