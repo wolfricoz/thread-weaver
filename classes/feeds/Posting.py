@@ -37,14 +37,24 @@ PLACEHOLDERS = {
 	"server"       : "The server's name",
 	"member_count" : "How many members the server has",
 }
+MAX_CARD_TITLE = 256  # Discord's limit, backslashes included
 _FORMATTING = re.compile(r"([\\*_~`|>#\[\]()<:@-])")
 _SCHEME = re.compile(r"https?://", re.IGNORECASE)
 
 
 def plain(text: str) -> str :
 	"""Text from a feed, so that Discord shows it as it is: no formatting, mentions, emojis or links. An address in it
-	loses its https://, or Discord wouldn't make the card's title a link."""
+	loses its https://, so it isn't a link of its own."""
 	return _FORMATTING.sub(r"\\\1", _SCHEME.sub("", text))
+
+
+def card_title(text: str) -> str :
+	"""The title for the card's title field. Not for a [link](...) in a text: Discord shows the backslashes there."""
+	title = plain(text)
+	while len(title) > MAX_CARD_TITLE :
+		text = text.removesuffix("…")[:-1] + "…"
+		title = plain(text)
+	return title
 
 
 # == What a post looks like ==
@@ -70,9 +80,7 @@ def build(guild: discord.Guild, row: Feeds, item: Item) -> dict :
 	                                                        roles=[role] if role else False)}
 	if item.link and "{link}" in (row.message or "") :
 		return {**options, "content" : Preview(content)}
-	title = plain(item.title)
-	embed = discord.Embed(description=f"**[{title}]({item.link})**" if item.link else f"**{title}**",
-	                      colour=discord.Colour.blurple(), timestamp=item.time)
+	embed = discord.Embed(title=card_title(item.title), url=item.link, colour=discord.Colour.blurple(), timestamp=item.time)
 	if item.author :
 		embed.set_author(name=item.author)
 	if item.image :

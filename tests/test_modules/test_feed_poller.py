@@ -128,7 +128,7 @@ class PollerCase(unittest.IsolatedAsyncioTestCase) :
 
 	def posted(self, guild=GUILD, channel=CHANNEL) -> list[str] :
 		"""The names of the posted items, in order."""
-		return [c.kwargs["embed"].description.split("/")[-1].rstrip(")*") for c in
+		return [c.kwargs["embed"].url.split("/")[-1] for c in
 		        self.guilds[guild].channels_by_id[channel].send.await_args_list]
 
 	@property
@@ -510,7 +510,8 @@ class TestPost(PollerCase) :
 	async def test_the_card(self) :
 		post = self.build(author="Someone", time=NOW, image="https://example.com/i.png")
 		embed = post["embed"]
-		self.assertEqual(embed.description, "**[Hello](https://example.com/a)**")
+		self.assertEqual((embed.title, embed.url, embed.description), ("Hello", "https://example.com/a", None))
+		self.assertIsNone(self.build(link=None)["embed"].url)
 		self.assertEqual((embed.author.name, embed.image.url, embed.timestamp, embed.footer.text),
 		                 ("Someone", "https://example.com/i.png", NOW, "Fake · My feed"))
 		self.assertEqual(post["content"], f"<@&{ROLE}>")
@@ -537,12 +538,16 @@ class TestPost(PollerCase) :
 		for title in ("[free](https://evil.example)", "<@&555>", "<#1>", "</ban:1>", "<t:1:R>", "<:e:1>", "||x||", "`x`",
 		              "# x", "> x", "- x", "**x**", "__x__", "~~x~~", "a\\", "https://evil.example/a)b", "HTTPS://evil.example",
 		              "hthttps://tps://evil.example") :
-			text = self.build(title=title)["embed"].description
-			label = text.removeprefix("**[").removesuffix("](https://example.com/a)**")
+			label = self.build(title=title)["embed"].title
 			with self.subTest(title) :
 				self.assertNotRegex(label, r"(?<!\\)(?:\\\\)*[*_~`|<>\[\]()#:]")
 				self.assertFalse(label.endswith("\\") and not label.endswith("\\\\"))
 				self.assertNotIn("https://", label.lower())
+
+	async def test_a_title_fits_with_its_backslashes(self) :
+		self.assertEqual(self.build(title="x" * 250)["embed"].title, "x" * 250)
+		title = self.build(title="*" * 250)["embed"].title
+		self.assertEqual((title[-3 :], len(title) <= 256), (r"\*…", True))
 
 	async def test_what_an_item_can_hold(self) :
 		made = item("k", "<b>Big</b>\n\n&amp; \u202ered\x00" + "x" * 500, "https://example.com/a b)c(d", "A\nB", None, "data:image/x")
