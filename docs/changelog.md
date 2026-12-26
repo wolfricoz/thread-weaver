@@ -79,6 +79,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   30 days, unless you cancel. Records that servers need for moderation and safety stay until their own time is up:
   warnings and other cases, what automod caught, staff mode requests and who decided on them, who changed permissions or had
   a channel deleted, and roles that anti-nuke took. Both commands say how long.
+- **New privacy policy.** The [privacy policy](privacypolicy.md) is rewritten in plain words. It says what the bot stores,
+  for how long, and what you can do about it.
 - **How long things are kept.** Cases are deleted 3 years after they were opened. What the bot knows about a forum post goes
   180 days after the post is deleted. An AFK status ends after 30 days, and your nickname goes back to what it was. Roles
   that anti-nuke took can be given back for 90 days. Requests to delete data are kept for 2 years after they are finished.
