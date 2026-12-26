@@ -2,7 +2,7 @@
 layout: default
 title: Staff
 parent: Commands
-nav_order: 21
+nav_order: 22
 ---
 
 <h1>Staff</h1>

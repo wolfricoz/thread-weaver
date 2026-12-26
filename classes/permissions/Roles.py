@@ -2,14 +2,18 @@
 
 - `cannot_give(role)`: Discord won't let the bot give it or take it away.
 - `should_not_give(role)`: it holds a dangerous permission, so handing it out automatically gives away staff powers.
-- `role_problem(role)`: both. Role panels (05), autoresponder actions (06) and booster perks (16) use this one, when
-  the role is picked and again when it's given: its permissions and place in the list can change in between.
+- `role_problem(role)`: both. For when a staff member picks who gets the role.
+- `automatic_role_problem(role)`: also refuses every role that makes someone staff, by its staff group (03-1), its
+  permissions, or its permissions in one channel. For roles that nobody decides about per member: role panels (05),
+  the AddRole action (06) and booster perks (16). A feature that is meant to give staff roles uses role_problem().
 
+Ask when the role is picked and again when it's given: its permissions and place in the list can change in between.
 Each returns a sentence for staff, or None if there's no problem. Role names in it can't ping.
 """
 import discord
 
-from classes.permissions.Dangerous import dangerous_in
+from classes.kernel import StaffScopes
+from classes.permissions.Dangerous import DANGEROUS_PERMISSIONS, dangerous_in
 from classes.support.PermissionNotice import humanize_permission
 from project.data import BOT_NAME
 
@@ -43,3 +47,30 @@ def should_not_give(role: discord.Role) -> str | None :
 
 def role_problem(role: discord.Role) -> str | None :
 	return cannot_give(role) or should_not_give(role)
+
+
+def outranks(by: discord.Member, role: discord.Role) -> bool :
+	"""Whether this member may hand out the role: it's below their own highest role, or they own the server."""
+	return by.id == by.guild.owner_id or role < by.top_role
+
+
+def automatic_role_problem(role: discord.Role, so: str = "it can't be handed out automatically") -> str | None :
+	"""role_problem(), and nothing that makes someone staff. `so` ends the sentence: what can't be done with the role."""
+	if why := role_problem(role) :
+		return why
+	name = f"**{safe_name(role.name)}**"
+	if any(group.role_id == role.id for group in StaffScopes.groups(role.guild.id)) :
+		return f"{name} has a staff group, so {so}."
+	# Without staff groups, a permission that stands for a scope makes someone staff for the bot.
+	powerful = sorted({*DANGEROUS_PERMISSIONS, *(p for scope in StaffScopes.SCOPES.values() for p in scope.permissions)})
+
+	def held(permissions: discord.Permissions) -> str :
+		return ", ".join(humanize_permission(p) for p in powerful if getattr(permissions, p))
+
+	if found := held(role.permissions) :
+		return f"{name} has staff permissions, so {so}: {found}."
+	for channel in role.guild.channels :
+		allowed, _ = channel.overwrites_for(role).pair()
+		if found := held(allowed) :
+			return f"{name} has staff permissions in {channel.mention}, so {so}: {found}."
+	return None

@@ -45,6 +45,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_ROLES = "MODULE_ROLES"
 	MODULE_SAFETY = "MODULE_SAFETY"
 	MODULE_UTILITY = "MODULE_UTILITY"
+	MODULE_BOOSTS = "MODULE_BOOSTS"
 
 	# === Logging (section 04; written by /logging) ===
 	# The moderation and bot settings logs use AUTOMOD_LOG and CHANGES_LOG, which servers had before.
@@ -78,6 +79,14 @@ class ConfigMapping(StrEnum) :
 
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
+
+	# === Boosts (section 16; written by /boost setup) ===
+	# Comma-separated role IDs.
+	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
+	BOOST_THANKS_CHANNEL = "BOOST_THANKS_CHANNEL"
+	BOOST_THANKS_TEXT = "BOOST_THANKS_TEXT"
+	# The ID of a saved embed.
+	BOOST_THANKS_EMBED = "BOOST_THANKS_EMBED"
 
 
 channels = [
@@ -142,6 +151,14 @@ server_settings = [
 	ConfigMapping.TIMEZONE,
 ]
 
+# Set with /boost setup, not /config.
+boost_settings = [
+	ConfigMapping.BOOST_PERK_ROLES,
+	ConfigMapping.BOOST_THANKS_CHANNEL,
+	ConfigMapping.BOOST_THANKS_TEXT,
+	ConfigMapping.BOOST_THANKS_EMBED,
+]
+
 docs = {
 	# == automod ==
 	ConfigMapping.AUTOMOD_LOG        : "The channel ID where general moderation actions and filter triggers are logged.",
@@ -200,5 +217,11 @@ docs = {
 
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
+
+	# === Boosts ===
+	ConfigMapping.BOOST_PERK_ROLES: "Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_TEXT: "The text that thanks a new booster. Change it with `/boost setup`.",
+	ConfigMapping.BOOST_THANKS_EMBED: "The saved embed that thanks a new booster, instead of the text or below it. Pick it with `/boost setup`.",
 
 }
