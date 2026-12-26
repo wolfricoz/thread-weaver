@@ -46,6 +46,12 @@ def name_of(panel: RolePanels) -> str :
 
 # == Rules ==
 
+def check_channel(by: discord.Member, channel_id: int, action: str = "change") -> None :
+	"""A staff group limited to channels can only work on the panels in them."""
+	if not StaffScopes.has_scope(by, StaffScopes.ROLE_PANELS, by.guild.get_channel(channel_id)) :
+		raise PanelError(f"You can't {action} panels in <#{channel_id}>.")
+
+
 def _check_rank(by: discord.Member, panel: RolePanels) -> None :
 	"""Refuses changes to how a panel works if it has a role the member couldn't give themselves."""
 	for option in RolePanelTransactions().options(panel.id) :

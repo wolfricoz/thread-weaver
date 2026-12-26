@@ -77,8 +77,10 @@ class AutoresponderPanel(discord.ui.View) :
 	                   min_values=0, max_values=Autoresponders.MAX_LIMITS, row=0)
 	async def channels(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect) :
 		chosen = [channel.id for channel in select.values]
-		if not Autoresponders.may_manage(interaction.user, chosen) :
-			await interaction.response.send_message("Your staff group doesn't work in all of those channels.", ephemeral=True)
+		try :
+			Autoresponders.check_channels(interaction.user, chosen)
+		except Refused as refused :
+			await interaction.response.send_message(str(refused), ephemeral=True)
 			return
 		await self._change(interaction, channels=chosen)
 

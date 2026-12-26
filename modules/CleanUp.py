@@ -4,16 +4,14 @@ from discord.app_commands import Choice
 from discord.ext.commands import GroupCog, Bot
 from discord_py_utilities.messages import send_message, send_response
 
+from classes.automation.common import Refused
+from classes.discordcontrollers.forum import ForumSettings
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
 from classes.kernel.AccessControl import AccessControl
-from classes.kernel.ConfigData import ConfigData
-from classes.support.regex import verify_regex_length, verify_regex_pattern
 from data.enums.CleanUpTypes import CleanUpTypes
 from database.transactions.ForumCleanupTransactions import ForumCleanupTransactions
 from database.transactions.ForumTransactions import ForumTransactions
-from resources.configs.ConfigMapping import ConfigMapping
-from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 from classes.kernel.Modules import FORUMS, ModuleCog
 
 OPERATION_CHOICES = [
@@ -41,8 +39,8 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 		- Manage guild
 		- Premium access
 		"""
-		if not ConfigData().get_toggle(interaction.guild.id, ConfigMapping.CLEANUP_ENABLED, "ENABLED", "ENABLED"):
-			return await send_response(interaction, f"Your server does not have clean-up enabled! No changes have been made to the config.")
+		if not ForumSettings.cleanup_is_on(interaction.guild.id) :
+			return await send_response(interaction, ForumSettings.CLEANUP_OFF)
 
 		_key = CleanUpTypes.ABANDONED
 		if operation.value.lower() == "list" :
@@ -93,8 +91,8 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 		- Manage guild
 		- Premium access
 		"""
-		if not ConfigData().get_toggle(interaction.guild.id, ConfigMapping.CLEANUP_ENABLED, "ENABLED", "ENABLED"):
-			return await send_response(interaction, f"Your server does not have clean-up enabled! No changes have been made to the config.")
+		if not ForumSettings.cleanup_is_on(interaction.guild.id) :
+			return await send_response(interaction, ForumSettings.CLEANUP_OFF)
 		_key = CleanUpTypes.OLD
 		forums = []
 		if not operation.value.lower() == "list" :
@@ -108,10 +106,10 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 
 		match operation.value.lower() :
 			case "add" :
-				if days < 1 :
-					return await send_response(interaction,
-					                           "Please select a number of days to cleanup, you must choose more than 1 day.",
-					                           ephemeral=True)
+				try :
+					ForumSettings.check_cleanup(_key, days)
+				except Refused as refused :
+					return await send_response(interaction, str(refused), ephemeral=True)
 				for forum in forums :
 					if not controller.check_forum_in_config(forum.id) :
 						ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
@@ -161,8 +159,8 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 		- Manage guild
 		- Premium access
 		"""
-		if not ConfigData().get_toggle(interaction.guild.id, ConfigMapping.CLEANUP_ENABLED, "ENABLED", "ENABLED"):
-			return await send_response(interaction, f"Your server does not have clean-up enabled! No changes have been made to the config.")
+		if not ForumSettings.cleanup_is_on(interaction.guild.id) :
+			return await send_response(interaction, ForumSettings.CLEANUP_OFF)
 		_key = CleanUpTypes.INACTIVITY
 		forums = []
 		if not operation.value.lower() == "list" :
@@ -176,10 +174,10 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 
 		match operation.value.lower() :
 			case "add" :
-				if days < 1 :
-					return await send_response(interaction,
-					                           "Please select a number of days to cleanup, you must choose more than 1 day.",
-					                           ephemeral=True)
+				try :
+					ForumSettings.check_cleanup(_key, days)
+				except Refused as refused :
+					return await send_response(interaction, str(refused), ephemeral=True)
 				for forum in forums :
 					if not controller.check_forum_in_config(forum.id) :
 						ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
@@ -227,8 +225,8 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 		- Manage guild
 		- Premium access
 		"""
-		if not ConfigData().get_toggle(interaction.guild.id, ConfigMapping.CLEANUP_ENABLED, "ENABLED", "ENABLED"):
-			return await send_response(interaction, f"Your server does not have clean-up enabled! No changes have been made to the config.")
+		if not ForumSettings.cleanup_is_on(interaction.guild.id) :
+			return await send_response(interaction, ForumSettings.CLEANUP_OFF)
 		_key = CleanUpTypes.REGEX
 		forums = []
 		if not operation.value.lower() == "list" :
@@ -242,22 +240,10 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 
 		match operation.value.lower() :
 			case "add" :
-				if not pattern :
-					return await send_response(interaction, "Please fill in `pattern`: the regex to look for.", ephemeral=True)
-				valid_length = verify_regex_length(pattern)
-				if not valid_length:
-					return await send_response(interaction, f"The provided pattern is too long ({REGEX_MAX_LIMIT}) or too short ({REGEX_MIN_LIMIT})", ephemeral=True)
-
-				valid_pattern = verify_regex_pattern(pattern)
-				if not valid_pattern:
-					return await send_response(interaction,
-					                           "The provided pattern is not a valid regex pattern. Please check your pattern and try again.",
-					                           ephemeral=True)
-
-				if days < 1 :
-					return await send_response(interaction,
-					                           "Please select a number of days to cleanup, you must choose more than 1 day.",
-					                           ephemeral=True)
+				try :
+					ForumSettings.check_cleanup(_key, days, pattern)
+				except Refused as refused :
+					return await send_response(interaction, str(refused), ephemeral=True)
 				for forum in forums :
 					if not controller.check_forum_in_config(forum.id) :
 						ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
@@ -304,9 +290,8 @@ class CleanUp(ModuleCog, GroupCog, name="cleanup") :
 		- Manage guild
 		- Premium access
 		"""
-		if not ConfigData().get_toggle(interaction.guild.id, ConfigMapping.CLEANUP_ENABLED, "ENABLED", "ENABLED") :
-			return await send_response(interaction,
-			                           f"Your server does not have clean-up enabled! No changes have been made to the config.")
+		if not ForumSettings.cleanup_is_on(interaction.guild.id) :
+			return await send_response(interaction, ForumSettings.CLEANUP_OFF)
 
 		_key = CleanUpTypes.MISSING
 		if operation.value.lower() == "list" :

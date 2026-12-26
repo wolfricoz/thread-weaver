@@ -8,23 +8,21 @@ from discord.app_commands import Choice
 from discord.ext.commands import Bot, GroupCog
 from discord_py_utilities.messages import send_message, send_response
 
-from classes.discordcontrollers.forum.AutoMod import AutoMod, AutoModActions
+from classes.automation.common import Refused
 from classes.discordcontrollers.forum.ForumController import ForumController
 from classes.discordcontrollers.forum.ForumPatternController import ForumPatternController
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask
-from classes.discordcontrollers.forum import Nudge, Sla, Solved, TagRules, Templates
+from classes.discordcontrollers.forum import ForumSettings, Nudge, Sla, Solved, TagRules, Templates
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from classes.support.ThreadArchive import ThreadArchive
 from classes.support.Transformers import ForumOption, TextChannelOption
-from classes.support.regex import verify_regex_length, verify_regex_pattern
 from data.enums.PatternTypes import ForumPatterns
 from database.transactions.ForumTagRuleTransactions import ForumTagRuleTransactions
 from database.transactions.ForumTemplateTransactions import ForumTemplateTransactions
 from database.transactions.ForumTransactions import ForumTransactions
 from resources.configs.ConfigMapping import ConfigMapping
-from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 from views.buttons.ConfirmButtons import ConfirmButtons
 from views.inputmodal import InputModal, get_input
 from project.data import BOT_NAME
@@ -56,12 +54,8 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		"""
 		forums, new_interaction = await ForumController.select_forums(interaction, "Select the forum channel(s) to add")
 		for forum in forums :
-			ForumTransactions().add(
-				channel_id=forum.id,
-				server_id=interaction.guild.id,
-				name=forum.name,
-			)
-		AutoMod().clear_cache()
+			ForumSettings.add(interaction.guild.id, forum)
+		ForumSettings.forget()
 		await interaction.followup.send(f"Added {len(forums)} forum channel(s) to the database.", ephemeral=True)
 
 	@app_commands.command(name="remove", description="Removes the chosen forum channel for the bot")
@@ -77,7 +71,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		forums, new_interaction = await ForumController.select_forums(interaction, "Select the forum channel(s) to remove")
 		for forum in forums :
 			ForumTransactions().delete(forum.id)
-		AutoMod().clear_cache()
+		ForumSettings.forget()
 		await send_response(interaction, f"Removed {len(forums)} forum channel(s) from the database.", ephemeral=True)
 
 	@app_commands.command(name="patterns", description="Adds/removes/lists patterns for forum threads (regex)")
@@ -112,18 +106,10 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 					                    ephemeral=True)
 					return
 
-				valid_length = verify_regex_length(pattern)
-				if not valid_length :
-					await send_response(interaction,
-					                    f"The provided pattern is too long ({REGEX_MAX_LIMIT}) or too short ({REGEX_MIN_LIMIT})",
-					                    ephemeral=True)
-					return
-				pattern = f"({pattern})"
-				valid_pattern = verify_regex_pattern(pattern)
-				if not valid_pattern :
-					await send_response(interaction,
-					                    "The provided pattern is not a valid regex pattern. Please check your pattern and try again.",
-					                    ephemeral=True)
+				try :
+					pattern = ForumSettings.check_pattern(pattern)
+				except Refused as refused :
+					await send_response(interaction, str(refused), ephemeral=True)
 					return
 
 				for forum in forums :
@@ -221,7 +207,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 				"Forum Reminder",
 				"What is your reminder?",
 				"Please enter a reminder for this forum.",
-				1999
+				ForumSettings.MAX_REMINDER
 
 			)
 
@@ -428,19 +414,9 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 			create = buttons.result
 		lines = []
 		for forum in forums :
-			tag = Solved.solved_tag(forum)
-			if tag is None and create :
-				try :
-					tag = await forum.create_tag(name=Solved.SOLVED_TAG_NAME, emoji="✅", moderated=True,
-					                             reason=f"Solved tag, set up by {interaction.user}")
-				except discord.Forbidden :
-					lines.append(f"{forum.mention}: I need Manage Channels to create the tag.")
-				except discord.HTTPException as e :
-					lines.append(f"{forum.mention}: Discord refused the tag ({e.text}).")
-			settings = {"solved_tag_id" : tag.id if tag else None}
-			if lock is not None :
-				settings["lock_on_solve"] = lock
-			ForumTransactions().set_settings(forum.id, **settings)
+			tag, problem = await Solved.set_up(forum, interaction.user, create, lock)
+			if problem :
+				lines.append(f"{forum.mention}: {problem}")
 			current = ForumTransactions().get(forum.id)
 			lines.append(f"{forum.mention}: {f'tag **{tag.name}**' if tag else 'no Solved tag'}, solved posts "
 			             f"{'are' if current.lock_on_solve else 'are not'} locked when they close.")
@@ -466,18 +442,13 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		         for rule in ForumTagRuleTransactions().for_forum(forum.id)]
 		return [Choice(name=name[:100], value=value) for name, value in names if current.lower() in name.lower()][:25]
 
-	@staticmethod
-	def _find_tag(forum: discord.ForumChannel, value: str) -> discord.ForumTag | None :
-		"""By id (what the suggestions send) or by name (typed by hand)."""
-		return discord.utils.find(lambda tag : str(tag.id) == value or tag.name.lower() == value.strip().lower(),
-		                          forum.available_tags)
-
 	async def _set_up(self, interaction: discord.Interaction, forum: discord.ForumChannel) -> bool :
-		if ForumTransactions().get(forum.id) :
+		try :
+			ForumSettings.require(forum)
 			return True
-		await send_response(interaction, f"{forum.mention} isn't set up with the bot yet: use `/forum add` first.",
-		                    ephemeral=True)
-		return False
+		except Refused as refused :
+			await send_response(interaction, str(refused), ephemeral=True)
+			return False
 
 	@tagrule.command(name="require", description="Require a minimum number of tags on every post")
 	@app_commands.describe(minimum="How many tags a post needs at least")
@@ -492,8 +463,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		"""
 		if not await self._set_up(interaction, forum) :
 			return
-		ForumTagRuleTransactions().delete_type(forum.id, TagRules.RuleType.REQUIRE)
-		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.REQUIRE, [], minimum=minimum)
+		TagRules.add_require(forum, minimum)
 		await send_response(interaction, f"Posts in {forum.mention} now need at least {minimum} tag(s).", ephemeral=True)
 
 	@tagrule.command(name="forbid", description="Forbid using certain tags together")
@@ -509,11 +479,11 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		"""
 		if not await self._set_up(interaction, forum) :
 			return
-		tags = [self._find_tag(forum, value) for value in (tag1, tag2, tag3) if value]
-		if None in tags or len({tag.id for tag in tags}) != len(tags) :
-			await send_response(interaction, f"Pick two or three different tags of {forum.mention}.", ephemeral=True)
+		try :
+			tags = TagRules.add_forbid(forum, [value for value in (tag1, tag2, tag3) if value])
+		except Refused as refused :
+			await send_response(interaction, str(refused), ephemeral=True)
 			return
-		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.FORBID, [tag.id for tag in tags])
 		await send_response(interaction, f"{' + '.join(tag.name for tag in tags)} can no longer be used together in "
 		                                 f"{forum.mention}.", ephemeral=True)
 
@@ -530,21 +500,11 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		"""
 		if not await self._set_up(interaction, forum) :
 			return
-		found = self._find_tag(forum, tag)
-		if found is None :
-			await send_response(interaction, f"{forum.mention} has no such tag.", ephemeral=True)
-			return
-		if not verify_regex_length(pattern) :
-			await send_response(interaction, f"A pattern needs {REGEX_MIN_LIMIT} to {REGEX_MAX_LIMIT} characters.",
-			                    ephemeral=True)
-			return
 		try :
-			TagRules.compile_pattern(pattern)
-		except re.error :
-			await send_response(interaction, "That pattern isn't valid. Look-arounds and backreferences aren't supported.",
-			                    ephemeral=True)
+			found = TagRules.add_autotag(forum, tag, pattern)
+		except Refused as refused :
+			await send_response(interaction, str(refused), ephemeral=True)
 			return
-		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.AUTOTAG, [found.id], pattern=pattern)
 		await send_response(interaction, f"New posts in {forum.mention} that match `{pattern}` now get **{found.name}**.",
 		                    ephemeral=True)
 
@@ -555,7 +515,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 	@app_commands.autocomplete(tag=_tag_autocomplete)
 	async def tagrule_alert(self, interaction: discord.Interaction, forum: ForumOption, tag: str,
 	                        role: discord.Role | None = None, channel: discord.TextChannel | None = None,
-	                        cooldown: app_commands.Range[int, 1, 1440] = 10) :
+	                        cooldown: app_commands.Range[int, 1, TagRules.MAX_COOLDOWN] = TagRules.DEFAULT_COOLDOWN) :
 		"""
 		Pings a role and/or posts in a staff channel when a post gets this tag, at most once per cooldown.
 
@@ -564,15 +524,11 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		"""
 		if not await self._set_up(interaction, forum) :
 			return
-		found = self._find_tag(forum, tag)
-		if found is None :
-			await send_response(interaction, f"{forum.mention} has no such tag.", ephemeral=True)
+		try :
+			found = TagRules.add_alert(forum, tag, role, channel, cooldown)
+		except Refused as refused :
+			await send_response(interaction, str(refused), ephemeral=True)
 			return
-		if role is None and channel is None :
-			await send_response(interaction, "Pick a role to ping, a channel to post in, or both.", ephemeral=True)
-			return
-		ForumTagRuleTransactions().add(forum.id, TagRules.RuleType.ALERT, [found.id], cooldown=cooldown,
-		                               alert_role=role.id if role else None, alert_channel=channel.id if channel else None)
 		await send_response(interaction, f"Posts tagged **{found.name}** in {forum.mention} now alert "
 		                                 f"{' in '.join(t.mention for t in (role, channel) if t)}.", ephemeral=True)
 
@@ -619,9 +575,9 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 	                       close_days="Days after that before the post is closed (7)")
 	@app_commands.checks.has_permissions(manage_guild=True)
 	async def nudge(self, interaction: discord.Interaction, forum: ForumOption, enabled: bool,
-	                ask_days: app_commands.Range[int, 1, 90] | None = None,
-	                stale_days: app_commands.Range[int, 1, 90] | None = None,
-	                close_days: app_commands.Range[int, 1, 90] | None = None) :
+	                ask_days: app_commands.Range[int, 1, Nudge.MAX_DAYS] | None = None,
+	                stale_days: app_commands.Range[int, 1, Nudge.MAX_DAYS] | None = None,
+	                close_days: app_commands.Range[int, 1, Nudge.MAX_DAYS] | None = None) :
 		"""
 		Turns the nudge ladder on or off for a forum. The author of a quiet post is asked whether they still need help;
 		without an answer the post gets the Stale tag, and later it's closed (not deleted). Any reply starts over. Solved,
@@ -633,21 +589,8 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		if not await self._set_up(interaction, forum) :
 			return
 		await interaction.response.defer(ephemeral=True)
-		days = {"nudge_ask_days" : ask_days, "nudge_stale_days" : stale_days, "nudge_close_days" : close_days}
-		settings = {"nudge_enabled" : enabled, **{name : value for name, value in days.items() if value is not None}}
-		note = ""
-		tag = Nudge.stale_tag(forum)
-		if enabled and tag is None :
-			try :
-				tag = await forum.create_tag(name=Nudge.STALE_TAG_NAME, emoji="💤", moderated=True,
-				                             reason=f"Nudge ladder, set up by {interaction.user}")
-			except discord.Forbidden :
-				note = "\n⚠️ There is no Stale tag, and I need Manage Channels to create it. That step is skipped until there is one."
-			except discord.HTTPException as e :
-				note = f"\n⚠️ Discord refused the Stale tag ({e.text}). That step is skipped until there is one."
-		if tag :
-			settings["stale_tag_id"] = tag.id
-		ForumTransactions().set_settings(forum.id, **settings)
+		note = await Nudge.set_up(forum, interaction.user, enabled, ask_days, stale_days, close_days)
+		note = note and f"\n⚠️ {note}"
 		current = ForumTransactions().get(forum.id)
 		if not enabled :
 			await interaction.followup.send(f"Quiet posts in {forum.mention} are no longer nudged.", ephemeral=True)
@@ -664,7 +607,7 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 	@app_commands.checks.has_permissions(manage_guild=True)
 	@AccessControl().check_premium()
 	async def sla(self, interaction: discord.Interaction, forum: ForumOption, enabled: bool,
-	              hours: app_commands.Range[int, 1, 720] | None = None, channel: TextChannelOption | None = None) :
+	              hours: app_commands.Range[int, 1, Sla.MAX_HOURS] | None = None, channel: TextChannelOption | None = None) :
 		"""
 		Alerts staff when a post in this forum waits too long for its first staff reply: one alert per post, and a daily
 		list of the posts still waiting. Only posts made after it's turned on count. Posts by staff and solved posts are
@@ -676,19 +619,14 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		if not await self._set_up(interaction, forum) :
 			return
 		if not enabled :
-			ForumTransactions().set_settings(forum.id, sla_hours=None, sla_since=None)
+			Sla.switch_off(forum)
 			await send_response(interaction, f"Reply-time alerts are off for {forum.mention}.", ephemeral=True)
 			return
-		if channel is not None :
-			ConfigData().add_key(interaction.guild.id, ConfigMapping.FORUM_SLA_CHANNEL, channel.id, overwrite=True)
-		target = ConfigData().get_key(interaction.guild.id, ConfigMapping.FORUM_SLA_CHANNEL, None)
-		if not target :
-			await send_response(interaction, "Pick a `channel` for the alerts first.", ephemeral=True)
+		try :
+			hours, target = Sla.switch_on(interaction.guild.id, forum, hours, channel)
+		except Refused as refused :
+			await send_response(interaction, str(refused), ephemeral=True)
 			return
-		current = ForumTransactions().get(forum.id)
-		hours = hours or current.sla_hours or Sla.DEFAULT_HOURS
-		since = current.sla_since or discord.utils.utcnow()
-		ForumTransactions().set_settings(forum.id, sla_hours=hours, sla_since=since)
 		await send_response(interaction, f"Posts in {forum.mention} without a staff reply after {hours} hours are reported "
 		                                 f"in <#{target}>, with a daily list of the ones still waiting.", ephemeral=True)
 
@@ -709,10 +647,11 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 		"""
 		if not await self._set_up(interaction, forum) :
 			return
-		if len(ForumTemplateTransactions().questions(forum.id)) >= Templates.MAX_QUESTIONS :
-			await send_response(interaction, f"A form can have {Templates.MAX_QUESTIONS} questions at most.", ephemeral=True)
+		try :
+			number = Templates.add_question(forum, question, required)
+		except Refused as refused :
+			await send_response(interaction, str(refused), ephemeral=True)
 			return
-		number = ForumTemplateTransactions().add(forum.id, question, required)
 		await send_response(interaction, f"Added question {number} to the form for new posts in {forum.mention}.",
 		                    ephemeral=True)
 
@@ -751,8 +690,8 @@ class Forums(ModuleCog, GroupCog, name="forum", description="Forum management co
 	async def add_all(self, interaction: discord.Interaction) :
 		forums = [forum for forum in interaction.guild.channels if forum.type == discord.ChannelType.forum]
 		for forum in forums :
-			ForumTransactions().add(forum.id, interaction.guild.id, forum.name)
-		AutoMod().clear_cache()
+			ForumSettings.add(interaction.guild.id, forum)
+		ForumSettings.forget()
 		await send_response(interaction, f"Successfully added all forums to the config in {interaction.guild.name}!")
 
 	# TODO: upgrade this command to work with archived threads.

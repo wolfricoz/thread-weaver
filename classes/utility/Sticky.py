@@ -37,7 +37,9 @@ from classes.automation.common import Refused
 from classes.kernel import Modules
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.Queue import Queue
+from classes.kernel.StaffScopes import MANAGE_STICKY, has_scope
 from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import need
 from database.database import StickyMessages
 from database.transactions.StickyTransactions import StickyTransactions
 
@@ -119,6 +121,18 @@ def for_guild(guild: discord.Guild) -> list[StickyMessages] :
 
 
 # == Changing ==
+
+def check_channel(by: discord.Member, channel: discord.TextChannel, action: str = "set up") -> None :
+	"""Refuses a channel where the member's staff group doesn't work."""
+	if not has_scope(by, MANAGE_STICKY, channel) :
+		raise Refused(f"You can't {action} a sticky message in {channel.mention}.")
+
+
+def check_place(by: discord.Member, channel: discord.TextChannel) -> None :
+	"""Refuses a channel that can't get a sticky message from this member."""
+	check_channel(by, channel)
+	need(channel, PERMISSIONS, PURPOSE)
+
 
 def save(channel: discord.TextChannel, text: str, embed_name: str, buttons: str = "") -> StickyMessages :
 	"""Saves what staff typed and posts it. Raises Refused if it can't be used."""

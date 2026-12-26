@@ -44,9 +44,7 @@ def _find(interaction: discord.Interaction, value: str) -> Panel :
 	panel = RolePanelTransactions().get(int(value)) if value.isascii() and value.isdecimal() and len(value) < 19 else None
 	if panel is None or panel.server_id != interaction.guild.id :
 		raise PanelError("Pick a panel from the list.")
-	channel = interaction.guild.get_channel(panel.channel_id)
-	if not StaffScopes.has_scope(interaction.user, SCOPE, channel) :
-		raise PanelError(f"You can't change panels in <#{panel.channel_id}>.")
+	RolePanels.check_channel(interaction.user, panel.channel_id)
 	return panel
 
 
@@ -126,8 +124,7 @@ class RolePanelCommands(ModuleCog, GroupCog, name="rolepanel", description="Pane
 			channel = channel or interaction.channel
 			if not isinstance(channel, discord.TextChannel) :
 				raise PanelError("Pick a text channel with `channel`.")
-			if not StaffScopes.has_scope(interaction.user, SCOPE, channel) :
-				raise PanelError(f"You can't make panels in {channel.mention}.")
+			RolePanels.check_channel(interaction.user, channel.id, "make")
 			panel = RolePanels.create(interaction.user, channel, title, description, style.value if style else BUTTONS,
 			                          mode.value if mode else NORMAL, limit, required_role)
 			await say(interaction, f"Made {RolePanels.name_of(panel)}. Add roles with `/rolepanel role add`, then post it in "

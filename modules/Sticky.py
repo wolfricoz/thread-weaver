@@ -2,15 +2,14 @@
 import discord
 from discord import app_commands
 from discord.ext.commands import Bot, GroupCog
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
-from classes.automation.common import log_change, send_pages
+from classes.automation.common import Refused, log_change, send_pages
 from classes.kernel.AccessControl import AccessControl
 from classes.kernel.Modules import ModuleCog, UTILITY
 from classes.kernel.StaffScopes import MANAGE_STICKY, has_scope, require_scope
 from classes.logging.entries import plain
 from classes.roles.RolePicks import say
-from classes.support.PermissionNotice import PermissionNotice
+from classes.support.Refusals import tell
 from classes.support.Transformers import TextChannelOption
 from classes.utility import Sticky
 from database.transactions.StickyTransactions import StickyTransactions
@@ -45,11 +44,10 @@ class StickyCommands(ModuleCog, GroupCog, name="sticky", description="Messages t
 		if not isinstance(channel, discord.TextChannel) :
 			await say(interaction, "Sticky messages only work in text channels. Pick one with `channel`.")
 			return
-		if not has_scope(interaction.user, MANAGE_STICKY, channel) :
-			await say(interaction, f"You can't set up a sticky message in {channel.mention}.")
-			return
-		if missing := check_missing_channel_permissions(channel, Sticky.PERMISSIONS) :
-			await PermissionNotice.respond(interaction, missing=missing, channel=channel, purpose=Sticky.PURPOSE)
+		try :
+			Sticky.check_place(interaction.user, channel)
+		except Refused as refused :
+			await tell(interaction, refused)
 			return
 
 		async def save(answer: discord.Interaction, text: str, embed: str, buttons: str) -> None :
@@ -75,8 +73,10 @@ class StickyCommands(ModuleCog, GroupCog, name="sticky", description="Messages t
 		- Manage Messages in the channel, or a staff group that can set up sticky messages there
 		"""
 		channel = channel or interaction.channel
-		if not has_scope(interaction.user, MANAGE_STICKY, channel) :
-			await say(interaction, f"You can't remove a sticky message in {channel.mention}.")
+		try :
+			Sticky.check_channel(interaction.user, channel, "remove")
+		except Refused as refused :
+			await say(interaction, str(refused))
 			return
 		row = Sticky.remove(channel.id)
 		if row is None :

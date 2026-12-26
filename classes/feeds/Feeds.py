@@ -15,6 +15,8 @@ from classes.feeds import Poller, Posting
 from classes.feeds.SafeFetch import FetchError
 from classes.feeds.Source import Found, Item, Wanted
 from classes.feeds.sources import SOURCES
+from classes.kernel.StaffScopes import MANAGE_FEEDS, has_scope
+from classes.support.Refusals import need
 from data.enums.Feeds import FeedPause
 from database.database import Feeds
 from database.transactions.FeedTransactions import FeedTransactions
@@ -36,6 +38,20 @@ def find(guild_id: int, chosen: str) -> Feeds :
 	if row is None or row.server_id != guild_id :
 		raise Refused("There's no feed like that. Pick one from the list Discord suggests.")
 	return row
+
+
+def check_feed(by: discord.Member, row: Feeds, here=None) -> None :
+	"""Refuses unless the member may change feeds in the channel this one posts in. `here` counts if that was deleted."""
+	channel = by.guild.get_channel(row.channel_id) or here
+	if not has_scope(by, MANAGE_FEEDS, channel) :
+		raise Refused(f"You can't change feeds in {getattr(channel, 'mention', f'<#{row.channel_id}>')}.")
+
+
+def check_channel(by: discord.Member, channel: discord.TextChannel) -> None :
+	"""Refuses a channel where the member may not set up feeds, or where the bot can't post them."""
+	if not has_scope(by, MANAGE_FEEDS, channel) :
+		raise Refused(f"You can't set up feeds in {channel.mention}.")
+	need(channel, Posting.PERMISSIONS, "post new items of a feed")
 
 
 def check_role(by: discord.Member, channel: discord.TextChannel, role: discord.Role) -> None :
@@ -135,6 +151,11 @@ def change(by: discord.Member, row: Feeds, channel: discord.TextChannel | None =
 	if not FeedTransactions().update(row.id, **values) :
 		raise Refused("This feed was removed.")
 	return FeedTransactions().get(row.id)
+
+
+def what_changed(before: Feeds, after: Feeds) -> str :
+	"""For the log of setting changes."""
+	return "changed" if after.paused == before.paused else "paused" if after.paused else "goes on"
 
 
 def describe(guild: discord.Guild, row: Feeds, waits: bool) -> str :

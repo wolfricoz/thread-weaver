@@ -41,8 +41,7 @@ def _panel(interaction: discord.Interaction, value: str) -> TicketPanels :
 	panel = TicketTransactions().panel(int(value)) if value.isascii() and value.isdecimal() and len(value) < 19 else None
 	if panel is None or panel.server_id != interaction.guild.id :
 		raise Refused("Pick a panel from the list.")
-	if not has_scope(interaction.user, MANAGE_TICKETS, interaction.guild.get_channel(panel.channel_id)) :
-		raise Refused(f"You can't change panels in <#{panel.channel_id}>.")
+	Panels.check_channel(interaction.user, panel.channel_id)
 	return panel
 
 
@@ -51,8 +50,7 @@ def _type(interaction: discord.Interaction, name: str) -> TicketTypes :
 	kind = TicketTransactions().type_by_name(interaction.guild.id, " ".join(name.split()))
 	if kind is None :
 		raise Refused("Pick a ticket type from the list.")
-	if not has_scope(interaction.user, MANAGE_TICKETS, interaction.guild.get_channel(kind.parent_id)) :
-		raise Refused(f"You can't change ticket types in <#{kind.parent_id}>.")
+	Panels.check_channel(interaction.user, kind.parent_id, "change ticket types")
 	return kind
 
 
@@ -187,9 +185,7 @@ class TicketCommands(ModuleCog, GroupCog, name="ticket", description="Tickets: m
 			channel = channel or interaction.channel
 			if not isinstance(channel, discord.TextChannel) :
 				raise Refused("Pick a text channel with `channel`.")
-			if not has_scope(interaction.user, MANAGE_TICKETS, channel) :
-				raise Refused(f"You can't make panels in {channel.mention}.")
-			panel = Panels.create_panel(interaction.user, channel, text or (None if embed else Panels.DEFAULT_TEXT), embed)
+			panel = Panels.create_panel(interaction.user, channel, text, embed)
 			await say(interaction, f"Made panel #{panel.id}. Add ticket types with `/ticket type add`, then post it in "
 			                       f"{channel.mention} with `/ticket panel post`.")
 

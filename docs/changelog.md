@@ -133,6 +133,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **Time zone.** `/config timezone` sets the server's time zone, for features that run at a set time. Summer time is
   handled for you.
 - **Help.** `/help` shows how to set up the bot and what every command does.
+- **Ready for the dashboard.** The bot now lets the dashboard set up every module, with the same rules as the commands
+  about who may change what.
 
 **New for premium servers**
 
@@ -147,6 +149,8 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
 - **`/cleanup regex` works now.** It never deleted anything before. **If you set it up earlier, it starts now:** messages that
   match your regex and are older than your number of days are deleted, up to 100 per post every hour. Opening messages and
   pinned messages stay. Check it with `/cleanup regex` and choose List, or Remove to stop it.
+- `/forum patterns` keeps your regex as you typed it. It used to change it to lower case, which turned `\S` into `\s`.
+  Add such patterns again to repair them.
 - Restoring archived posts no longer reopens posts that were closed on purpose.
 - The bot no longer keeps asking Discord for a log channel that was deleted.
 - The forum automod log no longer pings the people and roles it mentions.

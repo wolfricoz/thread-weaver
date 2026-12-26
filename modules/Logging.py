@@ -8,28 +8,16 @@ from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext.commands import Bot, GroupCog
 from discord_py_utilities.messages import send_response
-from discord_py_utilities.permissions import check_missing_channel_permissions
 
+from classes.automation.common import Refused
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Modules import LOGGING, ModuleCog
-from classes.kernel.Queue import Queue
-from classes.kernel.config.utils import ConfigUtils
-from classes.logging.LogRouter import CHANNEL_KEYS, LogCategory, LogRouter
-from classes.support.PermissionNotice import humanize_permission
+from classes.logging import Setup
+from classes.logging.LogRouter import LogRouter
+from classes.logging.Setup import DEFAULT, IGNORE_LISTS, LOG_KEYS, MAX_IGNORED  # noqa: F401 (tests)
 from classes.support.Transformers import AnyChannelOption, TextChannelOption
 from resources.configs.ConfigMapping import ConfigMapping
 
-DEFAULT = "default"
-LOG_KEYS = {DEFAULT : ConfigMapping.LOG_CHANNEL, **CHANNEL_KEYS}
-# What an ignore list is called, and how its entries are shown.
-IGNORE_LISTS = {
-	ConfigMapping.LOG_IGNORED_CHANNELS : ("Channels", "<#{}>"),
-	ConfigMapping.LOG_IGNORED_ROLES    : ("Roles", "<@&{}>"),
-	ConfigMapping.LOG_IGNORED_USERS    : ("Members", "<@{}>"),
-	ConfigMapping.LOG_IGNORED_BOTS     : ("Bots", "<@{}>"),
-}
-# A list is one config value of at most 1980 characters: 90 IDs of 20 digits and a comma fit.
-MAX_IGNORED = 90
 PAGE = 1900
 
 
@@ -69,25 +57,18 @@ class ServerLogs(ModuleCog, GroupCog, name="logging", description="Choose where 
 			return
 		key = LOG_KEYS[category.value]
 		if channel is None :
-			if LogRouter.channel_id(guild.id, key) is None :
+			if not Setup.clear_channel(interaction.guild, interaction.user, key) :
 				await send_response(interaction, f"The {category.value} log has no channel set. Pick a channel to set one.",
 				                    ephemeral=True)
 				return
-			ConfigData().remove_key(guild.id, key)
-			self._log_change(interaction, {key : None})
 			await send_response(interaction, f"The {category.value} log no longer has a channel." if category.value == DEFAULT
 			else f"The {category.value} log now goes to the default log channel, if there is one.", ephemeral=True)
 			return
-		missing = check_missing_channel_permissions(channel, ["view_channel", "send_messages"])
-		if missing :
-			await send_response(interaction, f"❌ I need {' and '.join(f'**{humanize_permission(p)}**' for p in missing)} "
-			                                 f"in {channel.mention} to post logs there.", ephemeral=True)
+		try :
+			Setup.set_channel(interaction.guild, interaction.user, key, channel)
+		except Refused as refused :
+			await send_response(interaction, f"❌ {refused}", ephemeral=True)
 			return
-		ConfigData().add_key(guild.id, key, channel.id, overwrite=True)
-		if key == ConfigMapping.CHANGE_LOG_CHANNEL :
-			ConfigData().add_key(guild.id, ConfigMapping.LOG_CHANGES, "ENABLED", overwrite=True)
-		LogRouter.unblock(channel.id)
-		self._log_change(interaction, {key : channel.id})
 		await send_response(interaction, f"The {category.value} log now goes to {channel.mention}.", ephemeral=True)
 
 	@staticmethod
@@ -131,29 +112,12 @@ class ServerLogs(ModuleCog, GroupCog, name="logging", description="Choose where 
 			(ConfigMapping.LOG_IGNORED_BOTS if user is not None and user.bot else ConfigMapping.LOG_IGNORED_USERS, user),
 		) if target is not None]
 		if action.value == "remove" and target_id is not None and target_id.strip().isdecimal() :
-			chosen += [(key, int(target_id)) for key in IGNORE_LISTS if int(target_id) in ConfigData().get_id_list(guild_id, key)]
+			chosen += [(key, int(target_id)) for key in Setup.lists_with(guild_id, int(target_id))]
 		if not chosen :
 			await send_response(interaction, f"❌ Pick a channel, role, member or bot to {action.value}.", ephemeral=True)
 			return
 
-		changed, lines = {}, []
-		for key, item in chosen :
-			mention = IGNORE_LISTS[key][1].format(item)
-			ids = ConfigData().get_id_list(guild_id, key)
-			if action.value == "add" and item not in ids and len(ids) >= MAX_IGNORED :
-				lines.append(f"❌ {mention}: this list is full ({MAX_IGNORED}).")
-			elif action.value == "add" :
-				added = ConfigData().add_to_id_list(guild_id, key, item)
-				lines.append(f"{mention} is {'now' if added else 'already'} left out of the logs.")
-				if added :
-					changed[key] = f"added {mention}"
-			elif ConfigData().remove_from_id_list(guild_id, key, item) :
-				lines.append(f"{mention} is logged again.")
-				changed[key] = f"removed {mention}"
-			else :
-				lines.append(f"{mention} isn't ignored.")
-		if changed :
-			self._log_change(interaction, changed)
+		lines = Setup.ignore(interaction.guild, interaction.user, chosen, add=action.value == "add")
 		await send_response(interaction, "\n".join(lines), ephemeral=True)
 
 	async def _show_ignored(self, interaction: discord.Interaction) -> None :
@@ -170,10 +134,6 @@ class ServerLogs(ModuleCog, GroupCog, name="logging", description="Choose where 
 		await send_response(interaction, pages[0], ephemeral=True)
 		for page in pages[1 :] :
 			await interaction.followup.send(page, ephemeral=True)
-
-	@staticmethod
-	def _log_change(interaction: discord.Interaction, changes: dict) -> None :
-		Queue().add(ConfigUtils.log_change(interaction.guild, changes, user_name=interaction.user.mention))
 
 
 async def setup(bot: Bot) :

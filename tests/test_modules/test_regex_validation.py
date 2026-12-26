@@ -18,6 +18,7 @@ create_bot_database()
 from modules import CleanUp as cleanup_module  # noqa: E402
 from modules import Forums as forums_module  # noqa: E402
 
+from classes.kernel.ConfigData import ConfigData  # noqa: E402
 from classes.support.regex import first_match, stored_pattern, verify_regex_length, verify_regex_pattern
 from resources.configs.Limits import REGEX_MAX_LIMIT, REGEX_MIN_LIMIT
 
@@ -95,7 +96,7 @@ class CommandTestCase(unittest.TestCase) :
 			patch.object(cleanup_module, "ForumCleanupTransactions", lambda : cleanup_store),
 			patch.object(cleanup_module, "ForumPatternController", lambda guild_id : pattern_controller),
 			patch.object(forums_module, "ForumPatternController", lambda guild_id : pattern_controller),
-			patch.object(cleanup_module.ConfigData, "get_toggle", lambda *a, **kw : True),
+			patch.object(ConfigData, "get_toggle", lambda *a, **kw : True),
 		]
 		for p in self.patches :
 			p.start()

@@ -2,9 +2,9 @@ import discord
 from discord import Message
 from discord_py_utilities.messages import send_message
 
-from classes.kernel.AccessControl import AccessControl
+from classes.automation.common import Refused
+from classes.discordcontrollers.forum import ForumSettings
 from database.transactions.ForumTransactions import ForumTransactions
-from resources.configs.Limits import FREE_BLACKLIST_WORD_LIMIT
 
 
 class ForumPatternController :
@@ -20,21 +20,10 @@ class ForumPatternController :
 
 	async def add_pattern(self, interaction: discord.Interaction, channel: discord.TextChannel | discord.ForumChannel,
 	                      name: str, pattern: str, action: str = "BLOCK") -> Message | None :
-		if not self.check_forum_in_config(channel.id) :
-			ForumTransactions().add(channel.id, interaction.guild.id, channel.name)
-
-		pattern_count = ForumTransactions().count_patterns(channel.id)
-		if pattern_count >= FREE_BLACKLIST_WORD_LIMIT and not AccessControl().is_premium(interaction.guild.id) :
-			return await send_message(interaction.channel,
-			                          f"You have reached the limit of {FREE_BLACKLIST_WORD_LIMIT} blacklisted words for {channel.name}. Please remove some words or upgrade to premium to add more.",
-			                          )
-		ForumTransactions().add_pattern(
-			channel_id=channel.id,
-			name=name.lower(),
-			action=action.upper(),
-			pattern=pattern.lower(),
-		)
-
+		try :
+			ForumSettings.save_pattern(interaction.guild.id, channel, name, pattern, action)
+		except Refused as refused :
+			return await send_message(interaction.channel, str(refused))
 		return None
 
 	async def remove_pattern(self, interaction: discord.Interaction, channel: discord.TextChannel | discord.ForumChannel,

@@ -8,11 +8,9 @@ from discord.app_commands import Choice
 from discord.ext.commands import Bot, Cog, GroupCog
 
 from classes.automation.common import Refused, log_change, send_pages
-from classes.automod import Engine
 from classes.kernel import ServerTime
 from classes.kernel.Modules import ModuleCog, UTILITY
-from classes.kernel.StaffScopes import LOCK_CHANNELS, has_scope, require_scope
-from classes.permissions.Overrides import with_inside
+from classes.kernel.StaffScopes import LOCK_CHANNELS, require_scope
 from classes.roles.RolePicks import say
 from classes.safety import Lockdown
 from classes.safety.Lockdown import LockdownError
@@ -22,39 +20,22 @@ from classes.templating import fit
 from classes.utility import ChannelLocks, LockSchedules
 from classes.utility.LockTexts import failures
 
-MAX_MESSAGE = 1000
-SHOWN = 5
-
-
-def may_lock(member: discord.Member, target: discord.abc.GuildChannel | None) -> bool :
-	"""Whether they can lock this channel, or every channel in this category."""
-	return target is not None and all(has_scope(member, LOCK_CHANNELS, one) for one in with_inside([target], True))
-
-
-async def target_for(interaction: discord.Interaction,
-                     channel: discord.abc.GuildChannel | None) -> discord.abc.GuildChannel | None :
-	"""The channel or category to lock: the one that was picked, or this one. None after saying why not: the member needs
-	the scope there, and for a category in every channel in it."""
+async def target_for(interaction: discord.Interaction, channel: discord.abc.GuildChannel | None,
+                     *messages: str | None) -> discord.abc.GuildChannel | None :
+	"""The channel or category to lock: the one that was picked, or this one. None after saying why not: the member may
+	not lock it, or not post one of these messages."""
 	target = channel or interaction.channel
 	if not isinstance(target, discord.abc.GuildChannel) :
 		await say(interaction, "A thread or forum post can't be locked with this. Use `/post lock` for a post, or pick a "
 		                       "channel.")
 		return None
-	closed = [one for one in with_inside([target], True) if not has_scope(interaction.user, LOCK_CHANNELS, one)]
-	if closed :
-		names = ", ".join(one.mention for one in closed[:SHOWN]) + ("…" if len(closed) > SHOWN else "")
-		await say(interaction, f"You can't lock or unlock {names}. Nothing was changed.")
+	try :
+		ChannelLocks.check_target(interaction.user, target)
+		await ChannelLocks.check_messages(interaction.user, *messages)
+	except Refused as refused :
+		await say(interaction, str(refused))
 		return None
 	return target
-
-
-async def message_problem(interaction: discord.Interaction, *texts: str | None) -> bool :
-	"""Whether automod refuses a text that I would post for them. Says so."""
-	for text in filter(None, texts) :
-		if problem := await Engine.text_problem(interaction.user, text) :
-			await say(interaction, f"I can't post that message: {problem[0].lower()}{problem[1 :]}")
-			return True
-	return False
 
 
 class LockCommands(ModuleCog) :
@@ -73,7 +54,7 @@ class LockCommands(ModuleCog) :
 	@require_scope(LOCK_CHANNELS)
 	async def lock(self, interaction: discord.Interaction, channel: AnyChannelOption | None = None,
 	               duration: str | None = None, reason: app_commands.Range[str, 1, ChannelLocks.MAX_REASON] | None = None,
-	               message: app_commands.Range[str, 1, MAX_MESSAGE] | None = None) :
+	               message: app_commands.Range[str, 1, ChannelLocks.MAX_MESSAGE] | None = None) :
 		"""
 		Members can still read, but not post, react, start threads or talk. Staff roles that the channel explicitly allows to post, and Administrators, can still do that. `/unlock` puts the permissions back exactly as they were.
 
@@ -85,8 +66,8 @@ class LockCommands(ModuleCog) :
 		- Manage Channels in the channel, or a staff group that can lock channels there. For a category: in every channel in it
 		- Me: View Channel, Manage Channels and Manage Roles, and the permissions that I take away
 		"""
-		target = await target_for(interaction, channel)
-		if target is None or await message_problem(interaction, message) :
+		target = await target_for(interaction, channel, message)
+		if target is None :
 			return
 		until = None
 		if duration :
@@ -108,15 +89,15 @@ class LockCommands(ModuleCog) :
 	@app_commands.guild_only()
 	@require_scope(LOCK_CHANNELS)
 	async def unlock(self, interaction: discord.Interaction, channel: AnyChannelOption | None = None,
-	                 message: app_commands.Range[str, 1, MAX_MESSAGE] | None = None) :
+	                 message: app_commands.Range[str, 1, ChannelLocks.MAX_MESSAGE] | None = None) :
 		"""
 		Puts the permissions back exactly as they were before `/lock`, and cancels its timer. A channel that a schedule locked opens too, until its next hours begin (`/schedule lock`). If panic mode or raid protection is on, the channel stays closed until that ends; I'll tell you.
 
 		**Permissions:**
 		- Manage Channels in the channel, or a staff group that can lock channels there. For a category: in every channel in it
 		"""
-		target = await target_for(interaction, channel)
-		if target is None or await message_problem(interaction, message) :
+		target = await target_for(interaction, channel, message)
+		if target is None :
 			return
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		try :
@@ -143,7 +124,7 @@ class ScheduleCommands(ModuleCog, GroupCog, name="schedule", description="Do thi
 	async def _schedules(self, interaction: discord.Interaction, current: str) -> list[Choice[str]] :
 		found = [Choice(name=f"{getattr(guild_channel, 'name', '?')}: {LockSchedules.describe(row)}"[:100], value=str(row.id))
 		         for row in LockSchedules.for_guild(interaction.guild)
-		         if may_lock(interaction.user, guild_channel := interaction.guild.get_channel(row.channel_id))]
+		         if ChannelLocks.may_lock(interaction.user, guild_channel := interaction.guild.get_channel(row.channel_id))]
 		return [choice for choice in found if current.lower() in choice.name.lower()][:25]
 
 	@locks.command(name="add", description="Lock a channel, or every channel in a category, at set hours")
@@ -154,8 +135,8 @@ class ScheduleCommands(ModuleCog, GroupCog, name="schedule", description="Do thi
 	@require_scope(LOCK_CHANNELS)
 	async def add(self, interaction: discord.Interaction, lock: str, unlock: str, channel: AnyChannelOption | None = None,
 	              days: app_commands.Range[str, 1, 100] | None = None,
-	              lock_message: app_commands.Range[str, 1, MAX_MESSAGE] | None = None,
-	              unlock_message: app_commands.Range[str, 1, MAX_MESSAGE] | None = None) :
+	              lock_message: app_commands.Range[str, 1, ChannelLocks.MAX_MESSAGE] | None = None,
+	              unlock_message: app_commands.Range[str, 1, ChannelLocks.MAX_MESSAGE] | None = None) :
 		"""
 		The channel becomes read-only at the lock time and opens at the unlock time, the same way as `/lock` and `/unlock`. An unlock time that is earlier than the lock time is on the next day: Friday from 22:00 to 07:00 ends on Saturday.
 
@@ -175,8 +156,8 @@ class ScheduleCommands(ModuleCog, GroupCog, name="schedule", description="Do thi
 		if chosen is None :
 			await say(interaction, "I don't understand those days. Write them like `mon-fri`, `sat, sun` or `daily`.")
 			return
-		target = await target_for(interaction, channel)
-		if target is None or await message_problem(interaction, lock_message, unlock_message) :
+		target = await target_for(interaction, channel, lock_message, unlock_message)
+		if target is None :
 			return
 		await interaction.response.defer(ephemeral=True, thinking=True)
 		try :
@@ -245,7 +226,7 @@ class ScheduleCommands(ModuleCog, GroupCog, name="schedule", description="Do thi
 		guild, lines = interaction.guild, []
 		rows = LockSchedules.for_guild(guild)
 		for row in rows :
-			if not may_lock(interaction.user, guild.get_channel(row.channel_id)) :
+			if not ChannelLocks.may_lock(interaction.user, guild.get_channel(row.channel_id)) :
 				continue
 			if LockSchedules.is_running(row) :
 				state = "now"

@@ -9,17 +9,14 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext.commands import Bot, Cog
-from discord_py_utilities.permissions import check_missing_channel_permissions
 from sqlalchemy.exc import SQLAlchemyError
 
-from classes.kernel.ConfigData import ConfigData
+from classes.automation.common import Refused
 from classes.kernel.Modules import ModuleCog, SAFETY, is_enabled
-from classes.kernel.Queue import Queue
 from classes.kernel.StaffScopes import PANIC_MODE, RESTORE_CHANNELS, RESTORE_ROLES, has_scope, require_scope
-from classes.kernel.config.utils import ConfigUtils
 from classes.permissions.Dangerous import describe_roles
 from classes.permissions.Roles import safe_name
-from classes.safety import Alerts, AntiNuke, Lockdown, Panic, RaidDetection, ServerSnapshots, Settings
+from classes.safety import Alerts, AntiNuke, Lockdown, Panic, RaidDetection, ServerSnapshots, Settings, Setup
 from classes.safety.AntiNuke import AntiNukeError
 from classes.safety.ChannelRestore import RestoreError
 from classes.safety.Lockdown import CAUSES, ENDING, LockdownError
@@ -37,10 +34,6 @@ ADD_REMOVE = [app_commands.Choice(name="Add", value="add"), app_commands.Choice(
 THREATS = [app_commands.Choice(name=label, value=threat) for threat, (_, label, _) in AntiNuke.WATCHED.items()]
 RESPONSES = [app_commands.Choice(name=label.capitalize(), value=response) for response, label in
              AntiNuke.RESPONSES.items()]
-
-
-class Refused(Exception) :
-	"""Why a command did nothing. The message is for whoever ran it."""
 
 
 async def _say(interaction: discord.Interaction, text: str) -> None :
@@ -72,15 +65,6 @@ def _first(roles_or_members: list, shown: int = 10) -> str :
 	more = len(roles_or_members) - shown
 	names = ", ".join(f"**{safe_name(one.name)}**" for one in roles_or_members[:shown])
 	return names + (f" and {more} more" if more > 0 else "")
-
-
-def _owner_only(interaction: discord.Interaction) -> None :
-	if interaction.user.id != interaction.guild.owner_id :
-		raise Refused("Only the server owner can change this.")
-
-
-def _log_change(interaction: discord.Interaction, changes: dict) -> None :
-	Queue().add(ConfigUtils.log_change(interaction.guild, changes, user_name=interaction.user.mention))
 
 
 async def _snapshots(interaction: discord.Interaction, typed: str) -> list[app_commands.Choice[str]] :
@@ -202,12 +186,7 @@ class SafetyCommands(ModuleCog) :
 		Permissions:
 		- Server owner
 		"""
-		_owner_only(interaction)
-		if channel and (missing := check_missing_channel_permissions(channel, ["view_channel", "send_messages"])) :
-			raise Refused(f"I need {' and '.join(f'**{humanize_permission(p)}**' for p in missing)} in {channel.mention} "
-			              f"to post alerts there.")
-		Settings.save(interaction.guild.id, ConfigMapping.SAFETY_ALERT_CHANNEL, channel.id if channel else None)
-		_log_change(interaction, {ConfigMapping.SAFETY_ALERT_CHANNEL : f"#{channel.name}" if channel else None})
+		Setup.set_alert_channel(interaction.user, channel)
 		await _say(interaction, f"Alerts now go to {channel.mention} and to your DMs." if channel else
 		"Alerts now go to your DMs only.")
 
@@ -261,9 +240,7 @@ class SafetyCommands(ModuleCog) :
 		Permissions:
 		- Server owner
 		"""
-		_owner_only(interaction)
-		Panic.set_maximum(interaction.guild.id, hours)
-		_log_change(interaction, {ConfigMapping.PANIC_MAX_HOURS : hours or None})
+		Setup.set_panic_maximum(interaction.user, hours)
 		await _say(interaction, f"Panic mode now ends by itself after {hours} hour{'' if hours == 1 else 's'}." if hours else
 		"Panic mode now lasts until someone ends it.")
 
@@ -289,10 +266,8 @@ class SafetyCommands(ModuleCog) :
 		- Server owner
 		- The bot needs View Audit Log and Manage Roles, and Kick Members if it should kick
 		"""
-		_owner_only(interaction)
 		on = state.value == "on"
-		Settings.save(interaction.guild.id, ConfigMapping.ANTINUKE_ENABLED, "ENABLED" if on else "DISABLED")
-		_log_change(interaction, {ConfigMapping.ANTINUKE_ENABLED : "ENABLED" if on else "DISABLED"})
+		Setup.switch_antinuke(interaction.user, on)
 		if not on :
 			await _say(interaction, "Anti-nuke is off.")
 			return
@@ -388,10 +363,7 @@ class SafetyCommands(ModuleCog) :
 		Permissions:
 		- Server owner
 		"""
-		_owner_only(interaction)
-		key = AntiNuke.LIMIT_KEYS[AntiNuke.Threat(threat.value)]
-		Settings.save(interaction.guild.id, key, number)
-		_log_change(interaction, {key : number})
+		Setup.set_limit(interaction.user, AntiNuke.Threat(threat.value), number)
 		await _say(interaction, f"{threat.name}: " + (f"anti-nuke now steps in at {number}." if number else
 		                                              "anti-nuke no longer watches this."))
 
@@ -409,10 +381,7 @@ class SafetyCommands(ModuleCog) :
 		Permissions:
 		- Server owner
 		"""
-		_owner_only(interaction)
-		key = AntiNuke.RESPONSE_KEYS[AntiNuke.Threat(threat.value)]
-		Settings.save(interaction.guild.id, key, response.value.upper())
-		_log_change(interaction, {key : response.value.upper()})
+		Setup.set_response(interaction.user, AntiNuke.Threat(threat.value), AntiNuke.Response(response.value))
 		await _say(interaction, f"{threat.name}, past the limit: {AntiNuke.RESPONSES[AntiNuke.Response(response.value)]}.")
 
 	@antinuke.command(name="restore", description="Give someone the roles back that anti-nuke took")
@@ -450,9 +419,7 @@ class SafetyCommands(ModuleCog) :
 		- The bot needs Manage Roles, Manage Channels, Manage Server and Timeout Members
 		"""
 		on = state.value == "on"
-		value = "ENABLED" if on else "DISABLED"
-		Settings.save(interaction.guild.id, ConfigMapping.RAID_ENABLED, value)
-		_log_change(interaction, {ConfigMapping.RAID_ENABLED : value})
+		Setup.switch_raid(interaction.user, on)
 		await _say(interaction, "\n".join(["Raid detection is on.", *self._raid_gaps(interaction.guild)]) if on else
 		"Raid detection is off. A raid that is going on now still ends by itself, or with `/raid end`.")
 
@@ -512,16 +479,10 @@ class SafetyCommands(ModuleCog) :
 		Permissions:
 		- Server owner, or a staff group that may use panic mode (Administrator while there are no staff groups)
 		"""
-		guild_id, key = interaction.guild.id, ConfigMapping.RAID_CHANNELS
 		if action.value == "remove" :
-			if not ConfigData().remove_from_id_list(guild_id, key, channel.id) :
-				raise Refused(f"{channel.mention} isn't on the list.")
+			Setup.remove_raid_channel(interaction.user, channel)
 		else :
-			if len(ConfigData().get_id_list(guild_id, key)) >= RaidDetection.MAX_CHANNELS :
-				raise Refused(f"The list can hold {RaidDetection.MAX_CHANNELS} channels. Pick a category instead.")
-			if not ConfigData().add_to_id_list(guild_id, key, channel.id) :
-				raise Refused(f"{channel.mention} is on the list already.")
-		_log_change(interaction, {key : f"{'removed' if action.value == 'remove' else 'added'} #{channel.name}"})
+			Setup.add_raid_channel(interaction.user, channel)
 		await _say(interaction, f"In a raid I {'no longer' if action.value == 'remove' else 'now'} lock {channel.mention}.")
 
 	@raid.command(name="settings", description="Change when raid detection steps in and what it does")
@@ -547,14 +508,8 @@ class SafetyCommands(ModuleCog) :
 		"""
 		given = {ConfigMapping.RAID_JOINS : joins, ConfigMapping.RAID_JOIN_SECONDS : seconds,
 		         ConfigMapping.RAID_MESSAGES : messages, ConfigMapping.RAID_TIMEOUT_MINUTES : timeout,
-		         ConfigMapping.RAID_QUIET_MINUTES : quiet,
-		         ConfigMapping.RAID_PANIC : None if panic is None else "ENABLED" if panic else "DISABLED"}
-		changes = {key : value for key, value in given.items() if value is not None}
-		if not changes :
-			raise Refused("Fill in at least one option. `/raid status` shows what is set now.")
-		for key, value in changes.items() :
-			Settings.save(interaction.guild.id, key, value)
-		_log_change(interaction, changes)
+		         ConfigMapping.RAID_QUIET_MINUTES : quiet}
+		Setup.set_raid(interaction.user, {key : value for key, value in given.items() if value is not None}, panic)
 		await _say(interaction, "Saved. `/raid status` shows everything.")
 
 	@raid.command(name="end", description="End raid protection now")

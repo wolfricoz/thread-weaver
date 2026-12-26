@@ -35,8 +35,17 @@ def name_choices(names: list[str], current: str) -> list[Choice[str]] :
 def log_change(interaction: discord.Interaction, what: str, change: str | None) -> None :
 	"""Posts "`what`: change" in the log of setting changes; None shows as removed. Names only: this also reaches the
 	bot's own log, which never gets the texts staff write."""
-	Queue().add(ConfigUtils.log_change(interaction.guild, {what : change}, user_name=interaction.user.mention),
-	            priority=0)
+	log_change_by(interaction.guild, interaction.user, what, change)
+
+
+def log_change_by(guild: discord.Guild, user: discord.abc.User, what: str, change: str | None) -> None :
+	"""log_change() for a change that didn't come from a command, such as one made on the dashboard."""
+	log_changes_by(guild, user, {what : change}, priority=0)
+
+
+def log_changes_by(guild: discord.Guild, user: discord.abc.User, changes: dict, priority: int = 1) -> None :
+	"""The same for settings, with their new values: {key: value}."""
+	Queue().add(ConfigUtils.log_change(guild, changes, user_name=user.mention), priority=priority)
 
 
 def pages(lines: list[str], size: int = 1900) -> list[str] :

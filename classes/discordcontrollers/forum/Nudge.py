@@ -40,6 +40,7 @@ STALE_TAG_NAME = "Stale"
 ASKED, STALE = 1, 2  # forum_threads.nudge_stage; 0 is a post the ladder hasn't reached
 MAX_PER_RUN = 20  # steps per forum per hour, so turning it on in an old forum doesn't ping hundreds at once
 HISTORY = 25
+MAX_DAYS = 90
 # A quiet ticket closes after 3 days in all.
 TICKET_ASK_DAYS, TICKET_CLOSE_DAYS = 2, 1
 
@@ -50,6 +51,27 @@ def stale_tag(forum: discord.ForumChannel) -> discord.ForumTag | None :
 	if settings and settings.stale_tag_id and (tag := forum.get_tag(settings.stale_tag_id)) :
 		return tag
 	return discord.utils.find(lambda t : t.name.strip().lower() == STALE_TAG_NAME.lower(), forum.available_tags)
+
+
+async def set_up(forum: discord.ForumChannel, by: discord.abc.User, enabled: bool, ask_days: int | None = None,
+                 stale_days: int | None = None, close_days: int | None = None) -> str :
+	"""Switches the ladder on or off, with the days that are given. Makes the Stale tag; returns why if it can't."""
+	days = {"nudge_ask_days" : ask_days, "nudge_stale_days" : stale_days, "nudge_close_days" : close_days}
+	settings = {"nudge_enabled" : enabled, **{name : value for name, value in days.items() if value is not None}}
+	problem, tag = "", stale_tag(forum)
+	if enabled and tag is None :
+		try :
+			tag = await forum.create_tag(name=STALE_TAG_NAME, emoji="💤", moderated=True,
+			                             reason=f"Nudge ladder, set up by {by}")
+		except discord.Forbidden :
+			problem = ("There is no Stale tag, and I need Manage Channels to create it. That step is skipped until there "
+			           "is one.")
+		except discord.HTTPException as e :
+			problem = f"Discord refused the Stale tag ({e.text}). That step is skipped until there is one."
+	if tag :
+		settings["stale_tag_id"] = tag.id
+	ForumTransactions().set_settings(forum.id, **settings)
+	return problem
 
 
 def is_due(post: ForumThreads, settings: Forums, now: datetime) -> bool :

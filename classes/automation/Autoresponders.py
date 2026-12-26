@@ -98,6 +98,12 @@ def may_manage(member: discord.Member, channel_ids: list[int]) -> bool :
 	           for channel_id in channel_ids)
 
 
+def check_channels(member: discord.Member, channel_ids: list[int]) -> None :
+	"""Refuses when the member may not manage an autoresponder that is limited to these channels."""
+	if not may_manage(member, channel_ids) :
+		raise Refused("Your staff group doesn't work in all of those channels.")
+
+
 def check_new(guild_id: int, name: str, match_type: str, pattern: str) -> tuple[str, str] :
 	"""The name and pattern as they are stored. Raises Refused if a new one can't have them, or the server is full."""
 	name, pattern = clean_name(name), check_pattern(match_type, pattern)
