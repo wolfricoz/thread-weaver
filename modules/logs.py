@@ -32,6 +32,7 @@ from discord.ext import commands
 from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.sentry_privacy import redact_arguments
+from classes.support import ErrorNotices, RetentionPolicy
 from classes.support.Transformers import ChannelAccessError
 from classes.support.devroom import notify_audit
 from dotenv import load_dotenv
@@ -141,7 +142,7 @@ SENTRY_URL = env("SENTRY_URL")
 
 def error_file(text: str) -> discord.File :
 	"""An error.txt built in memory, so concurrent errors don't overwrite a shared file on disk."""
-	return discord.File(io.BytesIO(text.encode('utf-8')), "error.txt")
+	return discord.File(io.BytesIO(text.encode('utf-8')), ErrorNotices.FILE_NAME)
 
 
 logger = logging.getLogger('discord')
@@ -188,9 +189,10 @@ class Logging(commands.Cog) :
 
 	async def _notify_audit(self, header: str, event_id: str | None, tb: str) -> None :
 		"""Posts an error to the staff-only AUDIT channel with its Sentry reference, or the traceback as a file
-		when Sentry isn't configured. The header names the server and user, so never the public #status channel."""
+		when Sentry isn't configured. The header names the server and user, so never the public #status channel. They are
+		deleted after 90 days (classes/support/ErrorNotices.py), which knows them by the reference and the file's name."""
 		if event_id :
-			reference = f"\nSentry event: `{event_id}`"
+			reference = f"\n{ErrorNotices.reference(event_id)}"
 			if SENTRY_URL :
 				reference += f"\n{SENTRY_URL}{event_id}"
 			await notify_audit(self.bot, f"{header}{reference}")
@@ -228,6 +230,7 @@ class Logging(commands.Cog) :
 		tree = self.bot.tree
 		self._old_tree_error = tree.on_error
 		tree.on_error = self.on_app_command_error
+		RetentionPolicy.register("error notices", ErrorNotices.RETENTION_DAYS, lambda days : ErrorNotices.queue_purge(self.bot, days))
 
 	def cog_unload(self) :
 		"""Restore the previous on_error when cog unloads."""

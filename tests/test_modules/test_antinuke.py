@@ -6,11 +6,13 @@ them back. In doubt it only alerts. The server and the audit log entries are mad
 import asyncio
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 from discord import AuditLogAction
+from sqlalchemy import update
 from sqlalchemy.exc import OperationalError
 
 from classes.kernel.ConfigData import ConfigData
@@ -20,6 +22,7 @@ from classes.permissions.Overrides import bits
 from classes.safety import AntiNuke
 from classes.safety.AntiNuke import AntiNukeError, LIMIT_KEYS, RESPONSE_KEYS, Response, Threat
 from classes.safety.Protected import why_not_off
+from classes.support import RetentionPolicy
 from data.enums.Cases import CaseSource, CaseType
 from database.database import AntiNukeQuarantine
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -340,6 +343,24 @@ class TestRestore(AntiNukeCase) :
 		with self.assertRaises(AntiNukeError), self.assertLogs(level="WARNING") :
 			await AntiNuke.restore(self.guild, NUKER, self.member(OWNER))
 		self.assertEqual(len(self.quarantined().split(",")), 3)
+
+	async def test_after_90_days_they_cant_be_given_back(self) :
+		purge = next(p for p in RetentionPolicy.registered() if p.name == "roles taken by anti-nuke")
+		row_id = AntiNukeTransactions().quarantined(GUILD, NUKER).id
+
+		def taken(**ago) -> None :
+			with AntiNukeTransactions().createsession() as session, session.begin() :
+				session.execute(update(AntiNukeQuarantine).values(created_at=datetime.now(timezone.utc) - timedelta(**ago)))
+
+		taken(days=89, hours=23)
+		self.assertEqual((purge.run(purge.days), len(self.quarantined().split(","))), (0, 3))
+		taken(days=90, minutes=5)
+		self.assertEqual((purge.run(purge.days), self.quarantined()), (1, None))
+		click = SimpleNamespace(user=SimpleNamespace(id=OWNER), channel=None, client=SimpleNamespace(get_guild=lambda i : self.guild))
+		for attempt in (AntiNuke.restore(self.guild, NUKER, self.member(OWNER)), _restore(click, row_id)) :
+			with self.assertRaisesRegex(AntiNukeError, "more than 90 days ago.*by hand") :
+				await attempt
+		self.assertEqual(self.roles(), set())
 
 	async def test_the_button(self) :
 		row_id = AntiNukeTransactions().quarantined(GUILD, NUKER).id

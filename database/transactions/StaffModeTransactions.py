@@ -99,9 +99,6 @@ class StaffModeTransactions(DatabaseTransactions) :
 	def change(self, row_id: int, **columns) -> None :
 		self._change(update(StaffModeSessions).where(StaffModeSessions.id == row_id).values(**columns))
 
-	def delete(self, row_id: int) -> None :
-		self._change(delete(StaffModeSessions).where(StaffModeSessions.id == row_id))
-
 	def unfinished_messages(self, server_id: int) -> list[StaffModeSessions] :
 		"""Requests that were answered, while there are still messages with buttons for them."""
 		return self._all(select(StaffModeSessions).where(

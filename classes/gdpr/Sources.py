@@ -1,6 +1,10 @@
 """What this bot stores about members, for /gdpr data and /gdpr removal. How to add something: classes/gdpr/Registry.py.
 
 Rows that others still need (a post's state, a kept-alive thread) stay without the member: their ID becomes 0.
+
+What belongs to audit logs, warnings and community enforcement stays after a removal, with the member in it, until its own
+period ends (classes/support/RetentionPolicy.py): cases, automod infractions, staff mode sessions and who decided on them,
+permission changes, who had a channel deleted, and roles taken by anti-nuke. Their records are `kept`.
 """
 import json
 import re
@@ -56,7 +60,7 @@ def _posts(user_id: int) -> list[Record] :
 		if post.owner_id == user_id :
 			records.append(Record(
 				f"{name}: yours, followed since {day(post.created_at)}, last activity {day(post.last_activity_at)}, "
-				f"solved {day(post.solved_at)}, closed {day(post.closed_at)}", post.server_id))
+				f"solved {day(post.solved_at)}, closed {day(post.closed_at)}, deleted {day(post.deleted_at)}", post.server_id))
 		if post.solved_by == user_id :
 			records.append(Record(f"{name}: you marked it solved on {day(post.solved_at)}", post.server_id))
 	return records
@@ -70,8 +74,8 @@ def _erase_posts(user_id: int) -> int :
 
 
 register("Forum posts", _posts, _erase_posts, tables=("forum_threads",),
-         on_removal="I no longer know which posts are yours, so you can't use the buttons on them. "
-                    "The posts themselves stay on Discord.")
+         on_removal="I no longer know which posts are yours, so you can't use the buttons on them. What I know about a post is "
+                    "deleted 180 days after the post is. The posts themselves stay on Discord.")
 
 
 def _credits(user_id: int) -> list[Record] :
@@ -165,8 +169,8 @@ register("Server settings that name you", lambda user_id : [
 
 
 # == Cases (03) ==
-# Whether a removal should also erase cases, and what a member may read of a staff note, is still to be decided in the
-# GDPR review. Until then they stay, and a note's text isn't shown.
+# They stay after a removal, until 3 years after they were opened (classes/support/RetentionPolicy.py). A staff note's
+# text isn't shown.
 
 def _cases(user_id: int) -> list[Record] :
 	records = []
@@ -188,12 +192,12 @@ def _cases(user_id: int) -> list[Record] :
 
 
 register("Moderation cases", _cases, None, tables=("mod_cases", "mod_case_edits"),
-         on_removal="They stay, so that the server keeps its record of warnings and punishments. "
-                    "Ask the server's staff about them.")
+         on_removal="They stay, so that the server keeps its record of warnings and punishments. A case is deleted 3 years "
+                    "after it was opened. Ask the server's staff about them.")
 
 
 # == Automod infractions (03) ==
-# As with cases, whether a removal erases these is for the GDPR review. Each server's own period deletes them anyway.
+# As with cases, a removal leaves these. Each server's own period deletes them, or the end of the case they led to.
 
 def _automod(user_id: int) -> list[Record] :
 	return [Record(f"{day(row.created_at)}: {Infractions.rule_label(row.rule_type)} in channel {row.channel_id}, "
@@ -203,7 +207,8 @@ def _automod(user_id: int) -> list[Record] :
 
 register("Automod rules you broke", _automod, None, tables=("automod_infractions",),
          on_removal="They stay, so that the server can see patterns, until the server's own period is over: a year by "
-                    "default and at most two, or as long as the case they led to. What you wrote is never stored.")
+                    "default and at most two. One that led to a case is deleted together with that case, 3 years after the "
+                    "case was opened. What you wrote is never stored.")
 
 
 # == AFK (13) ==
@@ -223,7 +228,7 @@ def _erase_away(user_id: int) -> int :
 register("AFK status", lambda user_id : [
 	Record(f"Away since {day(row.since)}: {row.message or 'no message'}. {len(json.loads(row.missed))} missed mention(s)",
 	       row.server_id) for row in _away(user_id)], _erase_away, tables=("afk_status",),
-         on_removal="You're no longer AFK then.")
+         on_removal="You're no longer AFK then. Without a removal it ends when you're back, or 30 days after you set it.")
 
 
 # == Boosts (16) ==
@@ -335,19 +340,11 @@ def _permission_changes(user_id: int) -> list[PermissionChanges] :
 	return [row for row in rows if row.run_by == user_id or whole.search(row.summary)]
 
 
-def _erase_permission_changes(user_id: int) -> int :
-	whole = _whole(user_id)
-	return GdprTransactions().apply(*(
-		update(PermissionChanges).where(PermissionChanges.id == row.id).values(
-			run_by=None if row.run_by == user_id else row.run_by, summary=whole.sub(str(NOBODY), row.summary))
-		for row in _permission_changes(user_id)))
-
-
 register("Permission changes", lambda user_id : [
 	Record(f"{day(row.created_at)}, " + (f"run by you: {row.summary}" if row.run_by == user_id
-	                                     else "run by staff: a change that names you"), row.server_id)
-	for row in _permission_changes(user_id)], _erase_permission_changes, tables=("permission_changes",),
-         on_removal="Your name is taken off them. They are deleted after 7 days anyway.")
+	                                     else "run by staff: a change that names you"), row.server_id, kept=True)
+	for row in _permission_changes(user_id)], None, tables=("permission_changes",),
+         on_removal="They stay, so that the server can see who changed what. Each one is deleted 7 days after the change.")
 
 
 def _snapshots(user_id: int) -> list[Record] :
@@ -388,20 +385,14 @@ register("Anti-nuke's trusted list", _trusted, lambda user_id : GdprTransactions
 
 register("Roles taken by anti-nuke", lambda user_id : [
 	Record(f"{row.roles.count(',') + 1} role(s) were taken from you, {day(row.created_at)}: {row.reason.replace('_', ' ')}",
-	       row.server_id) for row in
-	GdprTransactions().rows(select(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id))],
-         lambda user_id : GdprTransactions().apply(
-	         delete(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id)),
+	       row.server_id, kept=True) for row in
+	GdprTransactions().rows(select(AntiNukeQuarantine).where(AntiNukeQuarantine.member_id == user_id))], None,
          tables=("antinuke_quarantine",),
-         on_removal="The list of your roles is deleted, so the bot can't give them back any more.")
+         on_removal="The list of your roles stays, so that the server's staff can give them back. It is deleted when they do, or 90 "
+                    "days after the roles were taken.")
 
 
 # == Staff mode (17) ==
-# Whether a removal should erase sessions, and whether a year is right, is still to be decided in the GDPR review.
-
-_OPEN_SESSION = StaffModeSessions.status.in_(("pending", "active"))
-
-
 def _staff_mode(user_id: int) -> list[Record] :
 	records = []
 	for row in GdprTransactions().rows(select(StaffModeSessions).where(or_(
@@ -413,21 +404,21 @@ def _staff_mode(user_id: int) -> list[Record] :
 			records.append(Record(
 				f"You asked for staff mode for {row.minutes} minutes on {day(row.requested_at)}: {row.reason}. {row.status}, "
 				f"from {day(row.started_at)} to {day(row.ended_at)}" + (f". What you did: {did}" if did else ""),
-				row.server_id, kept=row.status in ("pending", "active")))
+				row.server_id, kept=True))
 		if row.approved_by == user_id :
-			records.append(Record(f"Staff mode request {row.id}: you approved it, {day(row.requested_at)}", row.server_id))
+			records.append(Record(f"Staff mode request {row.id}: you approved it, {day(row.requested_at)}", row.server_id,
+			                      kept=True))
 		if row.ended_by == user_id and row.member_id != user_id :
-			records.append(Record(f"Staff mode request {row.id}: you denied or ended it, {day(row.ended_at)}", row.server_id))
+			records.append(Record(f"Staff mode request {row.id}: you denied or ended it, {day(row.ended_at)}", row.server_id,
+			                      kept=True))
 	return records
 
 
-register("Staff mode", _staff_mode, lambda user_id : GdprTransactions().apply(
-	delete(StaffModeSessions).where(StaffModeSessions.member_id == user_id, ~_OPEN_SESSION),
-	update(StaffModeSessions).where(StaffModeSessions.approved_by == user_id).values(approved_by=NOBODY),
-	update(StaffModeSessions).where(StaffModeSessions.ended_by == user_id).values(ended_by=NOBODY)),
-         tables=("staff_mode_sessions",),
-         on_removal="Your requests are deleted, and your name is taken off requests you decided on. If you are in staff mode "
-                    "then, it ends.")
+# A removal ends a session that runs: its timed action is due at once then (_erase_actions).
+register("Staff mode", _staff_mode, None, tables=("staff_mode_sessions",),
+         on_removal="Your requests stay, and so does your name on requests that you approved, denied or ended, so that the server "
+                    "can see who had powerful permissions and why. Each request is deleted a year after it was made. If you are "
+                    "in staff mode when your data is deleted, it ends then.")
 
 register("Approving staff mode", lambda user_id : [
 	Record("The server owner chose you to approve staff mode" if row.role_id == 0 and row.got_at is None else
@@ -447,17 +438,15 @@ def _hidden_channels(user_id: int) -> list[Record] :
 			StaffModePendingDeletes.hidden_by == user_id, StaffModePendingDeletes.overrides.contains(str(user_id)))).order_by(
 		StaffModePendingDeletes.id)) :
 		if row.hidden_by == user_id :
-			records.append(Record(f"You had channel {row.channel_id} deleted, {day(row.hidden_at)}", row.server_id))
+			records.append(Record(f"You had channel {row.channel_id} deleted, {day(row.hidden_at)}", row.server_id, kept=True))
 		if any(o["type"] == 1 and str(o["id"]) == str(user_id) for o in json.loads(row.overrides)) :
 			records.append(Record(f"Channel {row.channel_id}, waiting to be deleted, had permissions set for you", row.server_id,
 			                      kept=True))
 	return records
 
 
-register("Channels waiting to be deleted", _hidden_channels, lambda user_id : GdprTransactions().apply(
-	update(StaffModePendingDeletes).where(StaffModePendingDeletes.hidden_by == user_id).values(hidden_by=NOBODY)),
-         tables=("staff_mode_pending_deletes",),
-         on_removal="Your name is taken off them. They are deleted within a day, with the permissions they had.")
+register("Channels waiting to be deleted", _hidden_channels, None, tables=("staff_mode_pending_deletes",),
+         on_removal="This stays until the channel is really gone, normally within a day, or until staff keep the channel after all.")
 
 
 # == Locked channels (03) ==
@@ -609,4 +598,5 @@ register("Your removal requests", lambda user_id : [
 	       f"carried out {day(row.done_at)}")
 	for row in GdprTransactions().rows(select(GdprRemovals).where(GdprRemovals.user_id == user_id).order_by(
 		GdprRemovals.id))], None, tables=("gdpr_removals",),
-         on_removal="This stays, to show that your request was carried out.")
+         on_removal="This stays, to show what happened to your request. It is deleted 2 years after your request was carried "
+                    "out or cancelled.")

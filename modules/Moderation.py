@@ -225,6 +225,7 @@ class ModerationCommands(ModuleCog) :
 	async def view(self, interaction: discord.Interaction, number: CaseNumber) :
 		"""
 		Shows a case: the member, the moderator, the reason, the evidence and any earlier reasons. Only you see the answer.
+		Cases are deleted 3 years after they were opened.
 
 		Permissions:
 		- The staff permission `cases.view`; without staff groups: Manage Messages or Timeout Members

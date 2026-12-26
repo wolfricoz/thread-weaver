@@ -4,6 +4,7 @@ Mentions get a reply, the next message ends it and lists what was missed, and or
 database. Runs against the test database; Discord is stubbed and the queue is drained by hand.
 """
 import unittest
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -13,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue, describe_task
+from classes.support import RetentionPolicy
 from classes.utility import Afk
 from database.database import create_bot_database, drop_bot_database
 from database.transactions.AfkTransactions import AfkTransactions
@@ -366,6 +368,91 @@ class TestNickname(AfkTestCase) :
 		await self.say(self.away)
 		await self.posted()
 		self.assertIsNone(self.away.nick)
+
+
+class TestExpiry(AfkTestCase) :
+	"""An AFK status ends 30 days after it was set, and the nickname goes back as it does when they return."""
+
+	def setUp(self) :
+		super().setUp()
+		self.config["AFK_NICKNAME"] = "ENABLED"
+		self.guild.unavailable = False
+		self.bot = SimpleNamespace(get_guild=lambda i : self.guild if i == GUILD else None)
+		purges = patch.dict(RetentionPolicy._purges)
+		purges.start()
+		self.addCleanup(purges.stop)
+
+	async def gone_for(self, member, **ago) -> None :
+		"""AFK since then, and the bot started again after that."""
+		Afk.set_away(member, "Holiday")
+		await self.posted()
+		row = self.rows()[(member.guild.id, member.id)]
+		row.since = datetime.now(timezone.utc) - timedelta(**ago)
+		AfkTransactions().save(row)
+		self.listener = AfkListener(self.bot)
+		await self.listener.cog_load()
+
+	@staticmethod
+	def purge() -> int :
+		purge = next(p for p in RetentionPolicy.registered() if p.name == "AFK statuses")
+		return purge.run(purge.days)
+
+	async def test_after_30_days(self) :
+		await self.gone_for(self.away, days=30, minutes=5)
+		self.assertEqual(self.away.nick, "[AFK] Sam")
+		self.assertEqual(self.purge(), 1)
+		self.assertEqual(await self.posted(), [], "nothing is posted")
+		self.assertIsNone(self.away.nick)
+		self.assertEqual((self.rows(), Afk.get(GUILD, AWAY)), ({}, None))
+		self.assertEqual(self.purge(), 0)
+
+	async def test_not_before(self) :
+		await self.gone_for(self.away, days=29, hours=23)
+		self.assertEqual((self.purge(), len(self.rows()), self.away.nick), (0, 1, "[AFK] Sam"))
+
+	async def test_without_a_changed_nickname_or_a_server(self) :
+		self.config["AFK_NICKNAME"] = "DISABLED"
+		await self.gone_for(self.away, days=31)
+		self.assertEqual((self.purge(), self.rows()), (1, {}))
+		self.away.edit.assert_not_awaited()
+		self.config["AFK_NICKNAME"] = "ENABLED"
+		await self.gone_for(self.away, days=31)
+		self.bot.get_guild = lambda i : None
+		self.assertEqual((self.purge(), self.rows()), (1, {}))
+
+	async def test_an_outage_or_a_restart_halfway_is_tried_again(self) :
+		await self.gone_for(self.away, days=31)
+		self.guild.unavailable = True
+		self.assertEqual((self.purge(), len(self.rows())), (0, 1))
+		self.guild.unavailable = False
+		self.guild.fetch_member.side_effect = discord.DiscordServerError(MagicMock(status=503), "down")
+		self.purge()
+		await self.posted()
+		self.assertEqual(len(self.rows()), 1)
+		self.guild.fetch_member.side_effect = lambda user_id : self.away
+		self.purge()
+		for task in Queue().get_queue_items() :
+			task.close()
+		Queue().clear()  # a restart, before the queue got to it
+		await self.listener.cog_load()
+		self.purge()
+		await self.posted()
+		self.assertEqual((self.rows(), self.away.nick), ({}, None))
+
+	async def test_a_nickname_that_cant_be_put_back_doesnt_keep_the_status(self) :
+		await self.gone_for(self.away, days=31)
+		self.away.edit.side_effect = discord.Forbidden(MagicMock(status=403), "no")
+		self.purge()
+		await self.posted()
+		self.assertEqual(self.rows(), {})
+
+	async def test_back_before_the_queue_got_to_it(self) :
+		await self.gone_for(self.away, days=31)
+		self.purge()
+		await self.say(self.away)
+		Afk.set_away(self.away, "Again")
+		await self.posted()
+		self.assertEqual(Afk.get(GUILD, AWAY).message, "Again")
 
 
 class TestCommand(AfkTestCase) :

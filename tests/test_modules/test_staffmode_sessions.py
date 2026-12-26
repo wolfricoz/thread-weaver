@@ -309,14 +309,15 @@ class TestEnding(SessionCase) :
 		self.assertFalse(self.elevated())
 
 	async def test_a_removal_of_data_ends_it(self) :
-		"""/gdpr removal makes the timed action due at once, and takes everything else away."""
+		"""/gdpr removal makes the timed action due at once. The session itself stays on record, for a year."""
 		await self.set_up()
 		await self.start()
 		self.assertEqual(Registry.erase(MOD), [])
 		await self.due(datetime.now(timezone.utc) + timedelta(seconds=5))
 		self.assertFalse(self.elevated())
 		self.assertIsNone(StaffModeTransactions().open_row(GUILD, MOD))
-		self.assertFalse(StaffModeTransactions().recent(GUILD, MOD, datetime(2020, 1, 1, tzinfo=timezone.utc)))
+		row, = StaffModeTransactions().recent(GUILD, MOD, datetime(2020, 1, 1, tzinfo=timezone.utc))
+		self.assertEqual((row.member_id, row.status, row.end_reason), (MOD, "expired", "their data was removed"))
 
 	async def test_old_sessions_are_deleted_after_a_year(self) :
 		await self.set_up()

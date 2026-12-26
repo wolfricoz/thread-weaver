@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy import delete, func, select, update
 
 from database.database import AntiNukeQuarantine, AntiNukeTrusted
@@ -66,6 +68,14 @@ class AntiNukeTransactions(DatabaseTransactions) :
 			session.execute(update(AntiNukeQuarantine).where(AntiNukeQuarantine.id == row_id)
 			                .values(roles=",".join(map(str, role_ids))))
 			self.commit(session)
+
+	def purge_older_than(self, days: int) -> int :
+		"""Forgets roles that were taken over `days` ago and not given back. Taking more roles starts that over."""
+		with self.createsession() as session :
+			result = session.execute(delete(AntiNukeQuarantine).where(
+				AntiNukeQuarantine.created_at < datetime.now(timezone.utc) - timedelta(days=days)))
+			self.commit(session)
+			return result.rowcount
 
 	def release(self, row_id: int) -> None :
 		with self.createsession() as session :

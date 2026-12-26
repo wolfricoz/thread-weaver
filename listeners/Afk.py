@@ -2,6 +2,7 @@
 import discord
 from discord.ext.commands import Bot, Cog
 
+from classes.support import RetentionPolicy
 from classes.utility import Afk
 
 
@@ -12,6 +13,7 @@ class AfkListener(Cog) :
 
 	async def cog_load(self) -> None :
 		Afk.load()
+		RetentionPolicy.register("AFK statuses", Afk.RETENTION_DAYS, lambda days : Afk.expire(self.bot, days))
 
 	@Cog.listener("on_message")
 	async def on_message(self, message: discord.Message) :

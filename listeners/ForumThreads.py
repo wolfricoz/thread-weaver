@@ -1,17 +1,15 @@
-"""Keeps forum_threads in step with Discord: a deleted post's row is removed; staff lock changes are noted;
+"""Keeps forum_threads in step with Discord: deleted posts are marked as deleted; staff lock changes are noted;
 tag changes go to the tag rules; replies start the nudge ladder over; new posts can be suggestions."""
 import discord
 from discord import RawThreadDeleteEvent, RawThreadUpdateEvent
 from discord.ext.commands import Bot, Cog
 
-from classes.discordcontrollers.forum import KeepAlive, Nudge, PostControls, Sla, TagRules
+from classes.discordcontrollers.forum import DeletedPosts, KeepAlive, Nudge, PostControls, Sla, TagRules
 from classes.engagement import Suggestions
 from classes.kernel import Modules
 from classes.kernel.ConfigData import ConfigData
 from classes.kernel.Queue import Queue
 from database.transactions.ForumThreadTransactions import ForumThreadTransactions
-from database.transactions.KeepAliveTransactions import KeepAliveTransactions
-from database.transactions.SuggestionTransactions import SuggestionTransactions
 
 
 class ForumThreads(Cog) :
@@ -21,15 +19,12 @@ class ForumThreads(Cog) :
 
 	@Cog.listener("on_raw_thread_delete")
 	async def on_raw_thread_delete(self, payload: RawThreadDeleteEvent) :
-		ForumThreadTransactions().delete(payload.thread_id)
-		KeepAliveTransactions().remove(payload.thread_id)
-		SuggestionTransactions().delete(payload.thread_id)
+		DeletedPosts.post_deleted(payload.thread_id)
 
 	@Cog.listener("on_guild_channel_delete")
 	async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) :
-		"""Discord sends nothing for the archived posts that go with a forum."""
 		if isinstance(channel, discord.ForumChannel) :
-			SuggestionTransactions().delete_forum(channel.id)
+			DeletedPosts.forum_deleted(channel.id)
 
 	@Cog.listener("on_raw_thread_update")
 	async def on_raw_thread_update(self, payload: RawThreadUpdateEvent) :

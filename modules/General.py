@@ -70,26 +70,29 @@ class General(Cog) :
 		embed = discord.Embed(
 			title=f"Your data and {BOT_NAME}",
 			description=(
-				f"{BOT_NAME} checks posts against the rules this server's staff configured, in the forum "
-				"channels they registered. **The text of your messages is not stored** — it is checked and "
-				"discarded. Your data is never used to train AI models, and is never sold or shared."
+				f"{BOT_NAME} checks messages and posts against the rules that this server's staff set up. **The text "
+				"of your messages is not stored** — it is checked and discarded. Your data is never used to train AI models, and is never sold or shared."
 			),
 			colour=discord.Colour.purple(),
 		)
 		embed.add_field(
 			name="What we do store",
 			value=(
-				"Per-server settings, and the Discord ID of the server's owner. No per-member records, no "
-				"message content, and no tracking of anyone between servers."
+				"Settings per server, the Discord ID of the server's owner, and what the features that a server uses "
+				"need to work: for example warnings and other cases, tickets, who made a forum post, and who changed "
+				"permissions. No message content, and no tracking of anyone between servers.\n\n"
+				"`/gdpr data` sends you a copy of everything about you."
 			),
 			inline=False,
 		)
 		embed.add_field(
 			name="Requesting deletion of your data",
 			value=(
-				f"Open a ticket in our support server, or email `{PRIVACY_EMAIL}`. We respond within 30 days.\n\n"
-				f"If you run a server: removing {BOT_NAME} deletes its configuration immediately, and the "
-				"record is permanently erased 30 days later."
+				"Use `/gdpr removal`. You first see what will be deleted and what stays: servers need their records "
+				"of moderation and safety, such as warnings, so those stay until their own time is up.\n\n"
+				f"You can also open a ticket in our support server, or email `{PRIVACY_EMAIL}`. We respond within 30 "
+				"days.\n\n"
+				f"If you run a server: everything {BOT_NAME} stores for it is deleted 30 days after you remove the bot."
 			),
 			inline=False,
 		)

@@ -38,6 +38,11 @@ async def _get_channel(bot, key: str) -> discord.abc.Messageable | None :
 		return None
 
 
+async def audit_channel(bot) -> discord.abc.Messageable | None :
+	"""The staff-only AUDIT channel, or None if it isn't set or can't be reached."""
+	return await _get_channel(bot, "AUDIT")
+
+
 async def _notify(bot, key: str, text: str, file: discord.File | None = None) -> None :
 	try :
 		channel = await _get_channel(bot, key)

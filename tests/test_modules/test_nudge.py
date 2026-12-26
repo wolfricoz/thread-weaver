@@ -183,7 +183,8 @@ class TestLadder(NudgeTestCase) :
 		self.thread.send.assert_not_awaited()
 
 	def test_posts_from_before_and_the_hourly_limit(self) :
-		self.posts.delete(THREAD)
+		with engine.begin() as connection :
+			connection.execute(sa.text("DELETE FROM forum_threads"))
 		self.forum.threads = [self.make_thread(THREAD + i) for i in range(Nudge.MAX_PER_RUN + 5)]
 		self.hourly(3)
 		asked = lambda : sum(t.send.await_count for t in self.forum.threads)

@@ -390,8 +390,9 @@ class SafetyCommands(ModuleCog) :
 	@_explained
 	async def antinuke_restore(self, interaction: discord.Interaction, user: discord.User) :
 		"""
-		The same as the button under the alert. Nobody can do this for themselves, and the roles must be below your own
-		highest role, unless you're the server owner.
+		The same as the button under the alert. It works for 90 days after the roles were taken; after that you have to give
+		them by hand. Nobody can do this for themselves, and the roles must be below your own highest role, unless you're the
+		server owner.
 
 		Permissions:
 		- Server owner, or a staff group that may give roles back (Administrator while there are no staff groups)

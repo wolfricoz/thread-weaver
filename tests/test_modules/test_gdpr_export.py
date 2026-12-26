@@ -216,7 +216,7 @@ class TestExport(GdprCase) :
 		ended, active = self.records(ME)["Staff mode"]
 		self.assertIn("Tidy up. ended", ended.text)
 		self.assertIn("channel delete: 1", ended.text)
-		self.assertEqual([record.kept for record in (ended, active)], [False, True])
+		self.assertEqual([record.kept for record in (ended, active, *self.records(OTHER)["Staff mode"])], [True] * 4)
 		self.assertEqual([record.text.split(": ")[1].split(",")[0] for record in self.records(OTHER)["Staff mode"]],
 		                 ["you approved it", "you denied or ended it"])
 
@@ -244,6 +244,21 @@ class TestExport(GdprCase) :
 		self.assertEqual(found["Permission changes"][0].text.split(", ", 1)[1], "run by staff: a change that names you")
 		self.assertFalse(any(self.records(777).values()))
 		self.assertFalse(any(self.records(int(str(ME)[:-1])).values()), "part of an ID is not the ID")
+
+	def test_what_a_removal_leaves_is_marked_with_its_period(self) :
+		"""What belongs to audit logs, warnings and community enforcement."""
+		mine, others = self.records(ME), self.records(OTHER)
+		text = {source.title : source.on_removal for source in Registry.sources()}
+		for title, period in (("Permission changes", "7 days"), ("Roles taken by anti-nuke", "90 days"), ("Staff mode", "a year"),
+		                      ("Channels waiting to be deleted", "until the channel is really gone")) :
+			with self.subTest(title=title) :
+				self.assertTrue(mine[title])
+				self.assertTrue(all(record.kept for record in mine[title] + others[title]))
+				self.assertIn("stay", text[title])
+				self.assertIn(period, text[title])
+		self.assertIn("3 years", text["Moderation cases"])
+		self.assertIn("3 years", text["Automod rules you broke"])
+		self.assertIn("2 years", text["Your removal requests"])
 
 	def test_the_file_names_servers_and_says_what_a_removal_does(self) :
 		text = build_file(ME, Registry.collect(ME))

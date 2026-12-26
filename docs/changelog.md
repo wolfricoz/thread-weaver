@@ -76,7 +76,12 @@ A friendly summary of what's changed in Forum Manager. The newest version is at 
   who reads the log can see are only mentioned, without their name or what changed.
 - **Voice log.** Who joins, leaves and moves between voice channels.
 - **Your data.** `/gdpr data` sends you a copy of what the bot stores about you, and `/gdpr removal` has it deleted after
-  30 days, unless you cancel.
+  30 days, unless you cancel. Records that servers need for moderation and safety stay until their own time is up:
+  warnings and other cases, what automod caught, staff mode requests and who decided on them, who changed permissions or had
+  a channel deleted, and roles that anti-nuke took. Both commands say how long.
+- **How long things are kept.** Cases are deleted 3 years after they were opened. What the bot knows about a forum post goes
+  180 days after the post is deleted. An AFK status ends after 30 days, and your nickname goes back to what it was. Roles
+  that anti-nuke took can be given back for 90 days. Requests to delete data are kept for 2 years after they are finished.
 - **Setting changes.** The log of setting changes now also covers channels and roles set with `/config`, and shows
   channels and roles by name.
 - **Embeds.** `/embed create` makes an embed with a form and a live preview. Save it by name, post it with `/embed post`,

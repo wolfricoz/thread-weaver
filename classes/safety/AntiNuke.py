@@ -4,7 +4,7 @@ Discord's audit log says who did what. listeners/AuditLogListener.py passes ever
 per person, in memory, what they did in the last 10 minutes. At a limit it responds:
 
 - alert : tell staff and the owner, nothing else.
-- strip : take all their roles (quarantine), and tell. The roles are saved first; staff put them back with one button.
+- strip : take all their roles (quarantine), and tell. The roles are saved first; staff put them back with one button, within 90 days.
 - kick  : strip, then kick, as a case. There is no ban: bans belong to Banwatch.
 - panic : strip, then lock the whole server with panic mode.
 
@@ -44,6 +44,7 @@ from classes.permissions.Writer import is_own_change
 from classes.safety import Alerts, Lockdown, Panic, ServerSnapshots, Settings, Snapshots
 from classes.safety.Background import spawn, urgent
 from classes.staffmode import Settings as StaffMode
+from classes.support import RetentionPolicy
 from classes.support.PermissionNotice import humanize_permission
 from data.enums.Cases import CaseSource, CaseType
 from database.transactions.AntiNukeTransactions import AntiNukeTransactions
@@ -58,6 +59,10 @@ MAX_TRUSTED = 50
 QUIET = 60
 # Clean up the counters when there are this many.
 MANY = 1000
+# How long the roles it took can be given back. The daily retention runner deletes them after that.
+KEPT_DAYS = RetentionPolicy.QUARANTINE_RETENTION_DAYS
+NO_ROLES = (f"I have no roles to give back to them. They have them back already, or I didn't take any, or that was more "
+            f"than {KEPT_DAYS} days ago. In that case I no longer know which roles they had, so give them by hand.")
 
 
 class Threat(StrEnum) :
@@ -413,7 +418,7 @@ async def restore(guild: discord.Guild, member_id: int, by: discord.Member) -> s
 	async with _turns.setdefault((guild.id, member_id), asyncio.Lock()) :
 		row = AntiNukeTransactions().quarantined(guild.id, member_id)
 		if row is None :
-			raise AntiNukeError("I have no roles of theirs. They may be back already.")
+			raise AntiNukeError(NO_ROLES)
 		if by.id == member_id :
 			raise AntiNukeError("Someone else has to give you your roles back.")
 		saved = {int(role_id) for role_id in row.roles.split(",") if role_id} - {StaffMode.role_id(guild.id)}
@@ -422,7 +427,8 @@ async def restore(guild: discord.Guild, member_id: int, by: discord.Member) -> s
 			raise AntiNukeError("Some of those roles aren't below your own highest role, so the server owner has to do this.")
 		member = await _find(guild, member_id)
 		if member is None :
-			raise AntiNukeError("They aren't in the server. I keep their roles, so you can do this when they're back.")
+			raise AntiNukeError(f"They aren't in the server. I remember which roles they had for {KEPT_DAYS} days after I took "
+			                    f"them, so you can do this when they're back.")
 		back = [role for role in roles if cannot_give(role) is None and role not in member.roles]
 		stuck = [role for role in roles if cannot_give(role) is not None and role not in member.roles]
 		if back :

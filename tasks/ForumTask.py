@@ -4,7 +4,7 @@ import discord
 from discord.ext import tasks
 from discord.ext.commands import Bot, Cog
 
-from classes.discordcontrollers.forum import KeepAlive, Nudge, Sla
+from classes.discordcontrollers.forum import DeletedPosts, KeepAlive, Nudge, Sla
 from classes.discordcontrollers.forum.AutoMod import AutoMod
 from classes.discordcontrollers.forum.ForumTaskActions import ForumTask as ForumManager
 from classes.kernel.ConfigData import ConfigData
@@ -32,6 +32,10 @@ class ForumTask(Cog) :
 		# This is a sample task that runs every 30 minutes.
 		logging.info("Checking forums...")
 		count = 0
+		try :
+			DeletedPosts.queue_checks(self.bot)  # also where the module is off: the bot still has these rows
+		except Exception as e :
+			logging.error(f"Couldn't look for deleted posts: {type(e).__name__}", exc_info=True)
 		for guild in  self.bot.guilds:
 			if not Modules.is_enabled(guild.id, Modules.FORUMS) :
 				continue
