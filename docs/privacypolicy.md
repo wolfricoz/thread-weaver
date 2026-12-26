@@ -6,9 +6,9 @@ nav_order: 10
 
 # Privacy Policy
 
-_Last updated: 26 December 2026_
+_Last updated: 27 December 2026_
 
-Forum Manager is a Discord bot that servers use for forums, moderation, protection, logs, tickets and community features. It is run by **Stryker
+Community Weaver (formerly Forum Manager) is a Discord bot that servers use for forums, moderation, protection, logs, tickets and community features. It is run by **Stryker
 Development** in the Netherlands ("we"). This page says what the bot does with your data.
 
 ## In short
