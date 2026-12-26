@@ -53,6 +53,11 @@ def role_not_given(member: discord.Member, reason: str) -> LogEntry :
 	return LogEntry(f"⚠️ {member.mention} didn't get an automatic role. {reason}", member=member)
 
 
+def temporary_role_stuck(user_id: int, reason: str) -> LogEntry :
+	"""A temporary role the bot can't take off. No member, so the ignore lists never hide it."""
+	return LogEntry(f"⚠️ I can't take a temporary role off <@{user_id}>, and will keep trying. {reason}")
+
+
 def role_not_taken(member: discord.Member, role: discord.Role, reason: str) -> LogEntry :
 	"""A role that should have ended but that the bot couldn't take away (classes/boosts/Perks.py)."""
 	return LogEntry(f"⚠️ I couldn't take {role.mention} from {member.mention}, so please do it yourself. {reason}",
@@ -142,6 +147,12 @@ def messages_deleted(channel, messages: list[discord.Message], total: int) -> Lo
 		head = f"[{message.created_at:%Y-%m-%d %H:%M:%S} UTC] {one_line(str(message.author))} ({message.author.id})"
 		blocks.append("\n".join([head, *body]))
 	return LogEntry(text, channel=channel, file=("deleted-messages.txt", "\n\n".join(blocks).encode()))
+
+
+def purged(by, channel, total: int, filters: str) -> LogEntry :
+	"""A finished /purge. `filters` says which messages it was limited to; it can't ping and quotes no message."""
+	only = f"\n-# Only messages {filters}" if filters else ""
+	return LogEntry(f"🧹 {who(by)} deleted **{total}** message{'s' if total != 1 else ''} in <#{channel.id}> with `/purge`.{only}")
 
 
 def message_edited(channel, before: discord.Message | None, after: discord.Message) -> LogEntry :

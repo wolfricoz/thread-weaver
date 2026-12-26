@@ -45,6 +45,7 @@ class ConfigMapping(StrEnum) :
 	MODULE_ROLES = "MODULE_ROLES"
 	MODULE_SAFETY = "MODULE_SAFETY"
 	MODULE_UTILITY = "MODULE_UTILITY"
+	MODULE_ENGAGEMENT = "MODULE_ENGAGEMENT"
 	MODULE_BOOSTS = "MODULE_BOOSTS"
 
 	# === Logging (section 04; written by /logging) ===
@@ -80,6 +81,11 @@ class ConfigMapping(StrEnum) :
 	# === AFK (section 13) ===
 	AFK_NICKNAME = "AFK_NICKNAME"
 
+	# === Engagement (section 08) ===
+	SUGGESTION_FORUM = "SUGGESTION_FORUM"
+	STARBOARD_CHANNEL = "STARBOARD_CHANNEL"
+	STARBOARD_THRESHOLD = "STARBOARD_THRESHOLD"
+	STARBOARD_EMOJI = "STARBOARD_EMOJI"
 	# === Boosts (section 16; written by /boost setup) ===
 	# Comma-separated role IDs.
 	BOOST_PERK_ROLES = "BOOST_PERK_ROLES"
@@ -151,6 +157,14 @@ server_settings = [
 	ConfigMapping.TIMEZONE,
 ]
 
+# Set with /suggestion and /starboard, not /config.
+engagement_settings = [
+	ConfigMapping.SUGGESTION_FORUM,
+	ConfigMapping.STARBOARD_CHANNEL,
+	ConfigMapping.STARBOARD_THRESHOLD,
+	ConfigMapping.STARBOARD_EMOJI,
+]
+
 # Set with /boost setup, not /config.
 boost_settings = [
 	ConfigMapping.BOOST_PERK_ROLES,
@@ -218,6 +232,11 @@ docs = {
 	# === AFK ===
 	ConfigMapping.AFK_NICKNAME: "Toggle to put `[AFK]` in front of a member's nickname while they are away with `/afk`. Off if you never set it. The bot needs Manage Nicknames, and can't rename the server owner or members with a role above its own.",
 
+	# === Engagement ===
+	ConfigMapping.SUGGESTION_FORUM: "The forum where every new post is a suggestion that members vote on. Set it with `/suggestion setup`.",
+	ConfigMapping.STARBOARD_CHANNEL: "The channel that messages with enough stars are copied to. Set it with `/starboard setup`.",
+	ConfigMapping.STARBOARD_THRESHOLD: "How many stars a message needs for the starboard, 3 by default. The author's own star doesn't count. Set it with `/starboard setup`.",
+	ConfigMapping.STARBOARD_EMOJI: "The reaction that counts as a star, ⭐ by default. Set it with `/starboard setup`.",
 	# === Boosts ===
 	ConfigMapping.BOOST_PERK_ROLES: "Extra roles for members while they boost the server. They lose them 3 days after their boost ends. Set it with `/boost setup`.",
 	ConfigMapping.BOOST_THANKS_CHANNEL: "Where new boosters are thanked. Without a channel, nothing is posted. Set it with `/boost setup`.",

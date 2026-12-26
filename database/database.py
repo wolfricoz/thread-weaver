@@ -477,6 +477,66 @@ class Boosts(Base) :
 	                        postgresql_where=text("ended_at IS NULL")),)
 
 
+class CountingChannels(Base) :
+	"""A channel where members count together (section 08)."""
+	__tablename__ = "counting_channels"
+	channel_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# The last number that counted, who sent it and in which message. Nobody and none after a reset.
+	current: Mapped[int] = mapped_column(BigInteger, default=0)
+	last_counter_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	last_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	high_score: Mapped[int] = mapped_column(BigInteger, default=0)
+	high_score_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# What a wrong number does: the values are in classes/engagement/Counting.py.
+	mode: Mapped[str] = mapped_column(String(20))
+	# Given for 24 hours to whoever ruins the count.
+	ruined_role_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class Suggestions(Base) :
+	"""A post in the suggestions forum (section 08)."""
+	__tablename__ = "suggestions"
+	thread_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	forum_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# Who made the post; 0 after their data was removed.
+	author_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The values are in data/enums/Suggestions.py.
+	status: Mapped[str] = mapped_column(String(20), default="pending")
+	decided_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	# What staff wrote with the decision; it's also in the post.
+	reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+	decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+	# The bot's message with the voting buttons.
+	vote_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class SuggestionVotes(Base) :
+	"""One member's vote on a suggestion (section 08)."""
+	__tablename__ = "suggestion_votes"
+	thread_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("suggestions.thread_id", ondelete="CASCADE"),
+	                                       primary_key=True, autoincrement=False)
+	user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False, index=True)
+	up: Mapped[bool] = mapped_column(Boolean)
+
+
+class StarboardEntries(Base) :
+	"""A message that was copied to the starboard (section 08). Ids only: the content is on Discord."""
+	__tablename__ = "starboard_entries"
+	message_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	server_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+	# Where the message is, and for one in a thread or forum post also the channel that is in.
+	channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	parent_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+	# Who wrote it; 0 after their data was removed, until the copy is gone too.
+	author_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	# The copy. Its channel is kept, because the server can pick another starboard.
+	starboard_channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
+	starboard_message_id: Mapped[int] = mapped_column(BigInteger)
+	stars: Mapped[int] = mapped_column(BigInteger)
+
+
 class Staff(Base) :
 	__tablename__ = "staff"
 	id: Mapped[int] = mapped_column(primary_key=True)
