@@ -97,3 +97,36 @@ nav_order: 10
 
 ---
 
+### `dev standing off`
+
+**Usage:** `/dev standing off <user>`
+
+> [DEV] Turns member standing off for someone who objected to it, on every server. Staff who look them up see that it is off because they objected, instead of a level. Warnings and other cases stay as they are.
+
+**Permissions:**
+- `Bot Owner`
+
+---
+
+### `dev standing on`
+
+**Usage:** `/dev standing on <user>`
+
+> [DEV] Turns member standing back on for someone, and forgets that they objected.
+
+**Permissions:**
+- `Bot Owner`
+
+---
+
+### `dev standing list`
+
+**Usage:** `/dev standing list`
+
+> [DEV] Shows for whom member standing is off, and since when.
+
+**Permissions:**
+- `Bot Owner`
+
+---
+

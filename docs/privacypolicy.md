@@ -51,6 +51,7 @@ Everything of a server is deleted 30 days after it removes the bot. Besides that
 | **Counting:** that you sent the last number | Until someone else counts |
 | **Owners of servers:** your ID and name | While the bot is in your server, and 30 days after |
 | **The bot's own team:** your ID | As long as you're on the team |
+| **Your objection to member standing:** your ID and the date | As long as it's off for you |
 | **Your removal request:** your ID and the dates | 2 years, as proof |
 | **Technical log files**, which can contain IDs and names | 7 days |
 | **Error notices in our own staff channel on Discord:** the server, the command and who used it | 90 days |
@@ -75,7 +76,7 @@ server's staff: they can undo it. The bot never bans.
 
 Staff can see a level for each member of their server, such as "Good standing" or "Watch". It's worked out when they look, from your time in the server, your thanks for helping,
 and recent warnings and punishments. Staff also see how old your account is and how often automod stopped you, but that doesn't change the level. We don't store the level, and nothing happens because of it by itself.
-`/gdpr data` shows your level and how it came about, and you can object to it.
+`/gdpr data` shows your level and how it came about, and you can object to it. If we turn it off for you, it's off on every server. Staff who look you up then see that you objected, instead of a level.
 
 ## Why we may do this
 
@@ -97,7 +98,7 @@ You can see your data, have it corrected or deleted, object to its use, ask us t
 
 - **`/gdpr data`** sends you what we have. The text of staff notes isn't in it: it only says that there is one. Ask us if you want to know what it says.
 - **`/gdpr removal`** deletes your data after 30 days, or a month if that is shorter. You can cancel until then. These stay until their own period ends: warnings and punishments, automod records, a
-  block from modmail, roles that the bot took from you, and for staff what you did in staff mode, which permissions you changed and which channels you had deleted. Otherwise everyone could wipe their own record. The bot tells you this first.
+  block from modmail, your objection to member standing, roles that the bot took from you, and for staff what you did in staff mode, which permissions you changed and which channels you had deleted. Otherwise everyone could wipe their own record. The bot tells you this first.
 - **You disagree?** Email us or ask in the support server, and we look at your case. You get an answer within a month.
 - Messages in a server's channels are the server's: ask its staff.
 
