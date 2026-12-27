@@ -88,6 +88,9 @@ Our legal basis is **legitimate interest** (article 6(1)(f) GDPR): servers want 
 - **Our hosting provider** Hetzner, in the EU, which stores everything for us.
 - **Sentry**, for error reports: your ID, the server, the command and the error, without messages or your name. Stored in the EU for 30 days.
 - **Our own dashboard**, where staff change settings and see records they're allowed to see.
+- **If you buy premium in the Discord store**, our dashboard also gets your ID, the server you bought it for and whether it
+  still runs, so that the server gets what you paid for (article 6(1)(b) GDPR). It's deleted 90 days after the purchase
+  ended. Discord handles the payment: we never see your payment details.
 - Anyone else only if the law obliges us.
 
 We store everything in the EU. Discord handles your data under its own privacy policy.

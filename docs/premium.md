@@ -8,6 +8,10 @@ nav_order: 8
 
 Premium belongs to a server, not to a person: everyone on a premium server can use it.
 
+You can buy it on the [dashboard](https://strykerdevelopment.com), or in the bot's Discord store when the bot shows a buy
+button under the answer to a premium command. Both ways give the same premium, in all our bots. Whoever bought it in
+Discord manages it there, under **User Settings > Subscriptions**.
+
 Safety is free, and so is the core of every module. Premium takes away limits, and adds tools that save staff time.
 
 ## Limits
