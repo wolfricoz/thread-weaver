@@ -24,6 +24,8 @@ A friendly summary of what's changed in Community Weaver. The newest version is 
 - **Clearer messages.** Everything the bot says is now in an embed, with a colour for errors, warnings and things that
   worked. Give the bot the *Embed Links* permission; in a channel without it, the text comes without an embed.
 - **Guides.** Every module has a [guide](guides.md) that shows how to set it up, with a video.
+- **Premium in Discord.** Premium bought in the bot's Discord store counts right away, in all our bots. A premium command on
+  a server without premium shows how to get it.
 - **Fixed.** Titles of feed posts no longer show backslashes, and a premium command on a server without premium is refused
   once, with the real reason.
 - **Buttons on every new post.** The bot posts a message with buttons to mark the post solved, close it, rename it or

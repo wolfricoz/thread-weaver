@@ -39,6 +39,7 @@ from dotenv import load_dotenv
 
 from data.env.loader import env
 from project.data import BOT_NAME
+from classes.dashboard import StorePurchases
 from classes.kernel.AccessControl import PremiumOnly
 from classes.kernel.Modules import ModuleDisabled
 
@@ -238,14 +239,14 @@ class Logging(commands.Cog) :
 		tree = self.bot.tree
 		tree.on_error = self._old_tree_error
 
-	async def on_fail_message(self, interaction: Interaction, message: str) :
+	async def on_fail_message(self, interaction: Interaction, message: str, **extra) :
 		"""Tells whoever ran the command that it failed. Only they see it, as in Banwatch: the message can name what they
 		typed or who they can't act on. If they can't be reached, that is logged and nothing is posted anywhere else."""
 		try :
 			if interaction.response.is_done() :
-				await interaction.followup.send(message, ephemeral=True)
+				await interaction.followup.send(message, ephemeral=True, **extra)
 			else :
-				await interaction.response.send_message(message, ephemeral=True)
+				await interaction.response.send_message(message, ephemeral=True, **extra)
 		except discord.DiscordException as e :
 			logging.warning(f"Could not tell {interaction.user.id} that their command failed: {type(e).__name__}")
 
@@ -303,7 +304,9 @@ class Logging(commands.Cog) :
 		"""
 		formatted_data = self._format_options(interaction)
 		# CheckFailures too, but with their own message: the command's module is off here, or the server has no premium.
-		if isinstance(error, (ModuleDisabled, PremiumOnly)) :
+		if isinstance(error, PremiumOnly) :
+			return await self.on_fail_message(interaction, str(error), view=StorePurchases.premium_buttons())
+		if isinstance(error, ModuleDisabled) :
 			return await self.on_fail_message(interaction, str(error))
 		if isinstance(error, CheckFailure) :
 			return await self.on_fail_message(interaction, "You do not have permission.")

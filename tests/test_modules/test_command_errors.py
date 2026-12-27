@@ -42,7 +42,9 @@ class TestCommandErrors(unittest.TestCase) :
 
 	def test_a_premium_command_is_refused_once(self) :
 		self.failing(PremiumOnly("Only for premium servers."))
-		self.interaction.response.send_message.assert_awaited_once_with("Only for premium servers.", ephemeral=True)
+		self.interaction.response.send_message.assert_awaited_once()
+		sent = self.interaction.response.send_message.await_args
+		self.assertEqual((sent.args, sent.kwargs["ephemeral"]), (("Only for premium servers.",), True))
 		self.interaction.followup.send.assert_not_awaited()
 
 	def test_after_a_defer_it_is_still_private(self) :
