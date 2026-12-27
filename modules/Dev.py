@@ -11,6 +11,7 @@ from classes.templating import fit
 from data.env.loader import env, load_environment
 from database.transactions.BetaTransactions import BetaTransactions
 from database.transactions.StaffTransactions import StaffTransactions
+from database.transactions.StandingTransactions import StandingTransactions
 from project.data import BOT_NAME
 
 
@@ -139,6 +140,46 @@ class Dev(GroupCog) :
 		lines = [f"- {discord.utils.escape_markdown(guild.name) if (guild := self.bot.get_guild(server_id)) else 'A server I left'} (`{server_id}`)"
 		         for server_id in BetaTransactions().ids()]
 		return await send_response(interaction, fit("\n".join(["Servers in the beta:", *lines]) if lines else "No server is in the beta."), ephemeral=True)
+
+	standing = app_commands.Group(name="standing", description="[DEV] Who has no member standing, because they objected")
+
+	@standing.command(name="off", description="[DEV] Turns member standing off for someone, on every server")
+	@app_commands.describe(user="Who objected; an ID works too")
+	@AccessControl().check_access("owner")
+	async def standing_off(self, interaction: discord.Interaction, user: discord.User) :
+		"""
+		[DEV] Turns member standing off for someone who objected to it, on every server. Staff who look them up see that it is off because they objected, instead of a level. Warnings and other cases stay as they are.
+
+		**Permissions:**
+		- `Bot Owner`
+		"""
+		changed = StandingTransactions().switch_off(user.id)
+		return await send_response(interaction, f"Member standing is {'now' if changed else 'already'} off for {user.mention} (`{user.id}`), on every server.", ephemeral=True)
+
+	@standing.command(name="on", description="[DEV] Turns member standing back on for someone")
+	@app_commands.describe(user="Whose; an ID works too")
+	@AccessControl().check_access("owner")
+	async def standing_on(self, interaction: discord.Interaction, user: discord.User) :
+		"""
+		[DEV] Turns member standing back on for someone, and forgets that they objected.
+
+		**Permissions:**
+		- `Bot Owner`
+		"""
+		changed = StandingTransactions().switch_on(user.id)
+		return await send_response(interaction, f"Member standing is back on for {user.mention} (`{user.id}`)." if changed else f"❌ Member standing isn't off for {user.mention} (`{user.id}`).", ephemeral=True)
+
+	@standing.command(name="list", description="[DEV] Shows for whom member standing is off")
+	@AccessControl().check_access("owner")
+	async def standing_list(self, interaction: discord.Interaction) :
+		"""
+		[DEV] Shows for whom member standing is off, and since when.
+
+		**Permissions:**
+		- `Bot Owner`
+		"""
+		lines = [f"- <@{row.user_id}> (`{row.user_id}`), since {discord.utils.format_dt(row.since, 'd')}" for row in StandingTransactions().all()]
+		return await send_response(interaction, fit("\n".join(["Member standing is off for:", *lines]) if lines else "Member standing isn't off for anyone."), ephemeral=True)
 
 
 

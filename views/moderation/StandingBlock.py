@@ -22,6 +22,7 @@ from views.moderation.CaseLayout import CaseLayout
 from views.tickets import TicketControls
 
 SCOPE = "cases.view"
+OBJECTED = "It's off for this member, on every server: they objected to it."
 FOOTER = "-# Only for staff. It's worked out now, isn't stored, and never does anything by itself."
 
 
@@ -37,6 +38,8 @@ async def standing_lines(viewer: discord.Member, guild: discord.Guild, user_id: 
 		return []
 	try :
 		standing = await Levels.standing_of(guild, user_id)
+	except Levels.Objected :
+		return ["### Member standing", OBJECTED, "-# Only for staff."]
 	except Exception as e :
 		# Only the kind of error: the text of a database error quotes who it is about.
 		logging.error(f"Member standing in {guild.id} can't be worked out: {type(e).__name__}")

@@ -15,7 +15,8 @@ How a level is chosen:
   never below Watch. Someone who has been here for 6 months without a case in 90 days isn't lowered at all.
 
 The thresholds are config keys. The dashboard can write anything there, so a value that makes no sense counts as not set.
-While the review of this feature isn't approved (classes/gdpr/Pending.py), nothing here is worked out.
+While the review of this feature isn't approved (classes/gdpr/Pending.py), nothing here is worked out. Neither is it for a
+member who objected and whose standing the bot's owner switched off (/dev standing): standing_of() raises Objected.
 """
 import logging
 from dataclasses import dataclass, replace
@@ -30,6 +31,7 @@ from classes.kernel.ConfigData import ConfigData
 from classes.moderation import Escalation
 from classes.standing import Signals
 from data.enums.Cases import CaseType
+from database.transactions.StandingTransactions import StandingTransactions
 from resources.configs.ConfigMapping import ConfigMapping
 
 FEATURE = "standing"
@@ -38,6 +40,10 @@ BANWATCH = "standing_banwatch"
 SHOWN_DAYS = 90  # the cases that the breakdown counts
 # Whom bans elsewhere never lower. Fixed, so that no setting makes other servers' bans weigh more.
 SAFE_DAYS, SAFE_CLEAN_DAYS = 180, 90
+
+
+class Objected(Exception) :
+	"""This member objected to member standing, so it isn't worked out for them."""
 
 
 class Level(IntEnum) :
@@ -245,8 +251,10 @@ def work_out(guild_id: int, user_id: int, member: discord.Member | None, here: b
 
 
 async def standing_of(guild: discord.Guild, user_id: int) -> Standing | None :
-	"""The member's standing now. None if standing doesn't exist on this server."""
+	"""The member's standing now. None if standing doesn't exist on this server; raises Objected if it's off for them."""
 	if not available(guild.id) :
 		return None
+	if StandingTransactions().is_off(user_id) :
+		raise Objected()
 	member, here = await find(guild, user_id)
 	return work_out(guild.id, user_id, member, here, await bans_of(guild.id, user_id))

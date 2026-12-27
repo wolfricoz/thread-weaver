@@ -28,10 +28,11 @@ from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Au
 	BoosterRoles, Boosts, ChannelSnapshots, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
 	RolePanels, RoleSyncPairs, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Staff, \
-	StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StarboardEntries, SuggestionVotes, \
+	StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StandingObjections, StarboardEntries, SuggestionVotes, \
 	Suggestions, Tags, TicketTranscripts, TicketTypes, Tickets, TranscriptDeletions, TranscriptServers  # noqa: E402
 from database.transactions.GdprTransactions import GdprTransactions  # noqa: E402
 from database.transactions.ServerTransactions import ServerTransactions  # noqa: E402
+from database.transactions.StandingTransactions import StandingTransactions  # noqa: E402
 from modules.Gdpr import Gdpr  # noqa: E402
 from resources.configs.ConfigMapping import ConfigMapping, channel_lists, log_ignore_lists  # noqa: E402
 
@@ -142,6 +143,7 @@ def fill(member: int, other: int, offset: int = 0) -> None :
 	add(StarboardEntries(message_id=thread, server_id=HERE, channel_id=17, author_id=member, starboard_channel_id=18,
 	                     starboard_message_id=19, stars=3))
 	add(SuggestionVotes(thread_id=thread, user_id=member, up=True))
+	add(StandingObjections(user_id=member))
 	case = ModCases(server_id=HERE, number=offset + 1, type="warn", source="staff", member_id=member, moderator_id=other,
 	                reason="spam")
 	note = ModCases(server_id=HERE, number=offset + 2, type="note", source="staff", member_id=member, moderator_id=other,
@@ -339,6 +341,7 @@ class TestStanding(GdprCase) :
 
 	def setUp(self) :
 		super().setUp()
+		StandingTransactions().switch_on(ME)  # fill() has them object; test_standing_objections.py covers that
 		# ME is in HERE, left LEFT after a warning, and has nothing to do with the third server.
 		add(ModCases(server_id=LEFT, number=900, type="warn", source="staff", member_id=ME, moderator_id=OTHER))
 		joined = SimpleNamespace(joined_at=NOW - timedelta(days=400, hours=1))
@@ -406,7 +409,8 @@ class TestStanding(GdprCase) :
 			summary, text = await self.copy()
 		work.assert_not_called()
 		bans.assert_not_called()
-		self.assertNotIn("standing", (summary + text).lower())
+		self.assertNotIn("Member standing", summary)
+		self.assertNotIn("== Member standing ==", text)
 
 	def test_a_removal_has_nothing_to_do_there(self) :
 		self.assertNotIn("Member standing", [source.title for source in Registry.sources()])

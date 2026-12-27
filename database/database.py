@@ -1047,6 +1047,13 @@ class Staff(Base) :
 		return self.id
 
 
+class StandingObjections(Base) :
+	"""A member who objected to member standing: it isn't worked out for them on any server."""
+	__tablename__ = "standing_objections"
+	user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+	since: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class GdprRemovals(Base) :
 	"""A member's request to have their data erased (/gdpr removal, section 04)."""
 	__tablename__ = "gdpr_removals"

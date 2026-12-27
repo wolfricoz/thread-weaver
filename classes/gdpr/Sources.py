@@ -26,7 +26,7 @@ from database.database import AfkStatus, AntiNukeQuarantine, AntiNukeTrusted, Bo
 	Config, CountingChannels, Feeds, ForumSolveCredits, ForumThreads, GdprRemovals, KeepAlive, \
 	LockdownSnapshots, ModCaseEdits, ModCases, ModmailBlocks, PermissionChanges, PermissionTemplates, \
 	RolePanels, RoleSyncPairs, SavedEmbeds, ScheduledActions, ServerNetworkMembers, ServerNetworks, Servers, \
-	Staff, StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StarboardEntries, \
+	Staff, StaffModeApproverGrants, StaffModePendingDeletes, StaffModeSessions, StandingObjections, StarboardEntries, \
 	SuggestionVotes, Suggestions, Tags, TicketTranscripts, TicketTypes, Tickets, TranscriptDeletions, TranscriptServers
 from database.transactions.AutoModInfractionTransactions import AutoModInfractionTransactions
 from database.transactions.DatabaseTransactions import DatabaseTransactions
@@ -621,6 +621,13 @@ register("The bot's own team", lambda user_id : [
 	Record(f"You are on the team, as {row.role}") for row in
 	GdprTransactions().rows(select(Staff).where(Staff.uid == user_id))], None, tables=("staff",),
          on_removal="This stays for as long as you are on the team.")
+
+register("Your objection to member standing", lambda user_id : [
+	Record(f"Member standing is off for you on every server, since {day(row.since)}") for row in
+	GdprTransactions().rows(select(StandingObjections).where(StandingObjections.user_id == user_id))], None,
+         tables=("standing_objections",),
+         on_removal="This stays, because without it member standing would come back on. Ask us if you want it back on: then it is "
+                    "deleted.")
 
 register("Your removal requests", lambda user_id : [
 	Record(f"Asked {day(row.requested_at)}, planned for {day(row.purge_at)}, cancelled {day(row.cancelled_at)}, "
